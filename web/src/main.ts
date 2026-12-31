@@ -5,6 +5,8 @@ import { categories, chooseHow, genre, genres, searchPage } from './pages/charac
 import { home } from './pages/home';
 import { namePage, readyPage } from './pages/make';
 import { cameraPage, choosePhoto, clothesPage, framePage } from './pages/photo';
+import { REPOSITORY } from './pages/parts';
+import { privacyPage } from './pages/privacy';
 import { type Page, type PageMaker, currentPath, link } from './router';
 import { h } from './ui/dom';
 import { icon } from './ui/icons';
@@ -21,6 +23,7 @@ const ROUTES: Record<string, PageMaker> = {
   categories: (args) => (args[1] ? genre(args) : args[0] ? genres(args) : categories(args)),
   nom: namePage,
   pret: readyPage,
+  confidentialite: privacyPage,
 };
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -50,7 +53,7 @@ function render(moveFocus: boolean): void {
   const main = h('main', { class: isHome ? '' : 'inner', style: next.color ? `--page:${next.color}` : '' },
     back !== undefined && sketch(h('a', { class: 'back', href: back ? link(back) : '#/' }, icon('back', 24), h('span', {}, t.back)), { radius: 14 }),
     next.el);
-  const footer = h('footer', {}, h('span', {}, t.madeBy), h('a', { href: 'https://github.com/dollyML/Gribouille', target: '_blank', rel: 'noopener' }, t.code));
+  const footer = h('footer', {}, h('span', {}, t.madeBy), h('a', { href: link('confidentialite') }, t.privacyLink), h('a', { href: REPOSITORY, target: '_blank', rel: 'noopener' }, t.code));
   app.replaceChildren(header, main, footer);
   if (moveFocus) {
     scrollTo(0, 0);

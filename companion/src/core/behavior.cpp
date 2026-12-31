@@ -29,6 +29,21 @@ void Behavior::click(std::int64_t nowMs) {
     }
 }
 
+// Une caresse le réjouit, et le console s'il boudait. Elle ne réveille pas un compagnon qui dort.
+void Behavior::caress(std::int64_t nowMs) {
+    if ((state_ != State::Idle && state_ != State::Sulk) || !manifest_.anim("happy")) return;
+    lastTouch_ = nowMs;
+    clicks_ = 0;
+    enter(State::Happy, nowMs);
+}
+
+bool Behavior::greet(std::int64_t nowMs) {
+    if (state_ == State::Bye || state_ == State::Gone || state_ == State::Held || state_ == State::Hello) return false;
+    lastTouch_ = nowMs;
+    enter(State::Hello, nowMs);
+    return true;
+}
+
 void Behavior::grab(std::int64_t nowMs) {
     if (state_ == State::Bye || state_ == State::Gone) return;
     enter(State::Held, nowMs);
@@ -52,6 +67,7 @@ void Behavior::update(std::int64_t nowMs) {
             case State::Hello:
             case State::Annoyed:
             case State::Sulk:
+            case State::Happy:
                 enter(State::Idle, nowMs);
                 break;
             case State::Wake:
@@ -92,6 +108,7 @@ void Behavior::enter(State state, std::int64_t nowMs) {
         case State::Idle: play("idle", nowMs); break;
         case State::Annoyed: play("annoyed", nowMs); break;
         case State::Sulk: play("sulk", nowMs); break;
+        case State::Happy: play("happy", nowMs); break;
         case State::Doze: play("doze", nowMs); break;
         case State::Sleep: play("sleep", nowMs); break;
         case State::Wake: play("wake", nowMs); break;

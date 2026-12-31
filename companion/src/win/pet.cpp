@@ -1,5 +1,6 @@
 #include "pet.h"
 
+#include <shellapi.h>
 #include <windowsx.h>
 
 #include <cstdlib>
@@ -14,8 +15,12 @@ constexpr UINT kTickMs = 30;
 constexpr int kLookEveryMs = 500;     // vérification de la barre des tâches et du plein écran
 constexpr int kHelloMs = 5000;        // durée de la bulle « bonjour »
 constexpr int kQuestionMs = 30000;    // sans réponse, la question du démarrage vaut « non »
+constexpr int kWelcomeMs = 60000;     // la mascotte laisse le temps de lire
 constexpr int kMargin = 8;            // distance au bord droit, au-dessus de l'horloge
 constexpr int kDragThreshold = 6;
+constexpr UINT kGreet = WM_APP;
+constexpr wchar_t kGuest[] = L"GribouilleGuest";
+constexpr wchar_t kSite[] = L"https://dollyml.github.io/Gribouille/";
 
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
 
@@ -26,14 +31,29 @@ std::wstring widen(const std::string& utf8) {
     return wide;
 }
 
+std::wstring badgeOf(const std::string& id) { return L"Gribouille-" + widen(id); }
+
+const char* helloForNow() {
+    SYSTEMTIME time;
+    GetLocalTime(&time);
+    return time.wHour >= 5 && time.wHour < 11 ? "hello-morning"
+           : time.wHour >= 18 || time.wHour < 5 ? "hello-evening"
+                                                : "hello";
+}
+
+HWND nextPet(HWND after) { return FindWindowExW(nullptr, after, kPetClass, nullptr); }
+
 }  // namespace
 
-Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const Decoder& decoder)
+Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const Decoder& decoder,
+         const std::wstring& command, bool guest)
     : manifest_(manifest),
-      settings_(manifest.id),
+      settings_(manifest.id, command),
       sprites_(manifest, payload, decoder),
       bubble_(instance, manifest, payload, decoder),
-      behavior_(manifest, now(), GetTickCount()) {
+      behavior_(manifest, now(), GetTickCount()),
+      badge_(badgeOf(manifest.id)),
+      guest_(guest) {
     settings_.refreshAutostart();
     bubble_.onClick = [this](const std::string& button) { bubbleClicked(button); };
 
@@ -53,18 +73,36 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
     ShowWindow(window_, SW_SHOWNOACTIVATE);
     SetTimer(window_, kTimer, kTickMs, nullptr);
 
-    if (settings_.askedAutostart()) {
-        bubble_.show("hello", false, rect(), desktop_.screen, desktop_.dpi);
-        bubbleUntil_ = now() + kHelloMs;
+    if (guest_) {
+        showBubble("welcome", kWelcomeMs);
+    } else if (settings_.askedAutostart()) {
+        sayHello();
     } else {
         settings_.setAskedAutostart();
-        bubble_.show("question", false, rect(), desktop_.screen, desktop_.dpi);
-        bubbleUntil_ = now() + kQuestionMs;
+        showBubble("question", kQuestionMs);
     }
 }
 
 Pet::~Pet() {
     if (window_) DestroyWindow(window_);
+}
+
+void Pet::greet(const std::string& id) {
+    for (HWND other = nullptr; (other = nextPet(other));)
+        if (GetPropW(other, badgeOf(id).c_str())) PostMessageW(other, kGreet, 0, 0);
+}
+
+void Pet::sendGuestsAway() {
+    // On attend qu'elle soit partie : le nouveau venu s'assoit exactement à sa place.
+    for (int i = 0; i < 80; ++i, Sleep(50)) {
+        bool gone = true;
+        for (HWND other = nullptr; (other = nextPet(other));) {
+            if (!GetPropW(other, kGuest)) continue;
+            if (i == 0) PostMessageW(other, WM_CLOSE, 0, 0);
+            gone = false;
+        }
+        if (gone) return;
+    }
 }
 
 RECT Pet::rect() const { return {x_, y_, x_ + canvas_.width(), y_ + canvas_.height()}; }
@@ -93,7 +131,7 @@ void Pet::lookAtDesktop() {
 
 void Pet::place() {
     std::vector<core::Span> taken;
-    for (HWND other = nullptr; (other = FindWindowExW(nullptr, other, kPetClass, nullptr));) {
+    for (HWND other = nullptr; (other = nextPet(other));) {
         // Seul le plus ancien garde sa place, sinon deux voisins se fuiraient sans fin.
         RECT r{};
         if (other != window_ && GetPropW(other, L"Seat") && IsWindowVisible(other) && GetWindowRect(other, &r) &&
@@ -149,9 +187,22 @@ void Pet::dropped() {
     behavior_.release(now());
 }
 
-void Pet::openMenu() {
-    bubbleUntil_ = 0;
-    bubble_.show(settings_.autostart() ? "menu-on" : "menu-off", true, rect(), desktop_.screen, desktop_.dpi);
+void Pet::showBubble(const std::string& panel, int forMs, bool focus) {
+    bubble_.show(panel, focus, rect(), desktop_.screen, desktop_.dpi);
+    bubbleUntil_ = forMs ? now() + forMs : 0;
+}
+
+void Pet::sayHello() {
+    const std::string panel = helloForNow();
+    showBubble(manifest_.panel(panel) ? panel : "hello", kHelloMs);
+}
+
+void Pet::openMenu() { showBubble(!guest_ && settings_.autostart() ? "menu-on" : "menu-off", 0, true); }
+
+// L'utilisateur a un jour désactivé Gribouille dans Windows, et lui seul peut revenir dessus.
+void Pet::openStartupSettings() {
+    bubble_.hide();
+    ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 void Pet::bubbleClicked(const std::string& button) {
@@ -160,11 +211,14 @@ void Pet::bubbleClicked(const std::string& button) {
         bubble_.hide();
         behavior_.leave(now());
     } else if (button == "auto") {
-        settings_.setAutostart(!settings_.autostart());
-        openMenu();
-    } else {
-        if (button == "yes") settings_.setAutostart(true);
+        if (settings_.setAutostart(!settings_.autostart())) openMenu();
+        else openStartupSettings();
+    } else if (button == "new") {
         bubble_.hide();
+        ShellExecuteW(nullptr, L"open", kSite, nullptr, nullptr, SW_SHOWNORMAL);
+    } else {
+        bubble_.hide();
+        if (button == "yes" && !settings_.setAutostart(true)) openStartupSettings();
     }
 }
 
@@ -175,6 +229,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             return 0;
         case WM_LBUTTONDOWN:
             pressed_ = true;
+            caress_.reset();
             GetCursorPos(&pressPoint_);
             pressX_ = x_;
             SetCapture(window_);
@@ -184,6 +239,8 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
                 POINT cursor;
                 GetCursorPos(&cursor);
                 moved(cursor.x);
+            } else if (caress_.move(MulDiv(GET_X_LPARAM(l), 96, desktop_.dpi), now())) {
+                behavior_.caress(now());
             }
             return 0;
         case WM_LBUTTONUP:
@@ -205,11 +262,18 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
         case WM_DPICHANGED:
             nextLook_ = 0;  // au prochain battement, une fois que Windows a fini de tout déplacer
             return 0;
+        case kGreet:
+            if (hidden_ || !behavior_.greet(now())) return 0;
+            if (!guest_) sayHello();
+            else showBubble("welcome", kWelcomeMs);
+            return 0;
         case WM_CLOSE:
             behavior_.leave(now());
             return 0;
         case WM_NCDESTROY:
             RemovePropW(window_, L"Seat");
+            RemovePropW(window_, badge_.c_str());
+            RemovePropW(window_, kGuest);
             window_ = nullptr;
             return 0;
     }
@@ -223,6 +287,8 @@ LRESULT CALLBACK Pet::proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         SetWindowLongPtrW(window, GWLP_USERDATA, LONG_PTR(self));
         // Heure d'arrivée, en dixièmes de seconde : sert à savoir qui était assis en premier.
         SetPropW(window, L"Seat", LongToHandle(LONG(GetTickCount64() / 100 % 0x7FFFFFFF) + 1));
+        SetPropW(window, self->badge_.c_str(), LongToHandle(1));
+        if (self->guest_) SetPropW(window, kGuest, LongToHandle(1));
     }
     auto* self = reinterpret_cast<Pet*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     return self && self->window_ ? self->handle(message, w, l) : DefWindowProcW(window, message, w, l);

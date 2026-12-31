@@ -59,6 +59,19 @@ function drawEffects(pen: Pen, pose: Pose): void {
       pen.draw(poly(z, false), { stroke: '#3f7de0', width: 2.6 * fade });
     }
   }
+  if (pose.hearts >= 0) {
+    for (const [i, side] of [-1, 1, -0.95, 1.05].entries()) {
+      // Chacun part à son tour, et le dernier s'efface avant la fin.
+      const t = pose.hearts * 1.9 - i * 0.24;
+      if (t <= 0 || t >= 1) continue;
+      const size = Math.min(1, t * 6) * (0.75 + (i % 2) * 0.3);
+      pen.alpha = Math.min(1, (1 - t) * 3);
+      pen.at(70 + side * 44 + Math.sin(t * 7 + i) * 3, 58 - t * 44, side * 0.25, size, size, () =>
+        pen.draw(blob([[0, 8], [-7, 1], [-8, -4], [-4, -7], [0, -3.5], [4, -7], [8, -4], [7, 1]]), { fill: '#ff6f91', width: 2 }),
+      );
+      pen.alpha = 1;
+    }
+  }
   if (pose.anger > 0.05) {
     // La petite veine des bandes dessinées.
     pen.at(112, 28, 0.15, pose.anger, pose.anger, () => {

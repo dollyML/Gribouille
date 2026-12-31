@@ -25,15 +25,19 @@ async function picture(page: Page): Promise<{ name: string; mimeType: string; bu
   return { name: 'carre.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
 }
 
-async function checkExe(page: Page, click: () => Promise<void>, name: string, file: string): Promise<void> {
+async function checkFile(page: Page, click: () => Promise<void>, name: string, file: string): Promise<Buffer> {
   const [download] = await Promise.all([page.waitForEvent('download'), click()]);
   expect(download.suggestedFilename()).toBe(file);
   const path = await download.path();
-  const exe = readFileSync(path);
-  expect(exe.subarray(0, 2).toString()).toBe('MZ');
-  expect(exe.subarray(-8).toString()).toBe('GRIBOUI1');
   const reader = resolve(import.meta.dirname, '../../../build/tests/read_payload');
-  if (existsSync(reader)) expect(execFileSync(reader, [path], { encoding: 'utf8' })).toMatch(new RegExp(`^${name} 11 \\d{4,}\n$`));
+  if (existsSync(reader)) expect(execFileSync(reader, [path], { encoding: 'utf8' })).toMatch(new RegExp(`^${name} 12 \\d{4,}\n$`));
+  const bytes = readFileSync(path);
+  expect(bytes.subarray(-8).toString()).toBe('GRIBOUI1');
+  return bytes;
+}
+
+async function checkExe(page: Page, click: () => Promise<void>, name: string, file: string): Promise<void> {
+  expect((await checkFile(page, click, name, file)).subarray(0, 2).toString()).toBe('MZ');
 }
 
 test('un personnage : catégories, genre, nom, téléchargement', async ({ page }) => {
@@ -49,6 +53,65 @@ test('un personnage : catégories, genre, nom, téléchargement', async ({ page 
   await expect(page.getByRole('heading', { name: 'Zoé est prêt !' })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel('Son nom')).toBeVisible();
+});
+
+test('avec l’application du Store : l’installer, puis recevoir son fichier', async ({ page, context }) => {
+  await context.route('https://apps.microsoft.com/**', (route) => route.fulfill({ body: 'Microsoft Store' }));
+  await page.route('**/gribouille-base.bin', () => {
+    throw new Error('le programme de base ne sert à rien ici');
+  });
+  await page.goto('?apercu#/nom/anime-kiro');
+  await page.getByRole('button', { name: 'Fabriquer' }).click();
+  const install = page.getByRole('link', { name: 'Installer Gribouille' });
+  const receive = page.getByRole('link', { name: 'Recevoir Kiro' });
+  await expect(install).toHaveClass(/main/, { timeout: 40_000 }); // le temps de tout dessiner
+  await expect(receive).not.toHaveClass(/main/);
+  const [store] = await Promise.all([page.waitForEvent('popup'), install.click()]);
+  expect(store.url()).toContain('https://apps.microsoft.com/');
+  await expect(page.getByText('C’est fait ! Passe à l’étape 2.')).toBeVisible();
+  await expect(receive).toHaveClass(/main/);
+  await checkFile(page, () => receive.click(), 'Kiro', 'Kiro.gribouille');
+  await expect(page.getByText('Maintenant, ouvre Kiro.gribouille')).toBeVisible();
+  // La prochaine fois, le site se souvient que l'application est déjà là.
+  await page.goto('?apercu#/pret/animals-ruse/Rusé');
+  await expect(page.getByRole('link', { name: 'Recevoir Rusé' })).toHaveClass(/main/, { timeout: 40_000 });
+});
+
+test('sans la publication, rien ne parle du Store', async ({ page }) => {
+  await page.goto('#/pret/animals-ruse/Rusé');
+  await expect(page.getByRole('heading', { name: 'Rusé est prêt !' })).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('a[href*="apps.microsoft.com"]')).toHaveCount(0);
+  await expect(page.getByText('Microsoft Store')).toHaveCount(0);
+});
+
+test('la page de confidentialité s’ouvre depuis le bas de page, dans les deux langues', async ({ page }) => {
+  await page.goto('');
+  await page.getByRole('link', { name: 'Confidentialité' }).click();
+  await expect(page.getByRole('heading', { name: 'Ta vie privée' })).toBeFocused();
+  await page.locator('.lang').click();
+  await expect(page.getByRole('heading', { name: 'Your privacy' })).toBeVisible();
+});
+
+test('le navigateur empêche tout envoi ailleurs que vers le site', async ({ page }) => {
+  await page.goto('');
+  const sent = await page.evaluate(() => fetch('https://odml.pa.googleapis.com/v1/log', { method: 'POST', body: 'x' }).then(() => true, () => false));
+  expect(sent).toBe(false);
+});
+
+test('une caresse le réjouit', async ({ page }) => {
+  await page.goto('#/nom/anime-kiro');
+  const pet = page.locator('.big-pet');
+  await page.waitForTimeout(4000); // il se dessine, puis salue
+  const box = (await pet.boundingBox())!;
+  const pink = () => pet.evaluate((c: HTMLCanvasElement) => {
+    const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 0xff && data[i + 1] === 0x6f && data[i + 2] === 0x91) n++;
+    return n;
+  });
+  expect(await pink()).toBe(0);
+  for (let i = 0; i < 5; i++) for (const part of [0.35, 0.5, 0.65, 0.5]) await page.mouse.move(box.x + box.width * part, box.y + box.height / 2);
+  await expect.poll(pink).toBeGreaterThan(20);
 });
 
 test('tout se fait au clavier', async ({ page }) => {
@@ -148,7 +211,7 @@ test.describe('sur un téléphone', () => {
   });
 
   test('rien ne dépasse de l’écran, dans les deux langues', async ({ page }) => {
-    for (const path of ['', 'photo', 'personnages', 'chercher', 'categories', 'categories/foot', 'categories/cinema/fantasy', 'nom/cinema-professeur-kart', 'pret/cinema-professeur-kart/Professeur']) {
+    for (const path of ['', 'photo', 'personnages', 'chercher', 'categories', 'categories/foot', 'categories/cinema/fantasy', 'nom/cinema-professeur-kart', 'pret/cinema-professeur-kart/Professeur', 'confidentialite']) {
       await page.goto(`#/${path}`);
       for (let i = 0; i < 2; i++) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

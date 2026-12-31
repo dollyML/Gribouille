@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="fr">
+<html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Le navigateur interdit lui-même tout envoi ailleurs que vers ce site, y compris les statistiques d'usage de MediaPipe. -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:" />
     <title>Gribouille, un compagnon sur ta barre des tâches</title>
     <meta name="description" content="Choisis un personnage ou ta photo : Gribouille en fait une petite figurine qui s’assoit à côté de l’horloge de ton PC Windows." />
     <meta name="theme-color" content="#ffffff" />

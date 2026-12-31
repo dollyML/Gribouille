@@ -1,8 +1,10 @@
 // Petits tests sans dépendance : chaque CHECK raté est affiché et fait échouer le programme.
 #include <cstdio>
+#include <initializer_list>
 #include <string>
 
 #include "../src/core/behavior.h"
+#include "../src/core/caress.h"
 #include "../src/core/manifest.h"
 #include "../src/core/payload.h"
 #include "../src/core/placement.h"
@@ -58,7 +60,7 @@ static const std::string kManifest =
     "anim=hello,24,6,24,0,0,280,300\nanim=idle,24,6,12,0,0,280,300\nanim=blink,24,6,12,0,0,280,300\n"
     "anim=look,36,6,12,0,0,280,300\nanim=annoyed,36,6,24,0,0,280,300\nanim=sulk,48,6,16,0,0,280,300\n"
     "anim=doze,24,6,12,0,0,280,300\nanim=sleep,36,6,12,0,0,280,300\nanim=wake,24,6,24,0,0,280,300\n"
-    "anim=held,12,6,12,0,0,280,300\nanim=bye,36,6,24,0,0,280,300\n"
+    "anim=happy,40,6,16,0,0,280,300\nanim=held,12,6,12,0,0,280,300\nanim=bye,36,6,24,0,0,280,300\n"
     "panel=menu,240,180\nbutton=bye,10,20,200,60\nplus-tard=1\n";
 
 static void manifestTests() {
@@ -142,6 +144,25 @@ static void behaviorTests() {
         run(b, now, 1600);
         CHECK(b.state() == S::Gone);
     }
+    {   // Une caresse le console, mais ne réveille pas un dormeur.
+        std::int64_t now = 0;
+        Behavior b(*m, now);
+        run(b, now, 1100);
+        b.click(now), b.click(now), b.click(now);
+        CHECK(b.state() == S::Sulk);
+        b.caress(now);
+        CHECK(b.state() == S::Happy);
+        run(b, now, 2600);
+        CHECK(b.state() == S::Idle);
+        run(b, now, 310'000);
+        CHECK(b.state() == S::Sleep);
+        b.caress(now);
+        CHECK(b.state() == S::Sleep);
+        CHECK(b.greet(now) && b.state() == S::Hello);
+        CHECK(!b.greet(now));
+        b.leave(now);
+        CHECK(!b.greet(now) && b.state() == S::Bye);
+    }
     {   // Porté, il reste porté, puis se rassoit.
         std::int64_t now = 0;
         Behavior b(*m, now);
@@ -160,6 +181,20 @@ static void behaviorTests() {
     }
 }
 
+static void caressTests() {
+    auto strokes = [](std::initializer_list<int> xs, std::int64_t stepMs) {
+        Caress c;
+        std::int64_t now = 0;
+        int count = 0;
+        for (const int x : xs) count += c.move(x, now += stepMs);
+        return count;
+    };
+    CHECK(strokes({40, 60, 80, 60, 40, 60, 80, 60, 40}, 40) == 1);
+    CHECK(strokes({0, 20, 40, 60, 80, 100, 120, 140}, 20) == 0);     // traverse seulement
+    CHECK(strokes({40, 44, 40, 44, 40, 44, 40, 44, 40, 44}, 20) == 0);  // une main qui tremble
+    CHECK(strokes({40, 80, 40, 80, 40, 80}, 600) == 0);              // trop lent pour une caresse
+}
+
 static void placementTests() {
     const Span screen{0, 1920};
     CHECK(placeX(screen, 140, 10, {}) == 1770);
@@ -175,6 +210,7 @@ int main() {
     payloadTests();
     manifestTests();
     behaviorTests();
+    caressTests();
     placementTests();
     std::printf(failures ? "%d vérification(s) ratée(s)\n" : "Tous les tests passent\n", failures);
     return failures ? 1 : 0;

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les valeurs entre accolades viennent de identity.json. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop rescap">
+  <Identity Name="{{name}}" Publisher="{{publisher}}" Version="{{version}}" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>Gribouille</DisplayName>
+    <PublisherDisplayName>{{publisherDisplayName}}</PublisherDisplayName>
+    <Logo>images\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <!-- Windows 10 1809 et plus récent -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources>
+    <Resource Language="fr"/>
+    <Resource Language="en"/>
+  </Resources>
+  <Applications>
+    <Application Id="Gribouille" Executable="Gribouille.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Gribouille" Description="Un petit compagnon assis sur ta barre des tâches"
+        BackgroundColor="transparent" Square150x150Logo="images\Square150x150Logo.png" Square44x44Logo="images\Square44x44Logo.png"/>
+      <Extensions>
+        <!-- Un double-clic sur un fichier du site ouvre le compagnon. -->
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="gribouille" Parameters="&quot;%1&quot;" MultiSelectModel="Document">
+            <uap:DisplayName>Compagnon Gribouille</uap:DisplayName>
+            <uap:Logo>images\File.png</uap:Logo>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.gribouille</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <!-- Éteint au départ : seul un « oui » dans la bulle du compagnon l'allume (companion/src/win/startup.cpp). -->
+        <desktop:Extension Category="windows.startupTask" Executable="GribouilleReveil.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="GribouilleReveil" Enabled="false" DisplayName="Gribouille"/>
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- Un programme Win32 classique : c'est la seule façon de s'asseoir sur la barre des tâches. -->
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

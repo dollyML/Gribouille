@@ -47,10 +47,45 @@ jobs:
           npm run build
           npm run e2e
 
+      - name: Dessiner l'application du Microsoft Store
+        working-directory: web
+        run: npm run store
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: contenu-application
+          path: build/store
+          retention-days: 7
+
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: web/dist
+
+  # Empaquette l'application du Microsoft Store et l'essaie sur un vrai Windows.
+  application:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: contenu-application
+          path: build/store
+      - name: Empaqueter
+        shell: pwsh
+        run: store/empaqueter.ps1
+      - name: Installer et essayer
+        shell: pwsh
+        run: store/essai.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gribouille-microsoft-store
+          path: |
+            build/store/Gribouille.msix
+            build/store/logo-300.png
+            build/store/captures
 
   deploy:
     if: github.ref == 'refs/heads/main'
