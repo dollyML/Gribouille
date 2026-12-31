@@ -299,7 +299,7 @@ const en: typeof fr = {
     another: 'Make another one',
   },
   mascot: {
-    welcome: 'Welcome! Choose your companion on my website, and it will take my place here.',
+    welcome: 'Welcome! Choose your companion on my website, and it will sit right here.',
     choose: 'Choose my companion',
   },
 };

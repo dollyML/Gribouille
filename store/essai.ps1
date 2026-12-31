@@ -93,6 +93,10 @@ try {
     [Win]::Click((Bubble), 120, 75)
     Start-Sleep -Milliseconds 1500; Shot '6-au-revoir'
     Check '« Au revoir » le fait partir' { (Seated 'Kiro') -eq 0 }
+} catch {
+    Write-Host "::error title=RATÉ::$_ (ligne $($_.InvocationInfo.ScriptLineNumber))"; $script:failures++
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 3 -ErrorAction Ignore | ForEach-Object Message
+    Shot 'erreur'
 } finally {
     Stop-All
     Remove-AppxPackage $package.PackageFullName
