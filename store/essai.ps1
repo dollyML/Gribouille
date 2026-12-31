@@ -19,7 +19,7 @@ public static class Win {
         EnumWindows((w, _) => {
             var k = new StringBuilder(99); var t = new StringBuilder(99);
             GetClassNameW(w, k, 99); GetWindowTextW(w, t, 99);
-            if (k.ToString() == kind && (title == null || t.ToString() == title) && IsWindowVisible(w)) found.Add(w);
+            if (k.ToString() == kind && t.ToString() == title && IsWindowVisible(w)) found.Add(w);
             return true;
         }, IntPtr.Zero);
         return found;
@@ -32,6 +32,10 @@ public static class Win {
 '@
 [void][Win]::SetProcessDPIAware()
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "résolution inchangée : $_" }
+# Le site derrière lui, pour que les captures servent aussi à la fiche du Store.
+(New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Process msedge '--no-first-run --start-maximized --app=https://dollyml.github.io/Gribouille/'
+Start-Sleep 8
 
 $script:failures = 0
 function Check($what, [scriptblock]$test, $seconds = 15) {
@@ -47,7 +51,7 @@ function Shot($name) {
 }
 function Seated($name) { [Win]::Find('GribouillePet', $name).Count }
 function Pet($name) { [Win]::Find('GribouillePet', $name)[0] }
-function Bubble { [Win]::Find('GribouilleBubble', $null)[0] }
+function Bubble { [Win]::Find('GribouilleBubble', 'Gribouille')[0] }
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
 $identity = Get-Content "$PSScriptRoot/identity.json" | ConvertFrom-Json
