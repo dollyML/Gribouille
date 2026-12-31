@@ -2,24 +2,21 @@
 
 #include <windows.h>
 
+#include <initguid.h>
+
 #include <appmodel.h>
 #include <asyncinfo.h>
 #include <inspectable.h>
 #include <roapi.h>
 #include <winstring.h>
 
-#include <iterator>
-
 #include "com.h"
 
-namespace {
-
-constexpr wchar_t kClass[] = L"Windows.ApplicationModel.StartupTask";
-constexpr wchar_t kTaskId[] = L"GribouilleReveil";  // le même que dans store/AppxManifest.xml
-constexpr DWORD kPatienceMs = 3000;
-
 // mingw ne fournit pas windows.applicationmodel.h : voici les trois interfaces utiles,
-// recopiées du SDK de Windows (l'ordre des fonctions compte).
+// recopiées du SDK de Windows (l'ordre des fonctions compte). Elles ne sont pas dans l'espace anonyme :
+// ne leur voyant aucune implémentation, le compilateur y remplacerait les appels par une erreur.
+namespace abi {
+
 enum class TaskState : int { Disabled, DisabledByUser, Enabled, DisabledByPolicy, EnabledByPolicy };
 
 template <typename T>
@@ -38,6 +35,17 @@ struct StartupTaskStatics : IInspectable {
     virtual HRESULT STDMETHODCALLTYPE GetForCurrentPackageAsync(IUnknown** operation) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetAsync(HSTRING taskId, AsyncOperation<StartupTask*>** operation) = 0;
 };
+
+}  // namespace abi
+
+namespace {
+
+using namespace abi;
+
+constexpr wchar_t kClass[] = L"Windows.ApplicationModel.StartupTask";
+constexpr wchar_t kTaskId[] = L"GribouilleReveil";  // le même que dans store/AppxManifest.xml
+constexpr DWORD kPatienceMs = 3000;
+
 constexpr IID kStaticsId{0xee5b60bd, 0xa148, 0x41a7, {0xb2, 0x6e, 0xe8, 0xb8, 0x8a, 0x1e, 0x62, 0xf8}};
 
 struct Text {
