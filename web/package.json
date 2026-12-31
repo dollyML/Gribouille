@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "prepare-assets": "node scripts/prepare-assets.mjs",
+    "store": "node scripts/store.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
