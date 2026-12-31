@@ -1,0 +1,38 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Données ajoutées par le site à la fin du .exe :
+//
+//   [ .exe d'origine ][ entrées ][ taille u32 ][ crc32 u32 ][ "GRIBOUI1" ]
+//
+// Une entrée vaut [ longueur du nom u16 ][ longueur u32 ][ nom ][ données ].
+// Tous les entiers sont en petit-boutiste. L'écriture se fait dans web/src/exe/payload.ts.
+namespace core {
+
+using Bytes = std::span<const std::uint8_t>;
+
+std::uint32_t crc32(Bytes data);
+
+class Payload {
+public:
+    // Renvoie nullopt si le fichier n'a pas de données ou si elles sont abîmées.
+    // Le résultat pointe dans `file`, qui doit rester en mémoire.
+    static std::optional<Payload> parse(Bytes file);
+
+    std::optional<Bytes> find(std::string_view name) const;
+
+private:
+    struct Entry {
+        std::string_view name;
+        Bytes data;
+    };
+    std::vector<Entry> entries_;
+};
+
+}  // namespace core
