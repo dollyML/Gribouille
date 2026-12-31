@@ -34,7 +34,7 @@ public static class Win {
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "résolution inchangée : $_" }
 # Le site derrière lui, pour que les captures servent aussi à la fiche du Store.
 (New-Object -ComObject Shell.Application).MinimizeAll()
-Start-Process msedge '--no-first-run --disable-features=Translate --start-maximized --app=https://dollyml.github.io/Gribouille/'
+Start-Process msedge '--no-first-run --disable-features=Translate --accept-lang=fr --start-maximized --app=https://dollyml.github.io/Gribouille/'
 Start-Sleep 8
 
 $script:failures = 0
