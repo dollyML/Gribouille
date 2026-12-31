@@ -168,6 +168,9 @@ input:checked + .swatch { scale: 1.12; }
 .shot-file { display: flex; align-items: center; gap: .6rem; width: 88%; margin: .8rem .7rem 0 auto; padding: .5rem .8rem; font-weight: 700; }
 .shot-file .pet { width: 3.1rem; flex: none; }
 .shot-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shot-store { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.1rem; font-size: 1.15rem; }
+.shot-store img { width: 3.4rem; }
+.shot-get { margin-left: auto; padding: .35rem 1rem; border-radius: 6px; background: #1f62ad; color: #fff; font-weight: 700; }
 .shot-blue { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; background: #1f62ad; color: #fff; padding: 1rem; }
 .shot-blue strong { font-size: 1.05rem; }
 .shot-row { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; width: 100%; }
@@ -179,6 +182,15 @@ input:checked + .swatch { scale: 1.12; }
 .answers details { background: var(--paper); border-bottom: 2px solid var(--ink); }
 .answers summary { cursor: pointer; font-weight: 750; padding: .7rem 0; min-height: 48px; }
 .answers p { padding-bottom: 1rem; }
+
+.guide .two-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2rem 3rem; }
+.two-steps .shot { margin-top: 1.25rem; height: 10rem; }
+.step-action { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-top: 1rem; }
+a.button { display: inline-flex; align-items: center; text-decoration: none; }
+.done { font-weight: 700; color: #17713c; }
+.done:empty { display: none; }
+.reading { max-width: 44rem; }
+.reading h2 { margin-top: 1.6rem; }
 
 @media (max-width: 40rem) {
   header, footer, main { width: calc(100% - 2rem); }

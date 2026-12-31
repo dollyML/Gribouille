@@ -3,7 +3,7 @@
 import type { Pt } from './pen';
 
 export type AnimName =
-  | 'hello' | 'idle' | 'blink' | 'look' | 'annoyed' | 'sulk' | 'doze' | 'sleep' | 'wake' | 'held' | 'bye';
+  | 'hello' | 'idle' | 'blink' | 'look' | 'annoyed' | 'sulk' | 'happy' | 'doze' | 'sleep' | 'wake' | 'held' | 'bye';
 
 export interface Pose {
   /** Décalage de tout le corps, et écrasement par rapport au sol. */
@@ -20,6 +20,9 @@ export interface Pose {
   brow: number;
   mouth: 'smile' | 'happy' | 'flat' | 'grump' | 'o' | 'sleep' | 'yawn';
   puff: number;
+  /** Yeux fermés de plaisir, et cœurs qui montent (-1 : aucun). */
+  joy: number;
+  hearts: number;
   zzz: number;
   anger: number;
   surprise: number;
@@ -41,6 +44,8 @@ export const rest = (): Pose => ({
   brow: 0,
   mouth: 'smile',
   puff: 0,
+  joy: 0,
+  hearts: -1,
   zzz: -1,
   anger: 0,
   surprise: 0,
@@ -151,6 +156,24 @@ const anims: Record<AnimName, { frames: number; fps: number; pose: (t: number, p
       p.puff = on;
       p.anger = pulse(t, 0.05, 0.12, 0.4, 0.55);
       p.hands = [mixPt([43, 124], [82, 114], on), mixPt([97, 124], [58, 117], on)];
+    },
+  },
+  // Une caresse : il se dandine, les yeux fermés, et des cœurs montent.
+  happy: {
+    frames: 40,
+    fps: 16,
+    pose(t, p) {
+      const on = pulse(t, 0, 0.1, 0.88, 1);
+      const sway = Math.sin(t * TAU * 2) * on;
+      p.squash = 1 + 0.03 * Math.abs(sway);
+      p.head.x += sway * 3.5;
+      p.head.y -= 1.5 * Math.abs(sway);
+      p.head.rot = sway * 0.12;
+      p.joy = on;
+      p.eyes.open = 1 - on;
+      p.mouth = on > 0.3 ? 'happy' : 'smile';
+      p.hands = [mixPt([43, 124], [55, 112], on), mixPt([97, 124], [85, 112], on)];
+      p.hearts = t;
     },
   },
   doze: {

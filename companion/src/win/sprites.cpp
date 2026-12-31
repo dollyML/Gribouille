@@ -7,17 +7,9 @@
 #include <cmath>
 #include <cstring>
 
-namespace {
+#include "com.h"
 
-template <typename T>
-struct Com {
-    T* p = nullptr;
-    ~Com() {
-        if (p) p->Release();
-    }
-    T** operator&() { return &p; }
-    T* operator->() const { return p; }
-};
+namespace {
 
 bool keepInMemory(std::string_view anim) { return anim == "idle" || anim == "blink" || anim == "look"; }
 

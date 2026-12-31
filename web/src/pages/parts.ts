@@ -6,6 +6,8 @@ import { Actor } from '../ui/actor';
 import { h } from '../ui/dom';
 import { sketch } from '../ui/sketch';
 
+export const REPOSITORY = 'https://github.com/dollyML/Gribouille';
+
 /** Une grande carte à choisir : un dessin, un titre, une phrase. */
 export function choice(props: { href?: string; onclick?: () => void; color: string; picture: Node; title: string; text?: string; big?: boolean }): HTMLElement {
   const inside = [h('span', { class: 'choice-picture' }, props.picture), h('span', { class: 'choice-title' }, h('span', {}, props.title)), props.text ? h('span', { class: 'choice-text' }, props.text) : null];

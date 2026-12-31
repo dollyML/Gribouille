@@ -10,11 +10,14 @@ namespace core {
 
 class Behavior {
 public:
-    enum class State { Hello, Idle, Annoyed, Sulk, Doze, Sleep, Wake, Held, Bye, Gone };
+    enum class State { Hello, Idle, Annoyed, Sulk, Happy, Doze, Sleep, Wake, Held, Bye, Gone };
 
     Behavior(const Manifest& manifest, std::int64_t nowMs, std::uint32_t seed = 1);
 
     void click(std::int64_t nowMs);
+    void caress(std::int64_t nowMs);
+    // Faux s'il est déjà en train de saluer ou de partir.
+    bool greet(std::int64_t nowMs);
     void grab(std::int64_t nowMs);
     void release(std::int64_t nowMs);
     void leave(std::int64_t nowMs);

@@ -3,6 +3,7 @@ import { CELL, countShapes, drawFigure } from '../draw/figure';
 import type { Look } from '../draw/look';
 import { type AnimName, animMs, poseAt } from '../draw/pose';
 import { boilAt } from '../exe/render';
+import { Caress } from './caress';
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const REVEAL_MS = 1500;
@@ -35,6 +36,7 @@ export class Actor {
   private readonly still: boolean;
   private awake: boolean;
   private clicks: number[] = [];
+  private readonly stroke = new Caress();
   private touched = performance.now();
   private drawn = '';
 
@@ -48,6 +50,7 @@ export class Actor {
     if (clickable) {
       this.canvas.classList.add('clickable');
       this.canvas.addEventListener('click', () => this.click());
+      this.canvas.addEventListener('pointermove', (e) => this.caress(e));
     }
     visible.set(this.canvas, this);
     observer.observe(this.canvas);
@@ -83,6 +86,15 @@ export class Actor {
     const sulk = this.clicks.length >= 3;
     if (sulk) this.clicks = [];
     this.play(sulk ? 'sulk' : 'annoyed');
+  }
+
+  /** Passer et repasser la souris dessus le réjouit, et le console s'il boudait. */
+  caress(e: PointerEvent): void {
+    if (e.buttons || !this.stroke.move((e.offsetX / this.canvas.clientWidth) * CELL.width, performance.now())) return;
+    if (this.revealStart !== null || !['idle', 'blink', 'look', 'sulk'].includes(this.anim)) return;
+    this.touched = performance.now();
+    this.clicks = [];
+    this.play('happy');
   }
 
   /** Anime une vignette immobile (survol) ou la fige. */

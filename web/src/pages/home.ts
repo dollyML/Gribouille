@@ -36,7 +36,7 @@ function desk(): { el: HTMLElement; leave: () => void } {
   const el = h(
     'div',
     { class: 'desk' },
-    h('button', { class: 'desk-touch', type: 'button', 'aria-label': t.demoLabel, onclick: () => actor.click() }),
+    h('button', { class: 'desk-touch', type: 'button', 'aria-label': t.demoLabel, onclick: () => actor.click(), onpointermove: (e: PointerEvent) => actor.caress(e) }),
     h('p', { class: 'desk-hint', 'aria-hidden': 'true' }, t.demoHint, arrow()),
     actor.canvas,
     sketch(

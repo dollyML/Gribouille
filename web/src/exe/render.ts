@@ -108,11 +108,21 @@ export function renderIcon(look: Look, size: number): Uint8ClampedArray {
 
 export interface BubbleTexts {
   hello: string;
+  /** Le même bonjour, le matin et le soir. */
+  morning: string;
+  evening: string;
   question: string;
   yes: string;
   no: string;
   bye: string;
   auto: string;
+  another: string;
+}
+/** La mascotte n'a pas de question à poser : elle montre le chemin du site. */
+export interface WelcomeTexts {
+  welcome: string;
+  choose: string;
+  bye: string;
 }
 interface ButtonBox extends Box {
   name: string;
@@ -125,6 +135,7 @@ export interface PanelImage {
   /** Clé vide : image normale. Sinon : image quand la souris est sur ce bouton. */
   images: Map<string, HTMLCanvasElement>;
 }
+type Content = (pen: Pen, ctx: CanvasRenderingContext2D, hot: string) => void;
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = [];
@@ -150,46 +161,48 @@ function bubbleShape(width: number, height: number): Path {
   return { points: [...frame.slice(0, cut), ...tail, ...frame.slice(end)], closed: true };
 }
 
+function panel(id: string, width: number, height: number, buttons: ButtonBox[], content: Content): PanelImage {
+  const images = new Map<string, HTMLCanvasElement>();
+  for (const hot of ['', ...buttons.map((b) => b.name)]) {
+    const [canvas, ctx] = canvasOf(width * SCALE, height * SCALE);
+    ctx.scale(SCALE, SCALE);
+    const pen = new Pen(ctx);
+    pen.draw(bubbleShape(width, height), { fill: '#ffffff', width: 2.6 });
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    content(pen, ctx, hot);
+    images.set(hot, canvas);
+  }
+  return { name: id, width, height, buttons, images };
+}
+
+function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, weight = 600, color = INK): void {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.fillText(value, x, y);
+}
+
+function button(pen: Pen, ctx: CanvasRenderingContext2D, box: ButtonBox, label: string, size: number, hot: boolean, fill: string): void {
+  pen.draw(roundRect(box.x, box.y, box.w, box.h, 13), { fill: hot ? INK : fill, width: 2.4 });
+  text(ctx, label, box.x + box.w / 2, box.y + box.h / 2 + 1, size, 750, hot ? '#ffffff' : INK);
+}
+
+function lines(value: string, width: number): { lines: string[]; width: number } {
+  const [, ctx] = canvasOf(1, 1);
+  ctx.font = `600 16px ${FONT}`;
+  const wrapped = wrap(ctx, value, width);
+  return { lines: wrapped, width: Math.ceil(Math.max(...wrapped.map((l) => ctx.measureText(l).width))) };
+}
+
+/** Une simple phrase. */
+function saying(id: string, value: string): PanelImage {
+  const said = lines(value, 180);
+  const width = Math.max(110, said.width + 44);
+  return panel(id, width, said.lines.length * 21 + 46, [], (_pen, ctx) => said.lines.forEach((line, i) => text(ctx, line, width / 2, 25 + i * 21, 16)));
+}
+
 export function renderPanels(name: string, texts: BubbleTexts): PanelImage[] {
-  const [, measure] = canvasOf(1, 1);
-  const panel = (
-    id: string,
-    width: number,
-    height: number,
-    buttons: ButtonBox[],
-    content: (pen: Pen, ctx: CanvasRenderingContext2D, hot: string) => void,
-  ): PanelImage => {
-    const images = new Map<string, HTMLCanvasElement>();
-    for (const hot of ['', ...buttons.map((b) => b.name)]) {
-      const [canvas, ctx] = canvasOf(width * SCALE, height * SCALE);
-      ctx.scale(SCALE, SCALE);
-      const pen = new Pen(ctx);
-      pen.draw(bubbleShape(width, height), { fill: '#ffffff', width: 2.6 });
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      content(pen, ctx, hot);
-      images.set(hot, canvas);
-    }
-    return { name: id, width, height, buttons, images };
-  };
-  const text = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, weight = 600, color = INK) => {
-    ctx.font = `${weight} ${size}px ${FONT}`;
-    ctx.fillStyle = color;
-    ctx.fillText(value, x, y);
-  };
-  const button = (pen: Pen, ctx: CanvasRenderingContext2D, box: ButtonBox, label: string, size: number, hot: boolean, fill: string) => {
-    pen.draw(roundRect(box.x, box.y, box.w, box.h, 13), { fill: hot ? INK : fill, width: 2.4 });
-    text(ctx, label, box.x + box.w / 2, box.y + box.h / 2 + 1, size, 750, hot ? '#ffffff' : INK);
-  };
-
-  measure.font = `600 16px ${FONT}`;
-  const helloLines = wrap(measure, texts.hello, 180);
-  const helloWidth = Math.ceil(Math.max(...helloLines.map((l) => measure.measureText(l).width))) + 44;
-  const hello = panel('hello', Math.max(110, helloWidth), helloLines.length * 21 + 46, [], (_pen, ctx) =>
-    helloLines.forEach((line, i) => text(ctx, line, Math.max(110, helloWidth) / 2, 25 + i * 21, 16)),
-  );
-
-  const askLines = wrap(measure, texts.question, 206);
+  const askLines = lines(texts.question, 206).lines;
   const askTop = 24 + askLines.length * 21;
   const no: ButtonBox = { name: 'no', x: 20, y: askTop, w: 100, h: 46 };
   const yes: ButtonBox = { name: 'yes', x: 130, y: askTop, w: 100, h: 46 };
@@ -202,7 +215,8 @@ export function renderPanels(name: string, texts: BubbleTexts): PanelImage[] {
   const menu = (on: boolean) => {
     const bye: ButtonBox = { name: 'bye', x: 20, y: 44, w: 210, h: 62 };
     const auto: ButtonBox = { name: 'auto', x: 20, y: 114, w: 210, h: 36 };
-    return panel(on ? 'menu-on' : 'menu-off', 250, 182, [bye, auto], (pen, ctx, hot) => {
+    const another: ButtonBox = { name: 'new', x: 20, y: 152, w: 210, h: 36 };
+    return panel(on ? 'menu-on' : 'menu-off', 250, 218, [bye, auto, another], (pen, ctx, hot) => {
       text(ctx, name, 125, 27, 17, 750);
       button(pen, ctx, bye, texts.bye, 24, hot === 'bye', '#ff9aa8');
       if (hot === 'auto') pen.draw(roundRect(auto.x, auto.y, auto.w, auto.h, 10), { fill: '#eef0f6', stroke: null });
@@ -210,9 +224,31 @@ export function renderPanels(name: string, texts: BubbleTexts): PanelImage[] {
       if (on) pen.draw(curve([[32, 132], [37, 138], [46, 122]]), { width: 3.4 });
       ctx.textAlign = 'left';
       text(ctx, texts.auto, 57, 133, 14.5, 600);
+      if (hot === 'new') pen.draw(roundRect(another.x, another.y, another.w, another.h, 10), { fill: '#eef0f6', stroke: null });
+      pen.draw(curve([[38, 163], [38, 177]]), { width: 3 });
+      pen.draw(curve([[31, 170], [45, 170]]), { width: 3 });
+      text(ctx, texts.another, 57, 171, 14.5, 600);
       ctx.textAlign = 'center';
     });
   };
-  return [hello, question, menu(false), menu(true)];
+  return [saying('hello', texts.hello), saying('hello-morning', texts.morning), saying('hello-evening', texts.evening), question, menu(false), menu(true)];
+}
+
+export function renderWelcome(name: string, texts: WelcomeTexts): PanelImage[] {
+  const said = lines(texts.welcome, 216).lines;
+  const top = 24 + said.length * 21;
+  const choose = (y: number): ButtonBox => ({ name: 'new', x: 20, y, w: 220, h: 50 });
+  const bye: ButtonBox = { name: 'bye', x: 20, y: 102, w: 220, h: 50 };
+  return [
+    panel('welcome', 260, top + 84, [choose(top)], (pen, ctx, hot) => {
+      said.forEach((line, i) => text(ctx, line, 130, 26 + i * 21, 16));
+      button(pen, ctx, choose(top), texts.choose, 16, hot === 'new', '#ffe27a');
+    }),
+    panel('menu-off', 260, 184, [choose(44), bye], (pen, ctx, hot) => {
+      text(ctx, name, 130, 27, 17, 750);
+      button(pen, ctx, choose(44), texts.choose, 16, hot === 'new', '#ffe27a');
+      button(pen, ctx, bye, texts.bye, 20, hot === 'bye', '#ff9aa8');
+    }),
+  ];
 }
 

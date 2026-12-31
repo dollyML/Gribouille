@@ -103,8 +103,8 @@ function eyes(pen: Pen, look: Look, pose: Pose, dy = 0): void {
       continue;
     }
     if (open < 0.25) {
-      // Yeux fermés : arrondis vers le bas, ou serrés quand il est fâché
-      const bend = pose.brow > 0.4 ? -1.5 : 3;
+      // Yeux fermés : arrondis vers le bas, vers le haut s'il est content, ou serrés quand il est fâché
+      const bend = pose.joy > 0.3 ? -5 : pose.brow > 0.4 ? -1.5 : 3;
       pen.draw(curve([[cx - 6, cy + 1], [cx, cy + 1 + bend], [cx + 6, cy + 1]]), { width: 2.6 });
     } else if (big) {
       const h = 9 * open;
@@ -194,7 +194,7 @@ function drawPhoto(pen: Pen, look: Look, pose: Pose): void {
     if (pose.eyes.open < 0.25) {
       for (const [x, y] of at) {
         pen.draw(ellipse(x, y, gap * 0.27, gap * 0.19), { fill: photo.skin, stroke: null });
-        pen.draw(curve([[x - gap * 0.23, y], [x, y + gap * (pose.brow > 0.4 ? -0.04 : 0.11)], [x + gap * 0.23, y]]), { width: 2.6 });
+        pen.draw(curve([[x - gap * 0.23, y], [x, y + gap * (pose.joy > 0.3 ? -0.14 : pose.brow > 0.4 ? -0.04 : 0.11)], [x + gap * 0.23, y]]), { width: 2.6 });
       }
     }
     brows(pen, pose, at, size);

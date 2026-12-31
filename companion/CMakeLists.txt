@@ -22,11 +22,12 @@ if(WIN32)
 
   add_executable(gribouille WIN32
     src/win/main.cpp src/win/pet.cpp src/win/bubble.cpp src/win/sprites.cpp src/win/desktop.cpp src/win/settings.cpp
+    src/win/shelf.cpp src/win/startup.cpp
     res/gribouille.rc ${ICON})
   target_include_directories(gribouille PRIVATE ${CMAKE_CURRENT_BINARY_DIR} res)
   target_compile_definitions(gribouille PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
   target_compile_options(gribouille PRIVATE -Wall -Wextra)
-  target_link_libraries(gribouille PRIVATE core gdi32 ole32 windowscodecs shcore)
+  target_link_libraries(gribouille PRIVATE core gdi32 ole32 windowscodecs shcore uuid runtimeobject)
   # Un seul fichier, sans DLL à installer, et identique d'une compilation à l'autre.
   target_link_options(gribouille PRIVATE -static -municode -s -Wl,--no-insert-timestamp)
 else()

@@ -2,9 +2,15 @@
 
 #include <windows.h>
 
+#include <iterator>
+#include <utility>
+
+#include "startup.h"
+
 namespace {
 
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr wchar_t kRoot[] = L"Software\\Gribouille";
 
 int readInt(const std::wstring& key, const wchar_t* name, int fallback) {
     DWORD value = 0, size = sizeof value;
@@ -18,17 +24,26 @@ void writeInt(const std::wstring& key, const wchar_t* name, int value) {
     RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), name, REG_DWORD, &data, sizeof data);
 }
 
-std::wstring quotedExePath() {
-    std::wstring path(32768, L'\0');
-    path.resize(GetModuleFileNameW(nullptr, path.data(), DWORD(path.size())));
-    return L"\"" + path + L"\"";
+// Dans une application du Store, une seule entrée réveille tout le monde : elle reste tant que quelqu'un en a besoin.
+bool someoneReturns() {
+    HKEY root = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRoot, 0, KEY_READ, &root) != ERROR_SUCCESS) return false;
+    bool found = false;
+    wchar_t name[256];
+    for (DWORD i = 0; !found; ++i) {
+        DWORD length = DWORD(std::size(name));
+        if (RegEnumKeyExW(root, i, name, &length, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
+        found = readInt(std::wstring(kRoot) + L"\\" + name, L"Returns", 0) != 0;
+    }
+    RegCloseKey(root);
+    return found;
 }
 
 }  // namespace
 
-Settings::Settings(const std::string& id) {
+Settings::Settings(const std::string& id, std::wstring command) : command_(std::move(command)) {
     const std::wstring wide(id.begin(), id.end());  // l'identifiant ne contient que de l'ASCII
-    key_ = L"Software\\Gribouille\\" + wide;
+    key_ = std::wstring(kRoot) + L"\\" + wide;
     runName_ = L"Gribouille-" + wide;
 }
 
@@ -37,21 +52,40 @@ void Settings::setOffset(int logical) const { writeInt(key_, L"Offset", logical)
 bool Settings::askedAutostart() const { return readInt(key_, L"AskedAutostart", 0) != 0; }
 void Settings::setAskedAutostart() const { writeInt(key_, L"AskedAutostart", 1); }
 
-bool Settings::autostart() const {
+bool Settings::wantsAutostart() const {
+    if (startup::packaged()) return readInt(key_, L"Returns", 0) != 0;
     return RegGetValueW(HKEY_CURRENT_USER, kRunKey, runName_.c_str(), RRF_RT_REG_SZ, nullptr, nullptr, nullptr) ==
            ERROR_SUCCESS;
 }
 
-void Settings::setAutostart(bool on) const {
-    if (!on) {
+bool Settings::autostart() const { return wantsAutostart() && (!startup::packaged() || startup::enabled()); }
+
+bool Settings::setAutostart(bool on) const {
+    if (startup::packaged()) {
+        writeInt(key_, L"Returns", on);
+        if (on) return startup::enable();
+        if (!someoneReturns()) startup::disable();
+    } else if (on) {
+        RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, runName_.c_str(), REG_SZ, command_.c_str(),
+                        DWORD((command_.size() + 1) * sizeof(wchar_t)));
+    } else {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, runName_.c_str());
-        return;
     }
-    const std::wstring path = quotedExePath();
-    RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, runName_.c_str(), REG_SZ, path.c_str(),
-                    DWORD((path.size() + 1) * sizeof(wchar_t)));
+    return true;
 }
 
 void Settings::refreshAutostart() const {
-    if (autostart()) setAutostart(true);
+    if (!startup::packaged() && wantsAutostart()) setAutostart(true);
+}
+
+std::wstring lastPet() {
+    wchar_t id[128]{};
+    DWORD size = sizeof id;
+    RegGetValueW(HKEY_CURRENT_USER, kRoot, L"Last", RRF_RT_REG_SZ, nullptr, id, &size);
+    return id;
+}
+
+void setLastPet(const std::string& id) {
+    const std::wstring wide(id.begin(), id.end());
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRoot, L"Last", REG_SZ, wide.c_str(), DWORD((wide.size() + 1) * sizeof(wchar_t)));
 }
