@@ -1,0 +1,7 @@
+build/
+node_modules/
+web/dist/
+web/public/gribouille-base.bin
+web/public/vision/
+web/test-results/
+web/playwright-report/
