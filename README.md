@@ -10,6 +10,8 @@ Sur le site, on choisit un personnage ou sa propre photo. On télécharge ensuit
 
 ## Ce que fait le compagnon
 
+![Kiro salue, râle, reçoit une caresse et dit au revoir, filmé sur un vrai Windows](docs/demo.gif)
+
 - Il surgit de derrière la barre des tâches et salue.
 - Un clic l'énerve. Trois clics rapides et il boude, les bras croisés.
 - Passer et repasser la souris dessus, sans cliquer, est une caresse : il se dandine et des cœurs montent.
