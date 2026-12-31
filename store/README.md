@@ -22,7 +22,7 @@ Pour une mise à jour, augmenter `version` dans `identity.json`. Le dernier des 
 | Fichier | Rôle |
 | --- | --- |
 | `AppxManifest.xml` | Ce que l'application déclare à Windows : le fichier `.gribouille`, le démarrage (éteint au départ) |
-| `identity.json` | Le nom et l'éditeur donnés par Microsoft. Les valeurs actuelles servent seulement aux essais |
+| `identity.json` | Le nom et l'éditeur donnés par Microsoft. Ce sont les vraies valeurs : ne pas les changer |
 | `fiche.md` | Les textes de la page du Store, en français et en anglais, et les réponses au questionnaire |
 | `empaqueter.ps1` | Fabrique `Gribouille.msix` (sur Windows, avec son SDK) |
 | `essai.ps1` | Installe l'application sur un vrai Windows, s'en sert, puis l'enlève |

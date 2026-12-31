@@ -1,7 +1,7 @@
 // L'application Gribouille dans le Microsoft Store.
 
 /** Les 12 caractères de « Store ID », dans Product management > Product identity du Centre partenaires. */
-const STORE_ID = '';
+const STORE_ID = '9N6J4KX48X1D';
 /** À mettre à `true` une fois l'application visible par tout le monde : le site donne alors les deux étapes. */
 const PUBLISHED = false;
 
