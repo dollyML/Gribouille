@@ -13,7 +13,7 @@
 | Support contact info | `https://github.com/dollyML/Gribouille/issues` |
 | Age ratings | Aucune violence, aucun achat, aucun échange entre utilisateurs, aucune position, aucune donnée partagée |
 | Store logo 1:1 | `logo-300.png`, à côté du paquet |
-| Screenshots | Celles du dossier [`captures`](captures), en 1920 × 1080 |
+| Screenshots | Celles du dossier [`captures`](captures), prises sur un vrai Windows en 1920 × 1080 |
 
 ## Pourquoi `runFullTrust` (Submission options, en anglais)
 
