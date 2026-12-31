@@ -36,7 +36,8 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host
 $script:failures = 0
 function Check($what, [scriptblock]$test, $seconds = 15) {
     for ($end = (Get-Date).AddSeconds($seconds); (Get-Date) -lt $end; Start-Sleep -Milliseconds 300) { if (& $test) { Write-Host "ok    $what"; return } }
-    Write-Host "RATÉ  $what"; $script:failures++
+    # Une annotation : visible directement sur la pull request, sans fouiller le journal.
+    Write-Host "::error title=RATÉ::$what"; $script:failures++
 }
 function Shot($name) {
     $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

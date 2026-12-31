@@ -12,6 +12,7 @@ Sur le site, on choisit un personnage ou sa propre photo. On télécharge ensuit
 
 - Il surgit de derrière la barre des tâches et salue.
 - Un clic l'énerve. Trois clics rapides et il boude, les bras croisés.
+- Passer et repasser la souris dessus, sans cliquer, est une caresse : il se dandine et des cœurs montent.
 - Après 5 minutes sans qu'on le touche, il dort 30 secondes.
 - On peut le glisser le long de la barre ; il se souvient de sa place.
 - Il se cache pendant un film, un jeu ou une présentation en plein écran.
@@ -27,12 +28,15 @@ Il n'y a pas de serveur. Le `.exe` est fabriqué dans le navigateur, et la photo
 3. **Fabriquer le `.exe`.** Le site télécharge un programme de base identique pour tous, y remplace l'icône, puis colle à la fin les planches d'animation et une description, protégées par un CRC32 (`web/src/exe/`).
 4. **S'asseoir.** Au lancement, le programme C++ lit la fin de son propre fichier, décode les images et les affiche dans une fenêtre transparente (`companion/src/win/`).
 
+Le même programme est aussi une application pour le Microsoft Store, qui la signe gratuitement. Dans ce cas, le site donne seulement les données, dans un petit fichier `.gribouille` que l'application ouvre d'un double-clic. Cette voie est prête mais pas encore publiée : on peut la voir sur [le site avec `?apercu`](https://dollyml.github.io/Gribouille/?apercu), et tout est expliqué dans [`store/`](store/README.md).
+
 L'humeur du compagnon (`companion/src/core/behavior.cpp`) ne dépend pas de Windows : l'heure lui est donnée de l'extérieur, donc les tests simulent cinq minutes d'attente instantanément.
 
 | Dossier | Contenu |
 | --- | --- |
 | `companion/` | Le programme Windows, en C++20 et Win32, sans bibliothèque externe |
 | `web/` | Le site, en TypeScript, sans framework |
+| `store/` | Le paquet, les textes et les essais pour le Microsoft Store |
 | `.github/workflows/` | Compilation, tests et mise en ligne |
 
 ## Lancer le projet
@@ -54,11 +58,11 @@ cmake -S companion -B build/tests && cmake --build build/tests && ctest --test-d
 cd web && npm test && npm run build && npm run e2e
 ```
 
-`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus.
+`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus ; `smoke_app.sh` fait de même avec l'application et des fichiers `.gribouille`. À chaque pull request, GitHub installe aussi le paquet du Store sur un vrai Windows et s'en sert (`store/essai.ps1`).
 
 ## Limites connues
 
-- Le `.exe` n'est pas signé (un certificat est payant) : Windows affiche un avertissement, et les PC où le Contrôle intelligent des applications est activé le refusent.
+- Le `.exe` n'est pas signé (un certificat est payant) : Windows affiche un avertissement, et les PC où le Contrôle intelligent des applications est activé le refusent. C'est la raison de l'application du Microsoft Store.
 - Windows 10 et 11 seulement, en 64 bits.
 
 ## Crédits
