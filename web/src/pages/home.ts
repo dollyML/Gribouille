@@ -1,5 +1,5 @@
 import { findCharacter } from '../data/characters';
-import { t } from '../i18n';
+import { lang, t } from '../i18n';
 import { isWindows } from '../platform';
 import { type PageMaker, link } from '../router';
 import { Actor } from '../ui/actor';
@@ -28,7 +28,7 @@ function desk(): { el: HTMLElement; leave: () => void } {
 
   const clock = h('span', { class: 'clock' });
   const tick = () => {
-    clock.textContent = new Date().toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' });
+    clock.textContent = new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
   };
   tick();
   const clockTimer = setInterval(tick, 5000);
