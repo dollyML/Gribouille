@@ -2,17 +2,24 @@
 import { type Look, type PhotoHead, engineText } from '../look';
 import wasmUrl from './engine.wasm?url';
 
-// Dans l'ordre de engine/brain.h et engine/words.h.
-const ASKS = ['hug', 'compliment', 'console', 'scold', 'ball', 'dance', 'juggle', 'read', 'draw', 'highfive', 'flip', 'nap', 'wake', 'blanket', 'hello', 'music'] as const;
+// Dans l'ordre de engine/brain.h.
+const ASKS = ['hug', 'compliment', 'console', 'scold', 'ball', 'dance', 'juggle', 'read', 'draw', 'highfive', 'flip', 'nap', 'wake', 'blanket', 'hello', 'music', 'climb', 'praise',
+  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'petlove', 'petfeed', 'petplay', 'pettrick'] as const;
 const SNACKS = ['cookie', 'coffee', 'apple', 'melon', 'icecream', 'candy'] as const;
 export const NATURES = ['shy', 'lively', 'lazy', 'drama'] as const;
 const SKIES = ['unknown', 'clear', 'cloudy', 'rain', 'snow'] as const;
 export const MOODS = ['fine', 'happy', 'sad', 'angry', 'shy'] as const;
 const STILLS = ['sitting', 'standing', 'happy', 'head'] as const;
+const APPS = ['none', 'code', 'film', 'game', 'draw', 'write', 'call'] as const;
+/** Dans l'ordre de engine/critter.h. */
+export const SPECIES = ['cat', 'dog', 'rabbit', 'hamster', 'fox', 'panda', 'penguin', 'owl', 'turtle', 'axolotl', 'unicorn', 'dragon'] as const;
+const GESTURES = ['rest', 'look', 'groom', 'nap', 'eat', 'love', 'play', 'trick', 'bigtrick'] as const;
 export type Ask = (typeof ASKS)[number];
 export type Snack = (typeof SNACKS)[number];
 export type Nature = (typeof NATURES)[number];
 export type Still = (typeof STILLS)[number];
+export type App = (typeof APPS)[number];
+export type Species = (typeof SPECIES)[number];
 
 export interface World {
   /** En secondes. */
@@ -28,6 +35,13 @@ export interface World {
   sky: (typeof SKIES)[number];
   celsius: number | null;
   seasonal: boolean;
+  /** Le dessus d'une fenêtre, au-dessus du bord. `wall` : elle descend jusqu'à la barre, il peut l'escalader. */
+  ledge?: { left: number; right: number; height: number; wall: boolean } | undefined;
+  /** La musique de l'ordinateur : combien de temps ont été battus, et la durée d'un temps. */
+  music?: { beat: number; tempo: number } | undefined;
+  app?: App | undefined;
+  ringing?: boolean | undefined;
+  studying?: boolean | undefined;
 }
 export interface Life {
   x: number;
@@ -60,8 +74,15 @@ interface Exports {
   puppet_ask(p: number, what: number): void;
   puppet_feed(p: number, snack: number): void;
   puppet_leave(p: number): void;
+  puppet_adopt(p: number, species: number): void;
+  puppet_dress_pet(p: number): void;
   puppet_draw(p: number, width: number, height: number, scale: number, ox: number, oy: number): number;
   puppet_still(p: number, kind: number, width: number, height: number, scale: number, ox: number, oy: number, reveal: number, boil: number): number;
+  beast_new(species: number, seed: number): number;
+  beast_free(b: number): void;
+  beast_dress(b: number): void;
+  beast_play(b: number, what: number, seconds: number): void;
+  beast_draw(b: number, step: number, width: number, height: number, scale: number, ox: number, oy: number): number;
   say(what: number, french: number, turn: number): number;
 }
 
@@ -85,7 +106,9 @@ const shared = (): Float32Array => new Float32Array(engine.memory.buffer, engine
 function giveWorld(w: World): void {
   const days = Math.floor(w.now / 86400);
   shared().set([days, w.now - days * 86400, w.left, w.right, w.home, w.cursor?.x ?? 0, w.cursor?.y ?? 0, w.cursor ? 1 : 0, w.idle,
-    w.date.getHours() * 60 + w.date.getMinutes(), w.date.getMonth() + 1, w.date.getDate(), w.battery, w.charging ? 1 : 0, SKIES.indexOf(w.sky), w.celsius ?? 1000, w.seasonal ? 1 : 0]);
+    w.date.getHours() * 60 + w.date.getMinutes(), w.date.getMonth() + 1, w.date.getDate(), w.battery, w.charging ? 1 : 0, SKIES.indexOf(w.sky), w.celsius ?? 1000, w.seasonal ? 1 : 0,
+    w.ledge ? 1 : 0, w.ledge?.left ?? 0, w.ledge?.right ?? 0, w.ledge?.height ?? 0, w.ledge?.wall ? 1 : 0,
+    w.music ? 1 : 0, w.music?.beat ?? 0, w.music?.tempo ?? 0.5, APPS.indexOf(w.app ?? 'none'), w.ringing ? 1 : 0, w.studying ? 1 : 0]);
 }
 
 /** La photo réduite à ce qu'il faut, pour ne pas la relire à chaque dessin. */
@@ -143,6 +166,8 @@ export class Puppet {
   ask = (what: Ask): void => engine.puppet_ask(this.handle, ASKS.indexOf(what));
   feed = (snack: Snack): void => engine.puppet_feed(this.handle, SNACKS.indexOf(snack));
   leave = (): void => engine.puppet_leave(this.handle);
+  adopt = (species: Species): void => engine.puppet_adopt(this.handle, SPECIES.indexOf(species) + 1);
+  dressPet = (): void => engine.puppet_dress_pet(this.handle);
 
   /** L'origine du dessin (le bord de la barre des tâches) est en (ox, oy), en pixels. */
   draw(width: number, height: number, scale: number, ox: number, oy: number): ImageData {
@@ -150,6 +175,25 @@ export class Puppet {
   }
   still(kind: Still, width: number, height: number, scale: number, ox: number, oy: number, reveal = 1, boil = 0): ImageData {
     return pixels(engine.puppet_still(this.handle, STILLS.indexOf(kind), width, height, scale, ox, oy, reveal, boil), width, height);
+  }
+}
+
+const lostBeasts = new FinalizationRegistry<number>((handle) => engine.beast_free(handle));
+
+/** Un animal tout seul, comme ceux qu'on adopte dans l'application. */
+export class Beast {
+  private readonly handle: number;
+
+  constructor(species: Species, seed: number) {
+    this.handle = engine.beast_new(SPECIES.indexOf(species) + 1, seed);
+    lostBeasts.register(this, this.handle);
+  }
+  /** Un look tiré au hasard. */
+  dress = (): void => engine.beast_dress(this.handle);
+  play = (what: (typeof GESTURES)[number], seconds: number): void => engine.beast_play(this.handle, GESTURES.indexOf(what), seconds);
+  /** `step` : les secondes passées depuis le dessin d'avant. */
+  draw(step: number, width: number, height: number, scale: number, ox: number, oy: number): ImageData {
+    return pixels(engine.beast_draw(this.handle, step, width, height, scale, ox, oy), width, height);
   }
 }
 

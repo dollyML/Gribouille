@@ -62,6 +62,7 @@ struct World {
     bool busy = false;      // le processeur est au maximum
     bool ringing = false;   // un appel arrive
     bool climbs = true, listens = true;  // ce qu'il a le droit de faire : pas de mission impossible
+    bool missions = true;                // le site s'en passe
 };
 
 // Ce dont il se souvient d'une fois à l'autre.

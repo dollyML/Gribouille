@@ -148,12 +148,7 @@ Brain::Brain(Nature nature, std::uint32_t seed, const Memory& memory) : nature_(
     if (memory_.pet != Species::None) critter_.become(memory_.pet, memory_.petOf(memory_.pet).dress, memory_.petOf(memory_.pet).care);
 }
 
-float Brain::random() {
-    random_ ^= random_ << 13;
-    random_ ^= random_ >> 17;
-    random_ ^= random_ << 5;
-    return float(random_ >> 8) / 16777216.f;
-}
+float Brain::random() { return roll(random_); }
 
 Snack Brain::favourite() const { return Snack(seed_ / 7 % unsigned(Snack::Count)); }
 
@@ -198,7 +193,7 @@ void Brain::start(const World& world) {
     const int h = world.minute / 60;
     const Say hello = dateOf(world) == 101 ? Say::NewYear : h >= 5 && h < 11 ? Say::Morning : h >= 18 || h < 5 ? Say::Evening : Say::Hello;
     if (firstToday) memory_.sulking = false, memory_.anger = 0;  // une nuit passe, il oublie
-    if (memory_.missionDay != dateOf(world)) newMissions();
+    if (world.missions && memory_.missionDay != dateOf(world)) newMissions();
     dress();
     pose_ = standing(), speed_ = still();
     now({{Act::PopUp, 2}, {Act::Wave, 2.2f, 0, hello}});
@@ -965,14 +960,7 @@ void Brain::dressPet(Slot slot, int what, int tint) {
 void Brain::surprisePet() {
     if (!critter_) return;
     Memory::Pet& pet = memory_.pets[int(memory_.pet) - 1];
-    for (int i = 0; i < kSlots; ++i) {
-        const Slot slot = Slot(i);
-        // Jamais tout à la fois : un ou deux accessoires, pour qu'on voie encore l'animal.
-        const bool bare = slot != Slot::Coat && !chance(slot == Slot::Pattern || slot == Slot::Hat ? 0.6f : 0.35f);
-        int what = bare ? 0 : int(random() * float(kChoices[i]));
-        while (!mayWear(slot, what)) what = int(random() * float(kChoices[i]));
-        pet.dress.what[i] = std::uint8_t(what), pet.dress.tint[i] = std::uint8_t(chance(0.5f) ? 0 : int(random() * kTints));
-    }
+    pet.dress = surprising(random_, memory_.stars);
     critter_.become(memory_.pet, pet.dress, pet.care);
     critter_.begin(Critter::Do::Love, 2.4f, now_);
     advance(Goal::PetDress);
@@ -1154,7 +1142,7 @@ void Brain::update(const World& world) {
     if (memory_.sulking && now_ - sulkSince_ > 600) memory_.sulking = false;
     if (memory_.sulking && memory_.anger < 0.5f) memory_.anger = 0.5f;
 
-    if (memory_.missionDay != dateOf(world_)) newMissions();
+    if (world_.missions && memory_.missionDay != dateOf(world_)) newMissions();
     countMinutes(elapsed);
     dress();
     rideWindow();

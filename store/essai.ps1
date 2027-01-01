@@ -38,8 +38,8 @@ public static class Win {
     public static void Escape(IntPtr w) { PostMessageW(w, 0x100, (IntPtr)0x1B, IntPtr.Zero); }
     static void Send(IntPtr w, uint m, int x, int y) { PostMessageW(w, m, IntPtr.Zero, (IntPtr)(y << 16 | x)); }
     public static void Click(IntPtr w, int x, int y) { Send(w, 0x201, x, y); System.Threading.Thread.Sleep(100); Send(w, 0x202, x, y); }
-    public static void RightClick(IntPtr w) { Send(w, 0x205, 70, 90); }
-    public static void Stroke(IntPtr w) { for (int i = 0; i < 40; i++) { Send(w, 0x200, i / 4 % 2 == 0 ? 50 + i % 4 * 12 : 86 - i % 4 * 12, 90); System.Threading.Thread.Sleep(30); } }
+    public static void RightClick(IntPtr w) { Send(w, 0x205, 70, 111); }
+    public static void Stroke(IntPtr w) { for (int i = 0; i < 40; i++) { Send(w, 0x200, i / 4 % 2 == 0 ? 50 + i % 4 * 12 : 86 - i % 4 * 12, 111); System.Threading.Thread.Sleep(30); } }
 }
 '@
 [void][Win]::SetProcessDPIAware()

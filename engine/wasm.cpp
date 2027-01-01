@@ -21,6 +21,14 @@ struct Puppet {
     std::unique_ptr<Brain> brain;
 };
 
+// Un animal tout seul, à côté d'un maître qu'on ne dessine pas.
+struct Beast {
+    Critter critter;
+    Species species;
+    std::uint32_t random;
+    Around around;
+};
+
 float io[32];
 std::vector<char> text;
 std::vector<std::uint8_t> bytes;
@@ -36,6 +44,11 @@ World readWorld() {
     w.cursorX = io[5], w.cursorY = io[6], w.cursor = io[7] != 0;
     w.idle = io[8], w.minute = int(io[9]), w.month = int(io[10]), w.day = int(io[11]);
     w.battery = int(io[12]), w.charging = io[13] != 0, w.sky = Sky(int(io[14])), w.celsius = io[15], w.seasonal = io[16] != 0;
+    // Une fenêtre où grimper, la musique, et ce qu'on fait sur l'ordinateur.
+    if (io[17] != 0) w.ledges.push_back({1, io[18], io[19], io[20], io[18], io[19], io[21] != 0});
+    w.music = io[22] != 0, w.beat = io[23], w.tempo = io[24];
+    w.app = App(int(io[25])), w.ringing = io[26] != 0, w.studying = io[27] != 0;
+    w.missions = false;
     return w;
 }
 
@@ -87,6 +100,8 @@ EXPORT(puppet_release)(Puppet* p)->void { p->brain->release(); }
 EXPORT(puppet_ask)(Puppet* p, int what)->void { p->brain->ask(Ask(what)); }
 EXPORT(puppet_feed)(Puppet* p, int snack)->void { p->brain->feed(Snack(snack)); }
 EXPORT(puppet_leave)(Puppet* p)->void { p->brain->leave(); }
+EXPORT(puppet_adopt)(Puppet* p, int species)->void { p->brain->adopt(Species(species)); }
+EXPORT(puppet_dress_pet)(Puppet* p)->void { p->brain->surprisePet(); }
 
 // Dessine le compagnon vivant ; l'origine (le bord de la barre) est en (ox, oy), en pixels.
 EXPORT(puppet_draw)(Puppet* p, int width, int height, float scale, float ox, float oy)->const std::uint8_t* {
@@ -117,6 +132,27 @@ EXPORT(puppet_still)(Puppet* p, int kind, int width, int height, float scale, fl
     Pen pen(raster, place, boil);
     pen.reveal(reveal, shapes);
     draw(pen);
+    return finish();
+}
+
+EXPORT(beast_new)(int species, unsigned seed)->Beast* {
+    auto* b = new Beast{{}, Species(species), seed | 1, {}};
+    b->critter.become(b->species, natural(b->species), kGrownAt[kStages - 1]);
+    b->around.still = true, b->around.pose = sitting();
+    return b;
+}
+EXPORT(beast_free)(Beast* b)->void { delete b; }
+EXPORT(beast_dress)(Beast* b)->void { b->critter.become(b->species, surprising(b->random, 100), kGrownAt[kStages - 1]); }
+EXPORT(beast_play)(Beast* b, int what, float seconds)->void { b->critter.begin(Critter::Do(what), seconds, b->around.now); }
+EXPORT(beast_draw)(Beast* b, float step, int width, int height, float scale, float ox, float oy)->const std::uint8_t* {
+    b->around.now += b->around.step = step;
+    b->critter.update(b->around);
+    b->around.still = false;
+    raster.resize(width, height);
+    raster.clear();
+    raster.setHalo(1.3f * scale);
+    Pen pen(raster, {scale, 0, 0, scale, ox - scale * b->critter.offset(), oy});
+    b->critter.draw(pen, float(b->around.now));
     return finish();
 }
 

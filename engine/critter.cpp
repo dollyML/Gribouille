@@ -55,10 +55,12 @@ void Critter::become(Species species, const Dress& dress, float care) {
     if (!placed_) size_ = species == Species::None ? 0 : buildOf(species).sizes[stage_];
 }
 
-float Critter::random() {
-    random_ ^= random_ << 13, random_ ^= random_ >> 17, random_ ^= random_ << 5;
-    return float(random_ >> 8) / 16777216.f;
+float roll(std::uint32_t& state) {
+    state ^= state << 13, state ^= state >> 17, state ^= state << 5;
+    return float(state >> 8) / 16777216.f;
 }
+
+float Critter::random() { return roll(random_); }
 
 void Critter::begin(Do what, float seconds, double now) {
     do_ = what, seconds_ = seconds, start_ = now;

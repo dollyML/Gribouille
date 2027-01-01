@@ -10,6 +10,8 @@ enum class Species : std::uint8_t { None, Cat, Dog, Rabbit, Hamster, Fox, Panda,
 inline constexpr int kSpecies = 12, kStages = 3;
 inline constexpr float kGrownAt[kStages] = {0, 12, 40};  // les soins qu'il faut pour grandir
 
+float roll(std::uint32_t& state);  // un tirage de 0 à 1 ; `state` ne doit pas être nul
+
 // Ce qu'on choisit pour lui. Zéro : rien, ou sa première couleur.
 enum class Slot : std::uint8_t { Coat, Pattern, Hat, Glasses, Neck, Back };
 inline constexpr int kSlots = 6, kTints = 10;
@@ -24,6 +26,7 @@ Color tintOf(int tint);
 const char* speciesName(Species species, bool french);
 const char* choiceName(Slot slot, int what, bool french);
 int starsFor(Slot slot, int what);  // les étoiles qu'il faut pour l'avoir ; 0 : tout le monde l'a
+Dress surprising(std::uint32_t& state, int stars);  // un look tiré au hasard, parmi ce qui est ouvert
 
 // Ce que l'animal sait de son maître, à chaque image. Tout part des pieds du maître, y vers le haut.
 struct Around {

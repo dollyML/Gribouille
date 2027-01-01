@@ -25,8 +25,8 @@ constexpr int kWeatherTooOld = 180;
 constexpr int kRetryMs = 10 * 60000;
 constexpr wchar_t kGuest[] = L"GribouilleGuest";
 
-// La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler et ouvrir un parapluie.
-constexpr float kSide = 110, kAbove = 172, kBelow = 32;
+// La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler, et porter une licorne sur la tête.
+constexpr float kSide = 118, kAbove = 206, kBelow = 32;
 constexpr float kBody = 46;  // la moitié de sa largeur, une fois assis
 constexpr float kPetRoom = 44;  // la place de son animal, à sa gauche
 constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
@@ -257,7 +257,8 @@ grib::World Pet::world() const {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
     }
-    w.music = ears_.music(), w.tempo = ears_.tempo(), w.beat = beat_;
+    // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
+    w.music = ears_.music() && !ears_.ringing() && !ears_.talking(), w.tempo = ears_.tempo(), w.beat = beat_;
     w.app = ears_.talking() ? grib::App::Call : app_;
     w.ringing = ears_.ringing();
     w.studying = studyEnd_ != 0, w.busy = busy_;
