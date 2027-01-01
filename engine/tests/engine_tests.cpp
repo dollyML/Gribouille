@@ -301,9 +301,65 @@ static void worldTests() {
     CHECK(!hatOn(1, 15, 14, 15, Sky::Cloudy).hat);  // la météo l'emporte sur la saison
     CHECK(hatOn(7, 10, 14, 1000, Sky::Unknown).glasses.is("sunglasses"));
     CHECK(!hatOn(7, 10, 23, 1000, Sky::Unknown).glasses && hatOn(7, 10, 23, 1000, Sky::Unknown).hat.is("nightcap"));
-    CHECK(hatOn(5, 10, 14, 12, Sky::Rain).top.is("raincoat"));
+    CHECK(hatOn(5, 10, 14, 12, Sky::Rain).top.is("raincoat") && hatOn(5, 10, 14, 12, Sky::Rain).top.spare);
     CHECK(hatOn(12, 31, 23, 1000, Sky::Unknown).hat.is("party"));
     CHECK(hatOn(12, 20, 14, 1000, Sky::Unknown).hat.is("santa"));
+}
+
+// Ce qu'on lui a choisi se voit toujours : toute l'année, à toute heure, par tous les temps, et quoi qu'on fasse sur l'ordinateur.
+static void chosenTests() {
+    const Look chosen = Look::parse("hat=cap,e5243b;glasses=round,3f8ae0;neck=tie,1fa35a;top=tee,ff7a3d;back=wings,ffffff");
+    const auto shown = [&](const Brain& brain) {
+        const Look seen = dressed(chosen, brain.wear());
+        return seen.hat == chosen.hat && seen.glasses == chosen.glasses && seen.neck == chosen.neck && seen.top == chosen.top && seen.back == chosen.back;
+    };
+    // Une journée pareille à l'autre ne compte qu'une fois : il se réveille, et s'habille pour ce jour-là.
+    Life year;
+    year.world.seasonal = true;
+    int added = 0;
+    for (int month = 1; month <= 12; ++month)
+        for (int day = 1; day <= 31; ++day)
+            for (const int hour : {3, 10, 15, 23})
+                for (const float celsius : {-20.f, 12.f, 33.f, 1000.f})
+                    for (const Sky sky : {Sky::Unknown, Sky::Clear, Sky::Rain, Sky::Snow}) {
+                        World& w = year.world;
+                        w.month = month, w.day = day, w.minute = hour * 60, w.celsius = celsius, w.sky = sky;
+                        w.app = App((month + day + hour) % 7), w.music = day % 3 == 0, w.studying = day % 5 == 0, w.idle = 0;
+                        year.step(0.04f);
+                        if (year.brain.act() != Act::Magic) CHECK(shown(year.brain));
+                        added += year.brain.wear().any();  // … et s'il n'a rien de choisi, il s'habille bien selon le jour
+                    }
+    CHECK(added > 12000);
+
+    // Sans chapeau, c'est aussi un choix : le jour où on l'habille, il n'ajoute rien. Le lendemain, si.
+    Life party;
+    party.world.seasonal = true, party.world.month = 1, party.world.day = 1;
+    party.step(0.04f);
+    CHECK(party.brain.wear().hat.is("party"));
+    party.brain.redress(chosen, Look::parse("top=hoodie,e5243b"));
+    party.pass(60);
+    CHECK(!party.brain.wear().any() && Memory::read(party.brain.memory().write()).dressed == 101);
+    party.world.day = 15, party.step(0.04f);
+    CHECK(party.brain.wear().hat.is("tuque"));
+
+    // Une tenue de l'album ou un cadeau d'amitié le cachent, parce qu'on les lui a mis. Mais le dernier choix gagne.
+    Memory rich;
+    rich.stars = 1000, rich.friendship = 300;
+    const Look other = Look::parse("hat=beret,3f8ae0;glasses=round,3f8ae0;neck=tie,1fa35a;top=tee,ff7a3d;back=wings,ffffff");
+    for (int number = 1; number <= kOutfits; ++number) {
+        Life l(Nature::Lively, rich);
+        l.brain.wearOutfit(number), l.pass(1);
+        CHECK(!shown(l.brain));
+        l.brain.redress(other, chosen);
+        CHECK(l.brain.memory().outfit == (outfit(number).hat ? 0 : number) && dressed(chosen, l.brain.wear()).hat == chosen.hat);
+    }
+    for (int level = 2; level <= kLevels; ++level) {
+        Life l(Nature::Lively, rich);
+        l.brain.wearGift(level), l.pass(1);
+        CHECK(l.brain.memory().gift == level && !shown(l.brain));
+        l.brain.redress(Look{}, chosen);
+        CHECK(l.brain.memory().gift == 0 && shown(l.brain));
+    }
 }
 
 static void lifeTests() {
@@ -1084,7 +1140,7 @@ int main() {
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), danceTests(), danceRoomTests(), faceTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), danceTests(), danceRoomTests(), faceTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), chosenTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;

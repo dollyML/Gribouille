@@ -453,6 +453,13 @@ Entry Pet::surprise(const grib::Reward& one, int page) {
 
 // ————— Ses tenues —————
 
+Entry Pet::seasons(std::function<void()> again) {
+    return check(say(L"S’habiller selon le jour", L"Dress for the day"), seasonal_, [this, again = std::move(again)] {
+        shared::setSeasonal(seasonal_ = !seasonal_);
+        again();
+    });
+}
+
 // Sa garde-robe, la même que dans l'atelier. Cliquer une tenue la lui met.
 void Pet::openOutfits(int page) {
     constexpr int kPerPage = 9;
@@ -469,6 +476,7 @@ void Pet::openOutfits(int page) {
         item.share = 3;
         sheet.items.push_back(item);
     }
+    if (!outfits.empty()) sheet.items.insert(sheet.items.begin() + 1, seasons([this, page] { openOutfits(page); }));
     if (pages > 1) sheet.items.push_back(button(page + 1 == pages ? say(L"Début", L"Start") : say(L"Suite", L"Next"), Icon::None, [this, page, pages] { openOutfits((page + 1) % pages); }));
     Entry more = button(say(L"Atelier", L"Workshop"), Icon::Plus, [this] { openAtelier(); }, 2);
     more.fill = kYellow;
@@ -718,11 +726,7 @@ void Pet::openSettings() {
     }
     open({{title(say(L"Réglages", L"Settings")), button(say(L"Ce qu’il remarque", L"What they notice"), Icon::Window, [this] { openSenses(); }),
            check(say(L"Revenir avec Windows", L"Come back with Windows"), settings_.autostart(), [this] { toggleAutostart(); }),
-           check(say(L"S’habiller selon le jour", L"Dress for the day"), seasonal_, [this] {
-               shared::setSeasonal(!seasonal_);
-               seasonal_ = !seasonal_;
-               openSettings();
-           }),
+           seasons([this] { openSettings(); }),
            words(say(L"Sa taille", L"Size")), sized(say(L"Petit", L"Small"), 0), sized(say(L"Moyen", L"Medium"), 1), sized(say(L"Grand", L"Large"), 2),
            check(weather, !city.name.empty(), [this, on = !city.name.empty()] {
                if (!on) return openCity({});

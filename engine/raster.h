@@ -13,6 +13,7 @@ struct Pt {
 struct Color {
     float r = 0, g = 0, b = 0, a = 0;  // de 0 à 1 ; a = 0 : rien à dessiner
     bool visible() const { return a > 0; }
+    bool operator==(const Color&) const = default;
 };
 constexpr Color rgb(std::uint32_t hex, float alpha = 1) {
     return {float(hex >> 16 & 255) / 255, float(hex >> 8 & 255) / 255, float(hex & 255) / 255, alpha};

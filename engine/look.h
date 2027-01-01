@@ -18,8 +18,10 @@ constexpr std::uint32_t key(std::string_view text) {
 struct Item {
     std::uint32_t kind = 0;  // 0 : rien
     Color main = kDefaultMain, second = kDefaultSecond;
+    bool spare = false;  // seulement s'il n'a rien choisi à cet endroit
     explicit operator bool() const { return kind != 0; }
     bool is(std::string_view name) const { return kind == key(name); }
+    bool operator==(const Item&) const = default;
 
     static constexpr Color kDefaultMain = rgb(0x4d6fa8), kDefaultSecond = rgb(0xffffff);
 };

@@ -77,6 +77,7 @@ private:
     void openMissions();
     void openAlbum(int page);
     Entry surprise(const grib::Reward& one, int page);
+    Entry seasons(std::function<void()> again);
     void doMission(grib::Goal goal);
     void openOutfits(int page);
     void openAtelier();

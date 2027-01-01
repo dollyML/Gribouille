@@ -164,11 +164,13 @@ void Pet::reread() {
         if (!hidden_) brain_.ask(Ask::Hello);
         return;
     }
+    const grib::Look before = look_;
     become(*manifest, *payload);
     SetWindowTextW(window_, text::widen(manifest_.name).c_str());
     if (nature_ != natureOf(manifest_)) brain_.setNature(nature_ = natureOf(manifest_));
     bubble_.hide();
-    brain_.showOff();
+    brain_.redress(before, look_);
+    remember();
 }
 
 // Une tenue de sa garde-robe. Celle qu'il quitte y est rangée : rien ne se perd.

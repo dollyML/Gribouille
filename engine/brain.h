@@ -86,6 +86,7 @@ struct Memory {
     int treasures = 0;
     int gift = 0;     // accessoire d'amitié porté, 0 : aucun
     int lastDay = 0;  // mois × 100 + jour du dernier bonjour
+    int dressed = 0;      // le jour où on l'a habillé, de la même façon : il n'y ajoute rien jusqu'au lendemain
     int instrument = -1;  // celui qu'on lui a choisi ; -1 : un peu de tout
 
     int missionDay = 0;
@@ -131,7 +132,7 @@ public:
     void perform(Instrument instrument);  // le lui donne, et il en joue
     void wearGift(int level);  // 0 pour l'enlever
     void wearOutfit(int number);  // 0 pour l'enlever
-    void showOff();               // il vient de changer de tenue
+    void redress(const Look& before, const Look& after);  // on vient de changer ses vêtements
     void setNature(Nature nature) { nature_ = nature; }
     bool unlocked(Ask trick) const;
     void adopt(Species species);  // ou le rappelle, s'il l'a déjà
@@ -233,6 +234,7 @@ private:
     void feel(float spirits, float anger = 0);
     void say(Say what, float chance = 1);
     void dress();
+    void showOff();
     Pose play(float t);
     void breathe(Pose& pose, float t);
     bool seated(Act act) const;

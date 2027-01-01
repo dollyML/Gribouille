@@ -31,5 +31,7 @@ const Reward& reward(int index);
 int petsAllowed(int stars);
 // Les vêtements d'une tenue de l'album, de 1 à kOutfits.
 Wear outfit(int number);
+// Le cadeau d'un niveau d'amitié, de 2 à 5.
+Wear gift(int level);
 
 }  // namespace grib

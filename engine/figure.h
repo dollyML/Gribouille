@@ -5,11 +5,12 @@
 
 namespace grib {
 
-// Ce qu'il met pour la saison, l'heure ou la météo, par-dessus sa tenue.
+// Ce qu'il ajoute à sa tenue. Un vêtement du jour (`spare`) ne cache jamais ce qu'on lui a choisi ; un cadeau qu'on lui met, oui.
 struct Wear {
     Item hat, glasses, neck, top, back;
     bool any() const { return hat || glasses || neck || top || back; }
 };
+inline constexpr Item Wear::*kWorn[] = {&Wear::hat, &Wear::glasses, &Wear::neck, &Wear::top, &Wear::back};
 Look dressed(const Look& look, const Wear& wear);
 
 // La case de dessin, en unités : l'origine de la pose est à `kGround` du haut, au milieu.

@@ -113,4 +113,16 @@ Wear outfit(int number) {
     return w;
 }
 
+Wear gift(int level) {
+    Wear w;
+    switch (level) {
+        case 2: w.neck = item("bowtie", 0xe5243b, 0xffc933); break;
+        case 3: w.glasses = item("starglasses", 0xff6f91, 0xffc933); break;
+        case 4: w.back = item("cape", 0x7a4dff, 0xffc933); break;
+        case 5: w.hat = item("crown", 0xffc933, 0xe5243b); break;
+        default: break;
+    }
+    return w;
+}
+
 }  // namespace grib

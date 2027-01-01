@@ -60,7 +60,7 @@ std::string Memory::write() const {
     std::string text;
     const auto add = [&](const char* name, int value) { text += name + std::to_string(value) + ';'; };
     add("f=", int(friendship * 10)), add("s=", int(spirits * 100)), add("a=", int(anger * 100)), add("b=", int(sulking));
-    add("t=", treasures), add("g=", gift), add("d=", lastDay), add("i=", instrument);
+    add("t=", treasures), add("g=", gift), add("d=", lastDay), add("h=", dressed), add("i=", instrument);
     int goals = 0, steps = 0;
     for (int i = kMissions; i-- > 0;) goals = goals * 100 + int(mission[i]), steps = steps * 100 + std::min(progress[i], 99);
     add("n=", missionDay), add("m=", goals), add("p=", steps), add("r=", stars), add("w=", outfit), add("k=", int(pet));
@@ -116,6 +116,7 @@ Memory Memory::read(std::string_view text) {
             case 't': m.treasures = std::max(0, value); break;
             case 'g': m.gift = std::clamp(value, 0, kLevels); break;
             case 'd': m.lastDay = value; break;
+            case 'h': m.dressed = value; break;
             case 'i': m.instrument = value < kInstruments ? std::max(value, -1) : -1; break;
             case 'n': m.missionDay = std::max(0, value); break;
             case 'm':
@@ -685,18 +686,13 @@ void Brain::watchWorld() {
     }
 }
 
-// Ce qu'il met : la fête du jour, le temps qu'il fait, l'heure, puis le cadeau d'amitié.
+// Ce qu'il ajoute à sa tenue : la fête du jour, le temps qu'il fait, l'heure, ce qu'on fait sur l'ordinateur.
+// Ce qu'on lui a choisi passe toujours avant : un vêtement du jour ne fait que remplir une place vide, et jamais le jour
+// où on l'a habillé. Sans chapeau, c'est aussi un choix.
 void Brain::dress() {
     Wear w;
-    const auto item = [](std::string_view name, std::uint32_t main, std::uint32_t second) { return Item{key(name), rgb(main), rgb(second)}; };
-    switch (memory_.gift) {
-        case 2: w.neck = item("bowtie", 0xe5243b, 0xffc933); break;
-        case 3: w.glasses = item("starglasses", 0xff6f91, 0xffc933); break;
-        case 4: w.back = item("cape", 0x7a4dff, 0xffc933); break;
-        case 5: w.hat = item("crown", 0xffc933, 0xe5243b); break;
-        default: break;
-    }
-    if (world_.seasonal) {
+    const auto item = [](std::string_view name, std::uint32_t main, std::uint32_t second) { return Item{key(name), rgb(main), rgb(second), true}; };
+    if (world_.seasonal && memory_.dressed != dateOf(world_)) {
         const int date = dateOf(world_);
         const bool day = world_.minute > 9 * 60 && world_.minute < 18 * 60;
         const bool rain = world_.sky == Sky::Rain, known = world_.celsius < 900;
@@ -710,6 +706,8 @@ void Brain::dress() {
             w.glasses = item("sunglasses", 0x2c2a35, 0x2c2a35);
             if (hot()) w.hat = item("straw", 0xf3d489, 0xe5243b);
         }
+        // Un manteau cache toujours son haut : il ne le met que pour sortir se promener, quand on n'est plus là.
+        if (roaming_) w.top.spare = false;
         if (date >= 1210 && date <= 1226) w.hat = item("santa", 0xe5243b, 0xffffff);
         if (date == 1231 || date == 101) w.hat = item("party", 0x7a4dff, 0xffc933);
         if (date >= 1025 && date <= 1031) w.hat = item("pumpkin", 0xff8a1f, 0x3f8f45);
@@ -721,11 +719,11 @@ void Brain::dress() {
     else if (app_ == App::Write) w.glasses = item("round", 0xb5622a, 0xb5622a);
     if (app_ == App::Draw) w.hat = item("beret", 0xe5243b, 0xe5243b);
     if (app_ == App::Game || (world_.music && app_ != App::Call)) w.hat = item("headphones", 0x35303d, 0xff6f91);
-    // La tenue choisie dans l'album passe avant tout.
-    if (const Wear chosen = outfit(memory_.outfit); chosen.any())
-        for (Item Wear::*slot : {&Wear::hat, &Wear::glasses, &Wear::neck, &Wear::top, &Wear::back})
+    // Son cadeau d'amitié, puis la tenue de l'album : on les lui a mis exprès.
+    for (const Wear& chosen : {gift(memory_.gift), outfit(memory_.outfit)})
+        for (Item Wear::*slot : kWorn)
             if (chosen.*slot) w.*slot = chosen.*slot;
-    if (act_.act == Act::Magic) w.hat = item("tophat", 0x2c2a35, 0xe5243b);
+    if (act_.act == Act::Magic) w.hat = item("tophat", 0x2c2a35, 0xe5243b), w.hat.spare = false;
     wear_ = w;
 }
 
@@ -947,6 +945,19 @@ void Brain::wearOutfit(int number) {
     if (!memory_.outfit) return;
     showOff();
     advance(Goal::Wear);
+}
+
+// On vient de le changer dans l'atelier ou sa garde-robe : le dernier choix gagne. Ce qui le cacherait est enlevé.
+void Brain::redress(const Look& before, const Look& after) {
+    const auto hides = [&](const Wear& worn) {
+        return (worn.hat && before.hat != after.hat) || (worn.glasses && before.glasses != after.glasses) || (worn.neck && before.neck != after.neck) ||
+               (worn.top && (before.top != after.top || before.pattern != after.pattern || before.number != after.number)) || (worn.back && before.back != after.back);
+    };
+    if (hides(gift(memory_.gift))) memory_.gift = 0;
+    if (hides(outfit(memory_.outfit))) memory_.outfit = 0;
+    memory_.dressed = dateOf(world_);
+    dress();
+    showOff();
 }
 
 void Brain::showOff() {

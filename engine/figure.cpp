@@ -26,12 +26,10 @@ using namespace parts;
 
 Look dressed(const Look& look, const Wear& wear) {
     Look out = look;
-    if (wear.hat) out.hat = wear.hat;
-    if (wear.glasses) out.glasses = wear.glasses;
-    if (wear.neck) out.neck = wear.neck;
-    if (wear.top && !look.photo) out.top = wear.top;
-    if (wear.top && look.photo) out.top = wear.top;
-    if (wear.back) out.back = wear.back;
+    const auto add = [](Item& chosen, const Item& more) {
+        if (more && !(more.spare && chosen)) chosen = more;
+    };
+    add(out.hat, wear.hat), add(out.glasses, wear.glasses), add(out.neck, wear.neck), add(out.top, wear.top), add(out.back, wear.back);
     return out;
 }
 
@@ -259,6 +257,7 @@ void drawBody(Pen& pen, const Look& look, const Pose& pose, float time) {
         pen.at(0, std::sin(time * 2.2f) * 2.5f - 4, 0, 1, 1, [&] {
             const float top = shoulder.y - 8, sway = pose.sway;
             const float w = std::sin(time * 3) * 2;
+            head(headBack);
             pen.draw(swung(blob({{-26, top}, {26, top}, {28, top + 20}, {29, 3 + w}, {19, -3}, {10, 5 - w}, {0, -3}, {-10, 5 + w}, {-19, -3}, {-29, 3 - w}, {-28, top + 20}}), sway * 1.5f, top), inked(look.skin, 0.14f));
             head(parts::head);
             held(pen, look, pose, shoulder, false);

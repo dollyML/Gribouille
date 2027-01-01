@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { MOMENTS, Story } from '../../src/data/moments';
-import { COATS, OUTFITS, TABS, outfitIn } from '../../src/data/wardrobe';
+import { COATS, OUTFITS, TABS, fits, outfitIn } from '../../src/data/wardrobe';
 import { Beast, type Life, Puppet, SPECIES, type Still, type World, phrase, speciesName, startEngine } from '../../src/engine/engine';
 import { type Part, readParts, writeParts } from '../../src/look';
 
@@ -38,6 +38,19 @@ describe('moteur', () => {
     }
     expect(twins).toEqual([]);
   });
+  it('montre chaque chapeau et chaque accessoire sur tout le monde', () => {
+    const groups = TABS.flatMap((tab) => tab.groups), styles = (slot: string) => groups.find((group) => group.slot === slot)!.options.map((option) => option.style);
+    const everyone = [...styles('hair').map((hair) => HUMAN.replace('hair=short', `hair=${hair}`)), ...styles('body').filter(Boolean).map((body) => `skin=${COATS[body]![0]};body=${body},${COATS[body]![1]},${COATS[body]![2]};top=tee,e5243b`)];
+    const hidden: string[] = [];
+    for (const one of everyone) {
+      const parts = readParts(one);
+      for (const group of groups.filter((g) => ['hat', 'glasses', 'neck', 'back', 'hand'].includes(g.slot) && fits(g, parts, false))) {
+        const without = picture(one);
+        for (const { style } of group.options) if (style && picture(writeParts({ ...parts, [group.slot]: [style, '9a7af0', 'ffd23e'] })) === without) hidden.push(`${one} : ${group.slot} ${style}`);
+      }
+    }
+    expect(hidden).toEqual([]);
+  }, 60_000);
   it('sait dessiner chaque tenue', () => {
     const drawn = OUTFITS.map((outfit) => picture(`skin=f3c9a5;${outfitIn(outfit, '3f8ae0')}`));
     expect(new Set(drawn).size).toBe(OUTFITS.length);
