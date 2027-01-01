@@ -86,16 +86,14 @@ Try-It 'etudier' {
     Stop-Film
 }
 Try-It 'nuit' {
-    Set-Date '2027-12-20 22:40' | Out-Null
-    [W]::Post($decor, 0x8000, 1)
+    Moment 'nuit'
     Fresh Kiro $stars 14; Away
     Start-Film 'nuit'
     Start-Sleep 2; Menu; Press 206 104 0.4; Mark 'dodo'; Away 0.9; Start-Sleep 9
     Stop-Film
 }
 Try-It 'au revoir' {
-    Set-Date '2027-05-15 15:30' | Out-Null
-    [W]::Post($decor, 0x8000, 0)
+    Moment 'jour'
     Fresh Kiro $stars; Away
     Start-Film 'aurevoir'
     Start-Sleep 1; Menu; Press 206 44 0.1; Mark 'au revoir'; Away 0.8; Start-Sleep 4
@@ -132,9 +130,9 @@ foreach ($lang in 'fr', 'en') {
         Get-Process msedge -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1
     }
     Try-It "nuit $lang" {
-        Set-Date '2027-12-20 22:40' | Out-Null; [W]::Post($decor, 0x8000, 1)
+        Moment 'nuit'
         Fresh $who $stars 16; Shot "$lang-nuit-1"
         Menu; Press 206 104 0.4; Away; Start-Sleep 9; Shot "$lang-nuit-2"
-        Set-Date '2027-05-15 15:30' | Out-Null; [W]::Post($decor, 0x8000, 0)
+        Moment 'jour'
     }
 }

@@ -138,7 +138,18 @@ function Press($x, $up, $wait = 1.0) { $b = [W]::Box([W]::First('GribouilleBubbl
 function Menu($wait = 1.1) { $b = [W]::Box((Pet)); Go (($b.Left + $b.Right) / 2) ($b.Bottom - 74 * $k) 0.7; Start-Sleep -Milliseconds 250; [W]::Right(); Start-Sleep -Milliseconds ([int]($wait * 1000)) }
 function Shut { [W]::Post([W]::First('GribouilleBubble'), 0x100, 0x1B) }
 $key = 'HKCU:\Software\Gribouille'
-$today = { (Get-Date).Month * 100 + (Get-Date).Day }
+# Changer d'heure sans toucher à l'horloge, seulement de pays : la machine s'arrête si l'horloge saute.
+$script:hours = 6
+function Moment($when) {
+    $night = $when -eq 'nuit'
+    # À 14 heures de plus que Londres, on est déjà le 2 janvier : le bonnet de nuit remplace le chapeau de fête.
+    if ($night) { while ([DateTime]::UtcNow.Hour -eq 9) { Start-Sleep 5 } }
+    $script:hours = if ($night) { 14 } else { 6 }
+    Set-TimeZone $(if ($night) { 'Line Islands Standard Time' } else { 'Bangladesh Standard Time' })
+    $script:seasonal = [int]$night
+    [W]::Post($decor, 0x8000, [int]$night); Start-Sleep 2
+}
+$today = { $d = [DateTime]::UtcNow.AddHours($script:hours); $d.Month * 100 + $d.Day }
 function Stop-Him { Get-Process Kiro, En -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 # $memory : son état avant qu'il arrive. `{0}` : la date du jour.
 function Fresh($who, $memory, $wait = 7) {
@@ -148,6 +159,7 @@ function Fresh($who, $memory, $wait = 7) {
     New-Item "$key\$id" -Force | Out-Null
     Set-ItemProperty $key -Name Dance -Value 1 -Type DWord
     Set-ItemProperty $key -Name Size -Value 2 -Type DWord
+    Set-ItemProperty $key -Name Seasonal -Value $script:seasonal -Type DWord
     Set-ItemProperty "$key\$id" -Name Memory -Value ($memory -f (& $today))
     Set-ItemProperty "$key\$id" -Name AskedAutostart -Value 1 -Type DWord
     Start-Process "build/$who.exe"; Start-Sleep $wait
@@ -167,7 +179,6 @@ function Wait-Up($floor, $seconds = 30) { for ($end = (Get-Date).AddSeconds($sec
 # Ses missions : le caresser, le faire grimper, étudier. Un renard adulte avec son bandana, et un chien.
 $stars = 'f=2000;s=50;r=40;n={0};m=241203;p=0;k=5;c=40ci000000003100;c=10b0004000000000;'
 $song = [System.Media.SoundPlayer]::new("$pwd/build/musique.wav")
-Stop-Service w32time -ErrorAction Ignore
-Set-Date '2027-05-15 15:30' | Out-Null
+Moment 'jour'
 . essai/scenes.ps1
 Stop-Him

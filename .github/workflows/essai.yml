@@ -46,9 +46,7 @@ jobs:
         run: |
           Copy-Item build/store/musique.wav build/musique.wav
           Start-Process python -ArgumentList '-m','http.server','8123','--directory',"$pwd/build/store/site" -WindowStyle Hidden
-          $start = Get-Date; $clock = [Diagnostics.Stopwatch]::StartNew()
           try { essai/film.ps1 } catch { Write-Host "::error title=film::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; "ARRÊT $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
-          Set-Date ($start + $clock.Elapsed) | Out-Null
           Get-Process Kiro,En,msedge,fond -ErrorAction Ignore | Stop-Process -Force
       - shell: bash
         run: |
