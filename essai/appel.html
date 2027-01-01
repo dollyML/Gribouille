@@ -1,0 +1,4 @@
+<!doctype html><title>Appel dans le navigateur</title><body style="font:40px sans-serif;background:#dff">
+<p id=e>…</p><script>
+navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{e.textContent='micro ouvert';window.s=s},x=>{e.textContent='micro refusé '+x})
+</script>

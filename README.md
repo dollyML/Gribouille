@@ -10,16 +10,20 @@ Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar
 
 ## Ce que fait le compagnon
 
-![Kiro salue, râle, reçoit une caresse et dit au revoir, filmé sur un vrai Windows](docs/demo.gif)
+![Kiro reçoit une caresse, mange un biscuit puis se fait attraper, filmé sur un vrai Windows](docs/demo.gif)
 
 - **Il vit.** Il balance les jambes, bâille, s'étire, suit la souris des yeux, s'assoit ou se lève, lit, dessine, jongle.
+- **Il joue de la musique.** De temps en temps, pendant qu'on travaille, il sort sa guitare, son piano, ses tambours, sa flûte, son violon ou sa trompette. On choisit son instrument dans « Jouer », « Musique ». Ses mains suivent les vraies notes, et on ne l'entend que si on coche « Avec le son ».
 - **Il a ses humeurs.** Un clic l'agace, plusieurs le font bouder jusqu'à ce qu'on le console. Une caresse (passer et repasser la souris) le réjouit. Son caractère change sa façon de réagir : timide, énergique, paresseux ou dramatique.
 - **Il connaît la barre des tâches.** Après trois minutes sans personne, il part se promener. Au moindre mouvement de souris, il court vers le bord le plus proche et resurgit à sa place.
+
+  ![Kiro se promène sur la barre des tâches, puis revient vite à sa place](docs/promenade.gif)
+
 - **Il s'habille tout seul.** Bonnet de nuit le soir, couverture quand il fait froid (on peut la lui arracher), lunettes de soleil l'été. Si on écrit sa ville dans les réglages, il suit la vraie météo.
 - **Il surveille l'ordinateur.** La batterie baisse, il s'inquiète ; on branche le chargeur, il respire.
 - **Il devient un ami.** Collations, jeux, câlins : l'amitié grandit et débloque des gestes et des accessoires.
 - **On peut le lancer.** Il rebondit, la tête lui tourne, et il rentre en grommelant.
-- Il se cache pendant un film, un jeu ou une présentation en plein écran, et ne fait jamais de bruit.
+- Il se cache pendant un film, un jeu ou une présentation en plein écran. Il ne fait aucun bruit, sauf sa musique si on l'a demandé.
 - Il demande une fois s'il doit revenir au démarrage de l'ordinateur. Sans réponse, c'est non.
 
 ## Comment ça marche
@@ -72,4 +76,4 @@ cd web && npm test && npm run build && npm run e2e
 
 ## Crédits
 
-Tous les personnages sont inventés. Police [Shantell Sans](https://shantellsans.com) (SIL Open Font License) et [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Météo par [Open-Meteo](https://open-meteo.com) (CC BY 4.0), utilisé gratuitement parce que Gribouille n'a ni publicité ni abonnement.
+Tous les personnages sont inventés. Les airs sont anciens et libres de droits, et le son est calculé note par note (`engine/music.cpp`). Police [Shantell Sans](https://shantellsans.com) (SIL Open Font License) et [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0). Météo par [Open-Meteo](https://open-meteo.com) (CC BY 4.0), utilisé gratuitement parce que Gribouille n'a ni publicité ni abonnement.

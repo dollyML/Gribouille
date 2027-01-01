@@ -43,6 +43,7 @@ void skirt(Pen& pen, const Look& look, const Pose& pose);
 void neck(Pen& pen, const Look& look, const Pose& pose, Pt shoulder);
 void arm(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, int side);
 void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front);
+void instrument(Pen& pen, Hold what);
 void tail(Pen& pen, const Look& look, const Pose& pose);
 
 }  // namespace parts

@@ -3,7 +3,10 @@
 #include <string_view>
 #include <vector>
 
+#include "critter.h"
 #include "figure.h"
+#include "missions.h"
+#include "music.h"
 #include "words.h"
 
 // La vie du compagnon : ses envies, son humeur, ses souvenirs. Aucun appel au système : l'heure, la souris et la météo
@@ -16,8 +19,22 @@ Nature natureNamed(std::string_view name, std::uint32_t seed);  // « surprise �
 
 enum class Sky : std::uint8_t { Unknown, Clear, Cloudy, Rain, Snow };
 enum class Snack : std::uint8_t { Cookie, Coffee, Apple, Melon, IceCream, Candy, Count };
-enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello };
+enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music, Climb, Praise,
+    Bubbles, Moonwalk, Magic, Spin, Float,      // les gestes de l'album
+    PetLove, PetFeed, PetPlay, PetTrick };  // son animal
 enum class Mood : std::uint8_t { Fine, Happy, Sad, Angry, Shy };
+
+// L'application qu'on utilise, d'après son nom. Il fait comme nous.
+enum class App : std::uint8_t { None, Code, Film, Game, Draw, Write, Call };
+
+// Le dessus d'une fenêtre, là où il est visible. Les fenêtres bougent : il suit la sienne par son numéro.
+struct Ledge {
+    std::int64_t id = 0;
+    float left = 0, right = 0;    // ce qu'on en voit
+    float height = 0;             // au-dessus du bord de la barre
+    float from = 0, to = 0;       // les deux côtés de la fenêtre, même cachés
+    bool climbable = false;       // on voit son côté gauche, et il descend jusqu'à la barre
+};
 
 inline constexpr int kLevels = 5;
 inline constexpr float kLevelAt[kLevels] = {0, 15, 45, 100, 200};
@@ -35,6 +52,16 @@ struct World {
     Sky sky = Sky::Unknown;
     float celsius = 1000;  // plus de 900 : inconnue
     bool seasonal = true;  // « vêtements du jour »
+    bool concerts = true;  // il sort son instrument de temps en temps
+    std::vector<Ledge> ledges;  // vide s'il n'a pas le droit d'y grimper
+    bool music = false;         // l'ordinateur joue de la musique
+    double beat = 0;            // le nombre de temps battus, avec la fraction en cours
+    float tempo = 0.5f;         // la durée d'un temps
+    App app = App::None;
+    bool studying = false;  // on travaille ensemble : il reste concentré
+    bool busy = false;      // le processeur est au maximum
+    bool ringing = false;   // un appel arrive
+    bool climbs = true, listens = true;  // ce qu'il a le droit de faire : pas de mission impossible
 };
 
 // Ce dont il se souvient d'une fois à l'autre.
@@ -46,6 +73,26 @@ struct Memory {
     int treasures = 0;
     int gift = 0;     // accessoire d'amitié porté, 0 : aucun
     int lastDay = 0;  // mois × 100 + jour du dernier bonjour
+    int instrument = -1;  // celui qu'on lui a choisi ; -1 : un peu de tout
+
+    int missionDay = 0;
+    Goal mission[kMissions] = {};
+    int progress[kMissions] = {};
+    int stars = 0;
+    int outfit = 0;  // la tenue de l'album qu'il porte, 0 : aucune
+
+    Species pet = Species::None;
+    int adopted = 0;  // un bit par espèce
+    struct Pet {
+        float care = 0;
+        Dress dress;
+    } pets[kSpecies];
+    const Pet& petOf(Species species) const { return pets[species == Species::None ? 0 : int(species) - 1]; }
+
+    bool done(int index) const { return progress[index] >= stepsOf(mission[index]); }
+    int doneToday() const;
+    bool has(Species species) const { return species != Species::None && adopted >> (int(species) - 1) & 1; }
+    bool mayAdopt() const;  // il reste une place pour un animal
 
     int level() const;  // 1 à 5
     std::string write() const;
@@ -67,7 +114,16 @@ public:
 
     void ask(Ask what);
     void feed(Snack snack);
+    void perform(Instrument instrument);  // le lui donne, et il en joue
     void wearGift(int level);  // 0 pour l'enlever
+    void wearOutfit(int number);  // 0 pour l'enlever
+    bool unlocked(Ask trick) const;
+    void adopt(Species species);  // ou le rappelle, s'il l'a déjà
+    void dressPet(Slot slot, int what, int tint);
+    void surprisePet();  // un look tiré au hasard, parmi ce qui est ouvert
+    bool mayWear(Slot slot, int what) const { return memory_.stars >= starsFor(slot, what); }
+    const Critter& critter() const { return critter_; }
+    int takeNews();  // la surprise de l'album qui vient de s'ouvrir, une seule fois ; -1 : aucune
     void leave();
     void zoomed(float ratio);  // l'unité a changé de taille à l'écran : il reste où il est
 
@@ -76,9 +132,10 @@ public:
     float x() const { return x_; }
     float height() const { return height_; }  // au-dessus du bord
     float sunk() const { return sunk_; }      // caché derrière la barre : rien ne se dessine sous le bord
-    float time() const { return float(now_ - born_); }
+    float time() const;  // pour ce qui bouge tout seul ; repart de zéro de temps en temps, sans que ça se voie
     bool gone() const { return gone_; }
     bool asleep() const;
+    std::int64_t perch() const { return perch_; }  // la fenêtre où il est, ou vers laquelle il va ; 0 : la barre
     bool away() const { return act_.act == Act::Walk || act_.act == Act::Run || roaming_; }
     Mood mood() const;
     const Memory& memory() const { return memory_; }
@@ -87,11 +144,21 @@ public:
     // Vrai une fois quand on l'a déposé ailleurs : x() devient sa place.
     bool takeMoved();
     Snack favourite() const;
+    // Son concert du moment. `tune` est négatif quand il ne joue pas.
+    struct Song {
+        Instrument instrument = Instrument::Guitar;
+        int tune = -1;
+        float since = 0;  // secondes depuis la première note, négatif : il s'installe
+        bool operator==(const Song& other) const { return instrument == other.instrument && tune == other.tune; }
+    };
+    Song song() const;
 
     enum class Act : std::uint8_t {
         Sit, Swing, Look, Yawn, Hum, Wave, Annoyed, Sulk, Petted, Hug, Shy, Sad, Scolded, Happy, Cheer, Eat, Drink, Refuse, Read, Draw, Juggle,
         Ball, Battery, Relief, Shiver, Hot, Startle, Blanket, Nap, Bed, WakeUp, Stand, Stretch, Dance, HighFive, Flip, Walk, Run, Show, Find,
-        PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye
+        PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye, Music,
+        Groove, Work, Climb, Leap, Glide, Cling,
+        Bubbles, Moonwalk, Magic, Spin, Float, Ring, Cuddle
     };
     Act act() const { return act_.act; }
 
@@ -99,7 +166,7 @@ private:
     struct Step {
         Act act = Act::Sit;
         float seconds = 1;
-        float to = 0;  // destination, ou numéro de ce qu'il mange
+        float to = 0;  // destination, numéro de ce qu'il mange, ou de l'air et de l'instrument
         Say say = Say::None;
     };
     void now(std::initializer_list<Step> steps);  // laisse tomber le reste
@@ -108,8 +175,25 @@ private:
     void next();
     void choose();
     void chooseRoaming();
+    void chooseAloft();
+    Step pastime();
+    void goHome();
+    bool climbNear(Say say);
+    void rideWindow();
+    void fall(Say say);
+    const Ledge* ledgeOf(std::int64_t id, float x) const;
+    bool climbing() const { return act_.act == Act::Climb || act_.act == Act::Leap || act_.act == Act::Glide; }
+    Step concert(Say say);
+    void newMissions();
+    void advance(Goal goal, int steps = 1);
+    void countMinutes(float elapsed);
+    void askPet(Ask what);
+    void nurse(float points);
+    void walkPet();
+    Step trick();
+    static Step trick(Ask what);
     void watchWorld();
-    void hover(float x);
+    void hover(float x, bool pet);
     void tap();
     void blanketGone();
     void land(float speed);
@@ -136,8 +220,9 @@ private:
     float step_ = 0;  // durée du dernier pas de temps
     Step act_;
     std::vector<Step> plan_;
-    Pose pose_, from_;
-    float blend_ = 0, blendFor_ = 0.2f;
+    Pose pose_, speed_ = still();
+    float blend_ = 0, blendFor_ = 0.2f;  // début d'un geste : il y entre plus doucement
+    float pace_ = 0;                     // vitesse de marche
     bool hop_ = false;
     Wear wear_;
 
@@ -152,14 +237,35 @@ private:
     float pull_ = 0;
 
     double lastTouch_ = 0, firstTap_ = 0, lastPet_ = -99, lastSnack_ = -999, lastTalk_ = -99, lastBattery_ = -9999, lastStand_ = 0, lastSky_ = -9999;
-    double coffeeUntil_ = -1, blanketOff_ = -1, hoverAt_ = -9, nextBlink_ = 2, sulkSince_ = 0, calmAt_ = 0, lastBug_ = 0, petAt_ = -99;
+    double coffeeUntil_ = -1, blanketOff_ = -1, hoverAt_ = -9, nextBlink_ = 2, sulkSince_ = 0, calmAt_ = 0, lastBug_ = 0, petAt_ = -99, nextSong_ = 0;
     int taps_ = 0, snacks_ = 0, blanketPulls_ = 0;
     float hoverTurn_ = 0;
     int hoverWay_ = 0, hoverTurns_ = 0;
 
+    std::int64_t perch_ = 0, target_ = 0;  // la fenêtre où il est ou qu'il escalade, et celle où il veut aller
+    bool aloft_ = false;                   // arrivé en haut
+    Ledge ledge_;                          // sa fenêtre, à l'image d'avant
+    float windSpeed_ = 0, slip_ = 0;  // vitesse de la fenêtre, et la sienne par rapport à elle
+    float drift_ = 0;                 // de combien elle l'a emporté à cette image
+    float startY_ = 0, mantle_ = 0;   // d'où part un saut ; son rétablissement en haut du mur
+    double nextClimb_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
+    App app_ = App::None, seenApp_ = App::None;
+    bool grooving_ = false, fell_ = false;
+    float songTime_ = 0;
+
+    Critter critter_;
+    bool petPressed_ = false;
+    double petLove_ = -99, petFed_ = -999, petTalk_ = -99;
+    double petPlayed_ = -99;
+    int petMeals_ = 0, news_ = -1;
+    bool petBig_ = false;
+    float listened_ = 0, studied_ = 0;  // en secondes, pour les missions
+    bool rang_ = false, thrownOnce_ = false;
+
     bool roaming_ = false, found_ = false, lowTold_ = false, gone_ = false, moved_ = false, started_ = false;
     float cosy_ = 0;  // couverture sur les épaules, 0 à 1
     float gazeX_ = 0, gazeY_ = 0, gazeTurn_ = 0, sway_ = 0, lastX_ = 0;
+    float from_ = 0;  // d'où part sa marche
     Say words_ = Say::None;
     std::uint32_t random_;
 };

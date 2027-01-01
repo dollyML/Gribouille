@@ -51,6 +51,58 @@ const icons = {
       p.draw(blob([[-8, 17], [8, 17], [9, 28], [0, 42], [-9, 28]]), { fill: '#ff9db5' });
     });
   },
+  // Les onglets de l'atelier.
+  outfits(p: Pen, c: string) {
+    p.draw(curve([[50, 30], [50, 22], [58, 16], [50, 9], [43, 14]]), { width: 5 });
+    p.draw(blob([[50, 28], [90, 54], [84, 60], [16, 60], [10, 54]]), { fill: '#ffffff' });
+    p.draw(poly([[30, 46], [70, 46], [66, 62], [80, 90], [20, 90], [34, 62]]), { fill: c });
+  },
+  who(p: Pen, c: string) {
+    p.draw(poly([[18, 44], [18, 8], [44, 26]]), { fill: c });
+    p.draw(poly([[82, 44], [82, 8], [56, 26]]), { fill: c });
+    p.draw(ellipse(50, 54, 37, 34), { fill: c });
+    p.draw(ellipse(37, 50, 4), { fill: INK });
+    p.draw(ellipse(63, 50, 4), { fill: INK });
+    p.draw(curve([[39, 64], [45, 69], [50, 63], [55, 69], [61, 64]]), { width: 4 });
+  },
+  face(p: Pen, c: string) {
+    p.draw(ellipse(50, 50, 38), { fill: c });
+    p.draw(ellipse(36, 44, 5), { fill: INK });
+    p.draw(ellipse(64, 44, 5), { fill: INK });
+    p.draw(blob([[32, 60], [68, 60], [62, 74], [50, 79], [38, 74]]), { fill: '#ff6f91' });
+  },
+  hair(p: Pen, c: string) {
+    p.draw(ellipse(50, 58, 31), { fill: '#ffe0c2' });
+    p.draw(blob([[14, 78], [10, 40], [28, 14], [56, 8], [84, 24], [91, 56], [86, 78], [76, 56], [66, 38], [44, 48], [27, 50], [24, 64]]), { fill: c });
+  },
+  hat(p: Pen, c: string) {
+    p.draw(blob([[22, 62], [24, 30], [50, 14], [76, 30], [78, 62]]), { fill: c });
+    p.draw(ellipse(50, 13, 8), { fill: '#ffffff' });
+    p.draw(roundRect(14, 56, 72, 22, 9), { fill: '#ffffff' });
+  },
+  glasses(p: Pen, c: string) {
+    p.draw(curve([[40, 50], [50, 44], [60, 50]]), { width: 5 });
+    p.draw(curve([[8, 48], [4, 38]]), { width: 5 });
+    p.draw(curve([[92, 48], [96, 38]]), { width: 5 });
+    p.draw(ellipse(25, 54, 18), { fill: c });
+    p.draw(ellipse(75, 54, 18), { fill: c });
+    p.draw(curve([[16, 52], [22, 45]]), { stroke: '#ffffff', width: 5 });
+    p.draw(curve([[66, 52], [72, 45]]), { stroke: '#ffffff', width: 5 });
+  },
+  top(p: Pen, c: string) {
+    p.draw(poly([[34, 16], [66, 16], [94, 36], [82, 54], [73, 48], [73, 88], [27, 88], [27, 48], [18, 54], [6, 36]]), { fill: c });
+    p.draw(curve([[36, 17], [43, 28], [57, 28], [64, 17]]), { width: 4 });
+  },
+  bottom(p: Pen, c: string) {
+    p.draw(poly([[24, 12], [76, 12], [84, 88], [57, 88], [50, 44], [43, 88], [16, 88]]), { fill: c });
+    p.draw(curve([[24, 25], [76, 25]]), { width: 4 });
+  },
+  things(p: Pen, c: string) {
+    p.draw(curve([[34, 28], [34, 12], [66, 12], [66, 28]]), { width: 5 });
+    p.draw(roundRect(16, 24, 68, 66, 16), { fill: c });
+    p.draw(roundRect(28, 54, 44, 27, 6), { fill: '#ffffff' });
+    p.draw(curve([[38, 40], [62, 40]]), { width: 4 });
+  },
   back(p: Pen) {
     p.draw(curve([[84, 50], [20, 50]]), { width: 9 });
     p.draw(curve([[44, 22], [17, 50], [44, 78]]), { width: 9 });

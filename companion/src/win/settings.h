@@ -16,6 +16,10 @@ public:
     std::string memory() const;
     void setMemory(const std::string& text) const;
 
+    // Le nom de son animal, de 1 à 3 selon l'espèce.
+    std::wstring petName(int species) const;
+    void setPetName(int species, const std::wstring& name) const;
+
     bool askedAutostart() const;
     void setAskedAutostart() const;
 
@@ -38,6 +42,21 @@ int size();  // 0 petit, 1 moyen, 2 grand
 void setSize(int size);
 bool seasonal();  // « vêtements du jour »
 void setSeasonal(bool on);
+bool concerts();  // il joue de la musique de temps en temps
+void setConcerts(bool on);
+bool sound();  // on l'entend ; non, tant qu'on ne l'a pas demandé
+void setSound(bool on);
+
+// Ce qu'il a le droit de remarquer. Tout reste sur l'ordinateur.
+bool climbs();  // où sont les fenêtres
+void setClimbs(bool on);
+enum class Dance { Unasked, Yes, No };
+Dance dance();  // le rythme de la musique : il demande d'abord
+void setDance(Dance choice);
+bool likeYou();  // quel programme est ouvert
+void setLikeYou(bool on);
+bool calls();  // un appel qui arrive
+void setCalls(bool on);
 
 // La ville écrite par l'utilisateur ; vide : pas de météo, et rien ne part sur Internet.
 core::City city();

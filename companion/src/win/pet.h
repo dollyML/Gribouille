@@ -1,14 +1,19 @@
 #pragma once
 #include <windows.h>
 
+#include <functional>
 #include <string>
+#include <vector>
 
 #include "../../../engine/brain.h"
 #include "../core/manifest.h"
 #include "bubble.h"
 #include "desktop.h"
+#include "ears.h"
 #include "photo.h"
+#include "senses.h"
 #include "settings.h"
+#include "speaker.h"
 
 inline constexpr wchar_t kPetClass[] = L"GribouillePet";
 
@@ -22,19 +27,27 @@ public:
     Pet(const Pet&) = delete;
     Pet& operator=(const Pet&) = delete;
 
+    // Fait avancer sa vie d'une image. Renvoie le temps à attendre avant la suivante, en millisecondes.
+    int tick();
+
     // S'adressent aux compagnons des autres processus.
     static void greet(const std::string& id);
     static void sendGuestsAway();
 
 private:
+    // Ce que les autres processus et les recherches en ligne lui envoient.
+    static constexpr UINT kGreet = WM_APP, kCityFound = WM_APP + 1, kWeatherCame = WM_APP + 2;
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle(UINT, WPARAM, LPARAM);
 
-    void tick();
     void lookAtDesktop();
     void findSeat();
     void followWeather();
+    void lookAround();
+    void listen();
+    void askDance();
     void render();
+    void playSong();
     void remember(bool force = false);
     grib::World world() const;
     grib::Pt toUnits(LPARAM position) const;  // depuis le bord gauche de l'écran et celui de la barre
@@ -44,11 +57,28 @@ private:
     const wchar_t* say(const wchar_t* french, const wchar_t* english) const { return manifest_.french ? french : english; }
     void open(Sheet sheet, int forMs = 0);
     void speak(const std::wstring& words, int forMs);
+    void welcome();
     void askAutostart();
+    std::function<void()> asking(grib::Ask what);
+    Entry backTo(void (Pet::*page)());
     void openMenu();
+    void openMore();
     void openSnacks();
     void openGames();
+    void openMusic();
     void openFriendship();
+    void openMissions();
+    void openAlbum(int page);
+    Entry surprise(const grib::Reward& one, int page);
+    void doMission(grib::Goal goal);
+    void openPet();
+    void openPetChoice();
+    void openPetName();
+    void openWardrobe();
+    void openChoice(grib::Slot slot, const std::wstring& note = {});
+    std::wstring petName(grib::Species species) const;
+    void openStudy();
+    void openSenses();
     void openSettings();
     void openCity(const std::wstring& note);
     void cityFound(LPARAM answer);
@@ -76,9 +106,20 @@ private:
     bool hidden_ = false, searching_ = false, held_ = false, settingsOpen_ = false;
     shared::Report report_;
     int size_ = 1;
-    bool seasonal_ = true;
+    bool seasonal_ = true, concerts_ = true, sound_ = false;
+    Speaker speaker_;
+    Ears ears_;
+    senses::Load load_;
+    bool climbs_ = true, likeYou_ = true, calls_ = true, busy_ = false, askedDance_ = false;
+    shared::Dance dance_ = shared::Dance::Unasked;
+    std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
+    core::Box seat_;                 // la fenêtre où il est
+    grib::App app_ = grib::App::None;
+    std::int64_t nextScan_ = 0, nextApp_ = 0, ridingUntil_ = 0, studyEnd_ = 0;
+    double beat_ = 0, beatAt_ = 0;
+    grib::Brain::Song heard_;  // l'air qu'on entend
     std::int64_t nextLook_ = 0, nextAsk_ = 0, nextSave_ = 0, bubbleUntil_ = 0;
     std::string saved_;
     unsigned turn_ = 0;
-    UINT tickMs_ = 0;
+    int news_ = -1, stars_ = -1;
 };

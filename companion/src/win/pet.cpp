@@ -13,36 +13,33 @@
 #include "weather.h"
 
 using grib::Ask;
-using grib::Hold;
-using Kind = Entry::Kind;
-using Icon = Entry::Icon;
 
 namespace {
 
-constexpr UINT_PTR kTimer = 1;
 constexpr int kLookEveryMs = 500;     // vérification de la barre des tâches et du plein écran
 constexpr int kSaveEveryMs = 60000;
 constexpr int kTalkMs = 2800;
-constexpr int kQuestionMs = 45000;    // sans réponse, la question du démarrage vaut « non »
-constexpr int kTipMs = 9000;
-constexpr int kWelcomeMs = 120000;    // la mascotte laisse le temps de lire
 constexpr int kMargin = 8;            // distance au bord droit, au-dessus de l'horloge
 constexpr int kWeatherEvery = 60;     // en minutes
 constexpr int kWeatherTooOld = 180;
 constexpr int kRetryMs = 10 * 60000;
-constexpr UINT kGreet = WM_APP, kCityFound = WM_APP + 1, kWeatherCame = WM_APP + 2;
 constexpr wchar_t kGuest[] = L"GribouilleGuest";
-constexpr wchar_t kSite[] = L"https://dollyml.github.io/Gribouille/";
 
 // La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler et ouvrir un parapluie.
-constexpr float kSide = 98, kAbove = 172, kBelow = 32;
+constexpr float kSide = 110, kAbove = 172, kBelow = 32;
 constexpr float kBody = 46;  // la moitié de sa largeur, une fois assis
-constexpr int kPageWidth = 290;
+constexpr float kPetRoom = 44;  // la place de son animal, à sa gauche
 constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
 
-constexpr grib::Color kRose = grib::rgb(0xffb3c0), kYellow = grib::rgb(0xffe27a);
-
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
+
+// L'horloge précise : GetTickCount64 n'avance que par pas de 16 ms, et ses gestes trembleraient.
+double seconds() {
+    LARGE_INTEGER count, each;
+    QueryPerformanceCounter(&count);
+    QueryPerformanceFrequency(&each);
+    return double(count.QuadPart) / double(each.QuadPart);
+}
 
 std::wstring badgeOf(const std::string& id) { return L"Gribouille-" + text::widen(id); }
 
@@ -58,49 +55,6 @@ grib::Sky skyOf(core::Sky sky) {
         case core::Sky::Snow: return grib::Sky::Snow;
         default: return grib::Sky::Unknown;
     }
-}
-
-Entry title(std::wstring text) {
-    Entry item;
-    item.kind = Kind::Title;
-    item.text = std::move(text);
-    return item;
-}
-Entry words(std::wstring text, bool soft = false) {
-    Entry item;
-    item.text = std::move(text);
-    item.on = soft;
-    return item;
-}
-Entry button(std::wstring text, Icon icon, std::function<void()> action, int share = 1) {
-    Entry item;
-    item.kind = Kind::Button;
-    item.text = std::move(text);
-    item.icon = icon;
-    item.action = std::move(action);
-    item.share = share;
-    return item;
-}
-Entry thing(std::wstring text, Hold what, std::function<void()> action) {
-    Entry item = button(std::move(text), Icon::Thing, std::move(action), 2);
-    item.thing = what;
-    return item;
-}
-Entry check(std::wstring text, bool on, std::function<void()> action) {
-    Entry item;
-    item.kind = Kind::Check;
-    item.text = std::move(text);
-    item.on = on;
-    item.action = std::move(action);
-    return item;
-}
-Entry hearts(const grib::Memory& memory) {
-    Entry item;
-    item.kind = Kind::Hearts;
-    const int level = memory.level();
-    const float from = grib::kLevelAt[level - 1];
-    item.value = level == grib::kLevels ? 5.f : float(level) + (memory.friendship - from) / (grib::kLevelAt[level] - from);
-    return item;
 }
 
 }  // namespace
@@ -138,17 +92,8 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
     ShowWindow(window_, hidden_ ? SW_HIDE : SW_SHOWNOACTIVATE);
     tick();
 
-    if (guest_) {
-        open({{words(say(L"Bienvenue ! Choisis ton compagnon sur mon site, et il prendra ma place ici.",
-                         L"Welcome! Choose your companion on my website, and they will take my place here.")),
-               [&] {
-                   Entry choose = button(say(L"Choisir mon compagnon", L"Choose my companion"), Icon::None, [this] { openSite(); });
-                   choose.fill = kYellow;
-                   return choose;
-               }()},
-              kPageWidth},
-             kWelcomeMs);
-    } else if (!settings_.askedAutostart()) {
+    if (guest_) welcome();
+    else if (!settings_.askedAutostart()) {
         settings_.setAskedAutostart();
         askAutostart();
     }
@@ -185,7 +130,9 @@ void Pet::lookAtDesktop() {
     nextLook_ = now() + kLookEveryMs;
     desktop_ = Desktop::read();
     size_ = shared::size();
-    seasonal_ = shared::seasonal();
+    seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), sound_ = shared::sound();
+    climbs_ = shared::climbs(), likeYou_ = shared::likeYou(), calls_ = shared::calls(), dance_ = shared::dance();
+    busy_ = load_.heavy();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
     if (canvas_.width() == 0 || scale != scale_) {
         brain_.zoomed(scale_ / scale);
@@ -200,9 +147,12 @@ void Pet::lookAtDesktop() {
     const bool hide = fullScreenAppRunning(desktop_.screen);
     if (hide != hidden_) {
         hidden_ = hide;
-        if (hide) bubble_.hide();
+        if (hide) bubble_.hide(), speaker_.stop(), heard_ = {};
         ShowWindow(window_, hide ? SW_HIDE : SW_SHOWNOACTIVATE);
     }
+    // Derrière un film ou un jeu en plein écran, il n'écoute plus rien.
+    const bool curious = dance_ == shared::Dance::Unasked && !askedDance_ && !guest_;
+    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, !hidden_ && calls_);
     // La barre des tâches se remet parfois devant : on reprend sa place, sans voler le clavier.
     if (!hidden_) SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
@@ -215,9 +165,10 @@ void Pet::findSeat() {
         const int left = prop(other, L"HomeLeft"), width = prop(other, L"HomeWidth");
         if (other != window_ && width > 0 && prop(other, L"Seat") < prop(window_, L"Seat")) taken.push_back({left - 1, left - 1 + width});
     }
-    const int width = 2 * sway(), offset = MulDiv(settings_.offset(kMargin), desktop_.dpi, 96);
+    const int pet = brain_.critter() ? int(kPetRoom * scale_) : 0;
+    const int width = 2 * sway() + pet, offset = MulDiv(settings_.offset(kMargin), desktop_.dpi, 96);
     const int left = core::placeX({int(desktop_.screen.left), int(desktop_.screen.right)}, width, offset, taken);
-    home_ = left + width / 2;
+    home_ = left + pet + sway();
     SetPropW(window_, L"HomeLeft", LongToHandle(left + 1));
     SetPropW(window_, L"HomeWidth", LongToHandle(width));
 }
@@ -236,9 +187,51 @@ void Pet::followWeather() {
     online::askWeather(window_, kWeatherCame, city.latitude, city.longitude);
 }
 
+// Les fenêtres et l'application de devant : où elles sont, et quel programme c'est. Rien d'autre.
+void Pet::lookAround() {
+    using Act = grib::Brain::Act;
+    const std::int64_t time = now(), perch = brain_.perch();
+    const Act act = brain_.act();
+    core::Box box;
+    bool moved = false;
+    if (perch) {
+        const bool there = senses::boxOf(reinterpret_cast<HWND>(std::intptr_t(perch)), box);
+        moved = !there || box.left != seat_.left || box.top != seat_.top || box.right != seat_.right;
+        if (moved) ridingUntil_ = time + 400, seat_ = box;
+    }
+    if (!climbs_) edges_.clear();
+    else if (moved || time >= nextScan_) {
+        edges_ = core::edgesOf(senses::openWindows(), {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.screen.bottom)}, desktop_.ground, float(desktop_.dpi) / 96);
+        nextScan_ = time + (perch || act == Act::Held || act == Act::Air ? 150 : 1000);
+    }
+
+    if (time < nextApp_) return;
+    nextApp_ = time + 1000;
+    const DWORD front = likeYou_ ? senses::frontProcess() : 0;
+    if (front == GetCurrentProcessId()) return;  // son propre menu
+    switch (core::programOf(senses::pathOf(front))) {
+        case core::Program::Code: app_ = grib::App::Code; break;
+        case core::Program::Film: app_ = grib::App::Film; break;
+        case core::Program::Game: app_ = grib::App::Game; break;
+        case core::Program::Draw: app_ = grib::App::Draw; break;
+        case core::Program::Write: app_ = grib::App::Write; break;
+        default: app_ = grib::App::None; break;
+    }
+}
+
+// Il compte les temps sans à-coups, et se recale doucement sur la musique.
+void Pet::listen() {
+    ears_.ignore(speaker_.playing());
+    const double time = seconds(), step = std::min(time - beatAt_, 0.5), heard = ears_.beat(time);
+    beatAt_ = time;
+    beat_ += step / double(ears_.tempo());
+    beat_ = ears_.music() ? beat_ + std::remainder(heard - beat_, 1.0) * (1 - std::exp(-step * 3)) : heard;
+    if (dance_ == shared::Dance::Unasked && !askedDance_ && !guest_ && ears_.sound() && !hidden_ && !bubble_.visible() && !brain_.asleep()) askDance();
+}
+
 grib::World Pet::world() const {
     grib::World w;
-    w.now = double(now()) / 1000;
+    w.now = seconds();
     w.left = 0;
     w.right = float(desktop_.screen.right - desktop_.screen.left) / scale_;
     w.home = float(home_ - desktop_.screen.left) / scale_;
@@ -258,7 +251,16 @@ grib::World Pet::world() const {
     }
     w.sky = skyOf(report_.weather.sky);
     w.celsius = report_.weather.celsius;
-    w.seasonal = seasonal_;
+    w.seasonal = seasonal_, w.concerts = concerts_;
+    w.climbs = climbs_, w.listens = dance_ == shared::Dance::Yes;
+    for (const core::Edge& edge : edges_) {
+        const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
+        w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
+    }
+    w.music = ears_.music(), w.tempo = ears_.tempo(), w.beat = beat_;
+    w.app = ears_.talking() ? grib::App::Call : app_;
+    w.ringing = ears_.ringing();
+    w.studying = studyEnd_ != 0, w.busy = busy_;
     return w;
 }
 
@@ -268,7 +270,7 @@ grib::Pt Pet::toUnits(LPARAM position) const {
 
 // ————— Le temps qui passe —————
 
-void Pet::tick() {
+int Pet::tick() {
     const std::int64_t time = now();
     if (time >= nextLook_) lookAtDesktop();
     if (time >= nextSave_) remember();
@@ -276,38 +278,76 @@ void Pet::tick() {
         bubbleUntil_ = 0;
         bubble_.hide();
     }
-    UINT pace = 250;  // caché derrière un jeu ou un film : presque rien
+    int pace = 250;  // caché derrière un jeu ou un film : presque rien
     if (!hidden_ || brain_.act() == grib::Brain::Act::Bye) {
+        lookAround();
+        listen();
+        if (studyEnd_ && time >= studyEnd_) studyEnd_ = 0, brain_.ask(Ask::Praise);
         brain_.update(world());
         if (brain_.gone()) {
             PostQuitMessage(0);
-            return;
+            return pace;
         }
         if (brain_.takeMoved()) {
             const int right = desktop_.screen.left + int(brain_.x() * scale_) + sway();
             settings_.setOffset(MulDiv(std::max<int>(0, desktop_.screen.right - right), 96, desktop_.dpi));
             findSeat();
         }
-        if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking()))
-            speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
+        const int news = brain_.takeNews();
+        if (news >= 0) news_ = news;
+        if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking())) {
+            if (said == grib::Say::Unlocked && news_ >= 0) {
+                const grib::Reward& won = grib::reward(news_);
+                speak(std::wstring(say(L"Surprise débloquée : ", L"Surprise unlocked: ")) + text::widen(manifest_.french ? won.fr : won.en) + L" !", 2 * kTalkMs);
+            } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
+        }
+        if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();
         if (!hidden_) render();
+        playSong();
         if (bubble_.visible()) bubble_.follow(aboveHead(), desktop_.screen);
-        // Assis tranquille, il n'a pas besoin de beaucoup d'images : ton ordinateur non plus.
+        // 60 images par seconde dès qu'il bouge. Assis tranquille, 30 suffisent, et ton ordinateur se repose.
         using Act = grib::Brain::Act;
         const Act act = brain_.act();
-        const bool lively = held_ || act == Act::Run || act == Act::Air || act == Act::PopUp || act == Act::Flip || act == Act::Bye || act == Act::Held;
-        const bool calm = act == Act::Sit || act == Act::Nap || act == Act::Bed || act == Act::Read || act == Act::Blanket || act == Act::Sulk;
-        pace = lively ? 16 : calm ? 50 : 31;
+        const bool calm = act == Act::Sit || act == Act::Nap || act == Act::Bed || act == Act::Read || act == Act::Sulk;
+        pace = calm && !held_ && !bubble_.moving() && time > ridingUntil_ ? 31 : 14;
     }
-    if (pace != tickMs_) SetTimer(window_, kTimer, tickMs_ = pace, nullptr);
+    if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
+    return pace;
+}
+
+// Le son suit ses gestes : il commence avec la première note, et s'arrête dès qu'il fait autre chose.
+void Pet::playSong() {
+    const grib::Brain::Song song = brain_.song();
+    if (!sound_ || hidden_ || song.tune < 0 || (ears_.music() && !speaker_.playing())) {
+        if (speaker_.playing()) speaker_.stop(), RemovePropW(window_, L"Playing");
+        heard_ = {};
+        return;
+    }
+    const bool started = song == heard_ && song.since >= heard_.since;
+    if (!started && speaker_.playing()) speaker_.stop();
+    if (song.since < 0) return;
+    if (!started) {
+        // Un seul musicien à la fois : les voisins jouent en silence.
+        bool quiet = true;
+        for (HWND other = nullptr; (other = nextPet(other));) quiet = quiet && (other == window_ || !prop(other, L"Playing"));
+        if (quiet) {
+            std::vector<std::int16_t> samples = grib::recorded(song.instrument, song.tune);
+            samples.erase(samples.begin(), samples.begin() + std::ptrdiff_t(std::min(samples.size(), std::size_t(song.since * grib::kSampleRate))));
+            speaker_.play(samples, grib::kSampleRate);
+            SetPropW(window_, L"Playing", LongToHandle(1));
+        }
+    }
+    heard_ = song;
 }
 
 void Pet::render() {
+    // La fenêtre se pose sur un pixel entier ; le reste se rattrape dans le dessin, sinon une marche lente avancerait par à-coups.
+    const float left = (brain_.x() - kSide) * scale_, top = (brain_.height() + kAbove) * scale_;
+    const float wholeLeft = std::floor(left), wholeTop = std::ceil(top);
+    x_ = desktop_.screen.left + int(wholeLeft), y_ = desktop_.ground - int(wholeTop);
     raster_.clear();
-    grib::drawScene(raster_, look_, brain_, scale_, kSide * scale_, kAbove * scale_);
+    grib::drawScene(raster_, look_, brain_, scale_, kSide * scale_ + left - wholeLeft, kAbove * scale_ + wholeTop - top);
     canvas_.take(raster_);
-    x_ = desktop_.screen.left + int(std::lround((brain_.x() - kSide) * scale_));
-    y_ = desktop_.ground - int(std::lround((brain_.height() + kAbove) * scale_));
     canvas_.keepColumns(desktop_.screen.left - x_, desktop_.screen.right - x_);
     canvas_.present(window_, x_, y_);
 }
@@ -330,7 +370,9 @@ POINT Pet::aboveHead() const {
 void Pet::speak(const std::wstring& said, int forMs) {
     if (hidden_ || said.empty()) return;
     settingsOpen_ = false;
-    bubble_.show({{words(said)}, 0, true}, false, aboveHead(), desktop_.screen, desktop_.dpi);
+    Entry line;
+    line.text = said;
+    bubble_.show({{line}, 0, true}, false, aboveHead(), desktop_.screen, desktop_.dpi);
     bubbleUntil_ = now() + forMs;
 }
 
@@ -341,229 +383,10 @@ void Pet::open(Sheet sheet, int forMs) {
     settingsOpen_ = false;
 }
 
-void Pet::askAutostart() {
-    const auto answered = [this](bool yes) {
-        bubble_.hide();
-        if (yes && !settings_.setAutostart(true)) return toggleAutostart();
-        speak(say(L"Clique sur moi avec le bouton droit : on peut parler, manger et jouer !",
-                  L"Right-click me: we can talk, eat and play!"),
-              kTipMs);
-    };
-    Entry no = button(say(L"Non", L"No"), Icon::None, [=] { answered(false); }, 2);
-    Entry yes = button(say(L"Oui", L"Yes"), Icon::None, [=] { answered(true); }, 2);
-    no.fill = kYellow;  // « non » par défaut
-    open({{title(text::widen(manifest_.name)),
-           words(say(L"Je reviens quand tu allumes l’ordinateur ?", L"Should I come back when you turn on the computer?")), no, yes},
-          250},
-         kQuestionMs);
-}
-
-void Pet::openSite() {
-    bubble_.hide();
-    ShellExecuteW(nullptr, L"open", kSite, nullptr, nullptr, SW_SHOWNORMAL);
-}
-
-void Pet::openMenu() {
-    const auto ask = [this](Ask what) {
-        return [this, what] {
-            bubble_.hide();
-            brain_.ask(what);
-        };
-    };
-    Entry bye = button(say(L"Au revoir", L"Goodbye"), Icon::Wave, [this] {
-        bubble_.hide();
-        brain_.leave();
-    });
-    bye.fill = kRose;
-    const Entry another = button(guest_ ? say(L"Choisir mon compagnon", L"Choose my companion") : say(L"En faire un autre", L"Make another one"), Icon::Plus,
-                                [this] { openSite(); });
-    if (guest_) return open({{title(L"Gribouille"), another, bye}, kPageWidth});
-
-    static constexpr const wchar_t* kMoods[][2] = {{L"tranquille", L"calm"}, {L"joyeuse", L"happy"}, {L"triste", L"sad"}, {L"fâchée", L"angry"}, {L"gênée", L"shy"}};
-    static constexpr const wchar_t* kNatures[][2] = {{L"timide", L"shy"}, {L"énergique", L"lively"}, {L"paresseux", L"lazy"}, {L"dramatique", L"dramatic"}};
-    const int english = manifest_.french ? 0 : 1;
-    const std::wstring state = std::wstring(say(L"Humeur ", L"Mood: ")) + kMoods[int(brain_.mood())][english] +
-                               say(L", caractère ", L", personality: ") + kNatures[int(nature_)][english];
-    const bool asleep = brain_.asleep();
-
-    Sheet sheet{{title(text::widen(manifest_.name)), hearts(brain_.memory()), words(state, true)}, kPageWidth};
-    auto& items = sheet.items;
-    if (brain_.pose().blanket > 0.4f) items.push_back(button(say(L"Retirer sa couverture", L"Pull off the blanket"), Icon::Blanket, ask(Ask::Blanket)));
-    items.push_back(button(say(L"Câlin", L"Hug"), Icon::Heart, ask(Ask::Hug), 2));
-    items.push_back(button(say(L"Bravo !", L"Well done!"), Icon::Star, ask(Ask::Compliment), 2));
-    items.push_back(button(say(L"Consoler", L"Comfort"), Icon::Drop, ask(Ask::Console), 2));
-    items.push_back(button(say(L"Gronder", L"Scold"), Icon::Bolt, ask(Ask::Scold), 2));
-    items.push_back(thing(say(L"Manger", L"Snacks"), Hold::Cookie, [this] { openSnacks(); }));
-    items.push_back(thing(say(L"Jouer", L"Play"), Hold::Ball, [this] { openGames(); }));
-    items.push_back(asleep ? button(say(L"Réveiller", L"Wake up"), Icon::Sun, ask(Ask::Wake), 2) : button(say(L"Sieste", L"Nap"), Icon::Moon, ask(Ask::Nap), 2));
-    items.push_back(button(say(L"Amitié", L"Friendship"), Icon::Gift, [this] { openFriendship(); }, 2));
-    items.push_back(button(say(L"Réglages", L"Settings"), Icon::Gear, [this] { openSettings(); }));
-    items.push_back(another);
-    items.push_back(bye);
-    open(std::move(sheet));
-}
-
-void Pet::openSnacks() {
-    const auto feed = [this](grib::Snack snack) {
-        return [this, snack] {
-            bubble_.hide();
-            brain_.feed(snack);
-        };
-    };
-    open({{title(say(L"Miam ?", L"Hungry?")), words(say(L"Il a un goût préféré, et un qu’il n’aime pas. À toi de trouver !", L"They have a favourite, and one they dislike. Find out!"), true),
-           thing(say(L"Cookie", L"Cookie"), Hold::Cookie, feed(grib::Snack::Cookie)), thing(say(L"Café", L"Coffee"), Hold::Mug, feed(grib::Snack::Coffee)),
-           thing(say(L"Pomme", L"Apple"), Hold::Apple, feed(grib::Snack::Apple)), thing(say(L"Pastèque", L"Melon"), Hold::Melon, feed(grib::Snack::Melon)),
-           thing(say(L"Glace", L"Ice cream"), Hold::IceCream, feed(grib::Snack::IceCream)), thing(say(L"Sucette", L"Lollipop"), Hold::Candy, feed(grib::Snack::Candy)),
-           button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); })},
-          kPageWidth});
-}
-
-void Pet::openGames() {
-    const auto play = [this](Ask what) {
-        return [this, what] {
-            bubble_.hide();
-            brain_.ask(what);
-        };
-    };
-    const int level = brain_.memory().level();
-    // Les gestes qui viennent avec l'amitié restent visibles, avec un cadenas.
-    const auto earned = [&](const wchar_t* name, Icon icon, Ask what, int needed) {
-        return level >= needed ? button(name, icon, play(what), 2) : button(name, Icon::Lock, nullptr, 2);
-    };
-    Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), thing(say(L"Ballon", L"Ball"), Hold::Ball, play(Ask::Ball)),
-                 button(say(L"Danser", L"Dance"), Icon::Note, play(Ask::Dance), 2), button(say(L"Jongler", L"Juggle"), Icon::Loop, play(Ask::Juggle), 2),
-                 thing(say(L"Lire", L"Read"), Hold::Book, play(Ask::Read)), thing(say(L"Dessiner", L"Draw"), Hold::Pad, play(Ask::Draw)),
-                 button(say(L"Saluer", L"Wave"), Icon::Wave, play(Ask::Hello), 2),
-                 earned(say(L"Tope là", L"High five"), Icon::Hand, Ask::HighFive, 2), earned(say(L"Salto", L"Backflip"), Icon::Star, Ask::Flip, 4)},
-                kPageWidth};
-    if (level < 4) sheet.items.push_back(words(say(L"Les cadenas s’ouvrent quand votre amitié grandit.", L"Locks open as your friendship grows."), true));
-    sheet.items.push_back(button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); }));
-    open(std::move(sheet));
-}
-
-void Pet::openFriendship() {
-    const grib::Memory& memory = brain_.memory();
-    const int level = memory.level();
-    static constexpr const wchar_t* kGifts[][2] = {{L"Nœud papillon", L"Bow tie"}, {L"Lunettes étoiles", L"Star glasses"}, {L"Cape", L"Cape"}, {L"Couronne", L"Crown"}};
-    Sheet sheet{{title(say(L"Notre amitié", L"Our friendship")), hearts(memory),
-                 words(level == grib::kLevels ? say(L"Meilleurs amis pour la vie !", L"Best friends forever!")
-                                              : say(L"Caresse-le, joue et partage des collations : chaque cœur plein apporte un cadeau.",
-                                                    L"Pet them, play and share snacks: each full heart brings a gift."),
-                       true)},
-                kPageWidth};
-    for (int i = 0; i < 4; ++i) {
-        const int gift = i + 2;
-        const bool on = memory.gift == gift;
-        Entry item = check(say(kGifts[i][0], kGifts[i][1]), on, nullptr);
-        if (level >= gift)
-            item.action = [this, gift, on] {
-                brain_.wearGift(on ? 0 : gift);
-                remember();
-                openFriendship();
-            };
-        else item.icon = Icon::Lock;
-        sheet.items.push_back(item);
-    }
-    if (memory.treasures > 0)
-        sheet.items.push_back(words(std::wstring(say(L"Trésors rapportés de ses promenades : ", L"Treasures found on walks: ")) + std::to_wstring(memory.treasures), true));
-    sheet.items.push_back(button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); }));
-    open(std::move(sheet));
-}
-
-// Faux : l'utilisateur a un jour désactivé Gribouille dans Windows, et lui seul peut revenir dessus.
-void Pet::toggleAutostart() {
-    if (settings_.setAutostart(!settings_.autostart())) return openSettings();
-    bubble_.hide();
-    ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr, SW_SHOWNORMAL);
-}
-
-void Pet::openSettings() {
-    const auto sized = [this](const wchar_t* name, int size) {
-        Entry item = button(name, Icon::None, [this, size] {
-            shared::setSize(size);
-            lookAtDesktop();
-            render();
-            openSettings();
-        }, 3);
-        item.on = size == size_;
-        return item;
-    };
-    const core::City city = shared::city();
-    std::wstring weather = say(L"Suivre la météo de ma ville", L"Follow my city’s weather");
-    if (!city.name.empty()) {
-        weather = text::widen(city.name);
-        if (report_.ageMinutes >= 0) weather += L" : " + std::to_wstring(int(std::lround(report_.weather.celsius))) + L" °C";
-    }
-    open({{title(say(L"Réglages", L"Settings")),
-           check(say(L"Revenir avec Windows", L"Come back with Windows"), settings_.autostart(), [this] { toggleAutostart(); }),
-           check(say(L"S’habiller selon le jour", L"Dress for the day"), seasonal_, [this] {
-               shared::setSeasonal(!seasonal_);
-               seasonal_ = !seasonal_;
-               openSettings();
-           }),
-           words(say(L"Sa taille", L"Size")), sized(say(L"Petit", L"Small"), 0), sized(say(L"Moyen", L"Medium"), 1), sized(say(L"Grand", L"Large"), 2),
-           check(weather, !city.name.empty(), [this, on = !city.name.empty()] {
-               if (!on) return openCity({});
-               shared::forgetCity();
-               report_ = {};
-               openSettings();
-           }),
-           words(city.name.empty() ? say(L"Sans ville, il n’utilise jamais Internet.", L"Without a city, they never use the internet.")
-                                   : say(L"Météo d’Open-Meteo.com. Décoche pour oublier ta ville.", L"Weather by Open-Meteo.com. Untick to forget your city."),
-                 true),
-           button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); })},
-          kPageWidth});
-    settingsOpen_ = true;
-}
-
-void Pet::openCity(const std::wstring& note) {
-    Entry field;
-    field.kind = Kind::Field;
-    field.text = say(L"Écris le nom de ta ville", L"Type your city’s name");
-    const auto search = [this] {
-        if (bubble_.typed().find_first_not_of(L' ') == std::wstring::npos || searching_) return;
-        searching_ = true;
-        online::findCity(window_, kCityFound, text::narrow(bubble_.typed()), manifest_.french);
-        openCity(say(L"Je cherche…", L"Searching…"));
-    };
-    Entry ok = button(say(L"D’accord", L"OK"), Icon::None, search, 2);
-    ok.fill = kYellow;
-    open({{title(say(L"Ta ville", L"Your city")), field,
-           words(!note.empty() ? note
-                               : say(L"Son nom, puis sa position, iront à Open-Meteo, un service météo gratuit, une fois par heure environ. Rien d’autre ne part.",
-                                     L"Its name, then its position, go to Open-Meteo, a free weather service, about once an hour. Nothing else is sent."),
-                 true),
-           ok, button(say(L"Annuler", L"Cancel"), Icon::None, [this] { openSettings(); }, 2)},
-          kPageWidth});
-}
-
-void Pet::cityFound(LPARAM answer) {
-    searching_ = false;
-    const auto city = online::take<core::City>(answer);
-    // La page a été fermée entre-temps : l'utilisateur a changé d'avis, on n'enregistre rien.
-    if (!bubble_.visible() || bubble_.speaking()) return;
-    if (!city)
-        return openCity(say(L"Je ne trouve pas cette ville. Vérifie son nom et ta connexion Internet.", L"I can’t find that city. Check its name and your internet connection."));
-    const std::wstring found = text::widen(city->name + (city->country.empty() ? "" : ", " + city->country));
-    Entry yes = button(say(L"Oui, c’est là", L"Yes, that’s it"), Icon::None, [this, city = *city] {
-        shared::setCity(city);
-        nextAsk_ = 0;
-        followWeather();
-        openSettings();
-    }, 2);
-    yes.fill = kYellow;
-    open({{title(say(L"C’est bien ici ?", L"Is this the place?")), words(found), yes,
-           button(say(L"Non", L"No"), Icon::None, [this] { openCity(say(L"Essaie avec le nom complet de la ville.", L"Try the city’s full name.")); }, 2)},
-          kPageWidth});
-}
-
 // ————— Windows lui parle —————
 
 LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
     switch (message) {
-        case WM_TIMER:
-            tick();
-            return 0;
         case WM_LBUTTONDOWN: {
             const grib::Pt at = toUnits(l);
             held_ = true;

@@ -3,7 +3,7 @@ import { type Look, type PhotoHead, engineText } from '../look';
 import wasmUrl from './engine.wasm?url';
 
 // Dans l'ordre de engine/brain.h et engine/words.h.
-const ASKS = ['hug', 'compliment', 'console', 'scold', 'ball', 'dance', 'juggle', 'read', 'draw', 'highfive', 'flip', 'nap', 'wake', 'blanket', 'hello'] as const;
+const ASKS = ['hug', 'compliment', 'console', 'scold', 'ball', 'dance', 'juggle', 'read', 'draw', 'highfive', 'flip', 'nap', 'wake', 'blanket', 'hello', 'music'] as const;
 const SNACKS = ['cookie', 'coffee', 'apple', 'melon', 'icecream', 'candy'] as const;
 export const NATURES = ['shy', 'lively', 'lazy', 'drama'] as const;
 const SKIES = ['unknown', 'clear', 'cloudy', 'rain', 'snow'] as const;

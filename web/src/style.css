@@ -93,8 +93,8 @@ footer { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding-block: 1.25
 .chip:disabled { opacity: .45; cursor: default; }
 @media (hover: hover) { .chip:not(:disabled):hover .line-0 { stroke-width: 4; } }
 .chip:active { transform: translateY(2px); }
-.home-text { display: grid; gap: .6rem 3rem; align-items: center; margin-block: 2.25rem 1.5rem; }
-@media (min-width: 56rem) { .home-text { grid-template-columns: 1.15fr 1fr; } }
+.home-text { display: grid; gap: .4rem; margin-block: 1.75rem 1.1rem; }
+.home h1 { font-size: clamp(1.7rem, 1.1rem + 2.1vw, 2.6rem); }
 
 /* ——— Cartes à choisir ——— */
 .choices { display: grid; gap: 1.1rem; margin-top: 1.5rem; }
@@ -121,6 +121,8 @@ footer { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding-block: 1.25
   .button:hover .line-2, .choice:hover .line-2 { animation-delay: -.15s; }
 }
 .choice:focus-visible .marker, .choice:active .marker { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .55s ease-out; }
+main, .panel > * { animation: arrive .22s ease-out; }
+@keyframes arrive { from { opacity: 0; } }
 @keyframes boil { 0% { opacity: 1; } 33.4% { opacity: 0; } }
 
 .back { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: .4rem 1.1rem .4rem .8rem; margin-bottom: 1.25rem; font-weight: 700; text-decoration: none; }
@@ -190,12 +192,15 @@ input:checked + .swatch { scale: 1.12; }
 .workshop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 2.5rem; align-items: start; }
 .workshop-pet { min-width: 0; }
 .workshop-choices { min-width: 0; }
+.workshop h1 { font-size: 1.9rem; margin-bottom: .7rem; }
 .workshop-next { position: sticky; bottom: 0; z-index: 3; padding-block: .8rem; display: flex; justify-content: flex-end; pointer-events: none; }
 .workshop-next > * { pointer-events: auto; }
 .actions.tight { gap: .7rem; margin-top: .9rem; }
 .actions.tight .button { min-height: 48px; padding: .45rem 1.1rem; font-size: 1.05rem; }
-.tabs { display: flex; flex-wrap: wrap; gap: .25rem .4rem; margin-top: 1.1rem; border-bottom: 2.6px solid var(--ink); }
-.tab { min-height: 46px; padding: .4rem .85rem; background: none; border: 0; font-weight: 700; font-size: 1.05rem; white-space: nowrap; border-radius: 12px 14px 0 0; }
+.tabs { display: flex; gap: .15rem; border-bottom: 2.6px solid var(--ink); }
+.tab { flex: 1 0 auto; display: grid; justify-items: center; gap: .15rem; min-width: 4.6rem; padding: .5rem .45rem .4rem; background: none; border: 0; font-weight: 700; font-size: 1rem; line-height: 1.3; white-space: nowrap; border-radius: 12px 14px 0 0; }
+.tab .icon { transition: transform .2s ease-out; }
+.tab[aria-selected=true] .icon { transform: scale(1.12); }
 .tab[aria-selected=true] { background: var(--page); }
 @media (hover: hover) { .tab:hover { text-decoration: underline; text-underline-offset: .25em; } }
 .panel h2 { margin-top: 1.5rem; }
@@ -220,7 +225,8 @@ input:checked + .swatch { scale: 1.12; }
 @media (max-width: 60rem) {
   .workshop-pet { position: sticky; top: 0; z-index: 2; background: var(--paper); margin-inline: -1rem; padding: 0 1rem .6rem; }
   .workshop-pet .ledge { height: 13rem; }
-  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; }
+  .workshop h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+  .tabs { overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; }
 }
 
 /* ——— Fabrication et mode d'emploi ——— */
@@ -278,10 +284,13 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
   .desk-hint { left: 1rem; top: 12%; font-size: 1.05rem; max-width: 8.5rem; flex-direction: column; gap: 0; }
   .desk .app-3, .sky-cloud.one { display: none; }
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding: .25rem 1rem; }
-  .chip { flex: none; }
+  .panel .colors { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding: .3rem 1rem; }
+  .chip, .panel .color { flex: none; }
   .ledge { height: 17rem; }
   .choice-text { font-size: .95rem; }
 }
+/* À la souris, sans doigt pour faire glisser, on montre la barre de défilement. */
+@media (max-width: 60rem) and (hover: hover) { .tabs, .chips, .panel .colors { scrollbar-width: thin; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

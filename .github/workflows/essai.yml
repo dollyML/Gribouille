@@ -4,38 +4,36 @@ on:
     branches: [essai-windows]
 permissions:
   contents: write
-  actions: read
 jobs:
-  film:
+  fabriquer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends g++-mingw-w64-x86-64-posix
+          cmake -S companion -B build/win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake && cmake --build build/win -j4
+          mkdir -p pret && python3 essai/sons.py pret
+          python3 essai/kiro.py pret/Kiro.exe Kiro test-kiro calm "skin=fbdcc4;hair=spiky,3f3566;hat=band,e5243b;top=hoodie,ffb52e,ffffff;bottom=jeans,46506b;shoes=sneakers,e5243b" build/win/gribouille.exe
+          G="x86_64-w64-mingw32-g++-posix -O2 -static -s"
+          $G -std=c++20 -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00 -o pret/ecoute.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
+          $G -o pret/Discord.exe essai/appel.cpp -lwinmm
+      - uses: actions/upload-artifact@v7
+        with: { name: pret, path: pret, retention-days: 1 }
+  ecouter:
+    needs: fabriquer
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with:
-          name: gribouille-microsoft-store
-          path: build/store
-          run-id: 53086068804
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: contenu-application
-          path: build/store
-          run-id: 53086068804
-          github-token: ${{ github.token }}
+        with: { name: pret, path: build }
+      - uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
       - shell: pwsh
         continue-on-error: true
         run: |
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch {}
-          Start-Process python -ArgumentList '-m','http.server','8123','--directory',"$pwd/build/store/site" -WindowStyle Hidden
-          (New-Object -ComObject Shell.Application).MinimizeAll()
-          $start = Get-Date; $clock = [Diagnostics.Stopwatch]::StartNew()
-          try { store/film.ps1 } catch { Write-Host "::error title=film::$_ $($_.InvocationInfo.ScriptLineNumber)" }
-          Set-Date ($start + $clock.Elapsed) | Out-Null
+          try { essai/scene.ps1 } catch { Write-Host "::error title=scene::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; "$_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
           Get-Process Kiro,msedge -ErrorAction Ignore | Stop-Process -Force
       - shell: bash
         run: |
-          mkdir -p out && cp build/store/captures/* out/ || true
-          cp -r build/film build/film2 build/store/fiche out/ || true
           git config user.name essai && git config user.email essai@users.noreply.github.com
-          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7 && git switch -f essai-windows
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7

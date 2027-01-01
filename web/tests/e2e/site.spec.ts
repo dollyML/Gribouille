@@ -123,15 +123,17 @@ test('une caresse le réjouit, des clics le fâchent', async ({ page }) => {
 
 test('sur l’accueil, il réagit à la météo et à la batterie', async ({ page }) => {
   await page.goto('');
-  const night = page.getByRole('button', { name: 'Nuit glaciale' });
-  await night.click();
-  await expect(night).toHaveAttribute('aria-pressed', 'true');
+  // Plein été, nuit glaciale, pluie, neige, puis le vrai temps.
+  const weather = page.getByRole('button', { name: 'Changer le temps' });
+  await weather.click();
+  await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'sun');
+  await weather.click();
   await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'night');
   await expect(page.locator('.clock')).toHaveText(/23/);
   await page.getByRole('button', { name: 'Batterie faible' }).click();
   await expect(page.locator('.battery')).toBeVisible();
   await expect(page.locator('.says')).toHaveText(/chargeur|batterie/, { timeout: 15_000 });
-  await night.click();
+  for (let i = 0; i < 3; i++) await weather.click();
   await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'plain');
 });
 
@@ -286,7 +288,7 @@ test.describe('sur un téléphone', () => {
       await page.goto(`#/${path}`);
       for (let i = 0; i < 2; i++) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, .chips, .tabs, .desk > .stage, .desk .taskbar')).map((el) => el.className));
+        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, .chips, .tabs, .colors, .desk > .stage, .desk .taskbar')).map((el) => el.className));
         expect(wide, path).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
         await page.locator('.lang').click();

@@ -26,6 +26,8 @@ void Bubble::show(Sheet sheet, bool focus, POINT above, const RECT& screen, int 
     if (!hasField()) typed_.clear();
     hot_ = pressed_ = -1;
     focus_ = focus;
+    // D'une page du menu à l'autre, la bulle reste là : seul son contenu change.
+    if (!shown_) rise_ = 0, moved_ = GetTickCount64();
     shown_ = false;  // pour que la bulle suive, même si c'est une page du menu
     follow(above, screen);
     shown_ = true;
@@ -34,13 +36,30 @@ void Bubble::show(Sheet sheet, bool focus, POINT above, const RECT& screen, int 
     SetWindowLongPtrW(window_, GWL_EXSTYLE, layout_.sheet().isSpeech ? style | WS_EX_TRANSPARENT : style & ~LONG_PTR(WS_EX_TRANSPARENT));
     render();
     ShowWindow(window_, focus ? SW_SHOW : SW_SHOWNOACTIVATE);
+    SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     if (focus) SetForegroundWindow(window_);
 }
 
 void Bubble::hide() {
     if (!shown_) return;
     shown_ = false;
-    ShowWindow(window_, SW_HIDE);
+    moved_ = GetTickCount64();
+    // Dès maintenant, les clics passent au travers.
+    SetWindowLongPtrW(window_, GWL_EXSTYLE, GetWindowLongPtrW(window_, GWL_EXSTYLE) | WS_EX_TRANSPARENT);
+}
+
+void Bubble::animate() {
+    const ULONGLONG time = GetTickCount64();
+    const float step = float(time - moved_) / 130;
+    moved_ = time;
+    rise_ = std::clamp(rise_ + (shown_ ? step : -step), 0.f, 1.f);
+    if (!shown_ && rise_ <= 0) ShowWindow(window_, SW_HIDE);
+    else present();
+}
+
+void Bubble::present() const {
+    const float eased = rise_ * (2 - rise_);
+    canvas_.present(window_, x_, y_ + int((1 - eased) * 9 + 0.5f), eased);
 }
 
 void Bubble::follow(POINT above, const RECT& screen) {
@@ -54,7 +73,7 @@ void Bubble::follow(POINT above, const RECT& screen) {
     if (x != x_ || y != y_) {
         x_ = x;
         y_ = y;
-        SetWindowPos(window_, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        if (shown_ && !redraw) present();
     }
     if (redraw) render();
 }
@@ -66,7 +85,7 @@ bool Bubble::hasField() const {
 
 void Bubble::render() {
     layout_.paint(canvas_, letters_, hot_, tail_, typed_);
-    canvas_.present(window_, x_, y_);
+    present();
 }
 
 void Bubble::run(int index) {

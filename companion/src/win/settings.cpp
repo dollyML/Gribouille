@@ -28,7 +28,7 @@ void writeInt(const std::wstring& key, const wchar_t* name, int value) {
 }
 
 std::wstring readText(const std::wstring& key, const wchar_t* name) {
-    wchar_t text[256]{};
+    wchar_t text[1024]{};
     DWORD size = sizeof text;
     return RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_SZ, nullptr, text, &size) == ERROR_SUCCESS ? text : L"";
 }
@@ -74,6 +74,9 @@ std::string Settings::memory() const {
 }
 void Settings::setMemory(const std::string& text) const { writeText(key_, L"Memory", {text.begin(), text.end()}); }
 
+std::wstring Settings::petName(int species) const { return readText(key_, (L"Pet" + std::to_wstring(species)).c_str()); }
+void Settings::setPetName(int species, const std::wstring& name) const { writeText(key_, (L"Pet" + std::to_wstring(species)).c_str(), name); }
+
 bool Settings::askedAutostart() const { return readInt(key_, L"AskedAutostart", 0) != 0; }
 void Settings::setAskedAutostart() const { writeInt(key_, L"AskedAutostart", 1); }
 
@@ -112,6 +115,22 @@ int size() {
 void setSize(int size) { writeInt(kRoot, L"Size", size); }
 bool seasonal() { return readInt(kRoot, L"Seasonal", 1) != 0; }
 void setSeasonal(bool on) { writeInt(kRoot, L"Seasonal", on); }
+bool concerts() { return readInt(kRoot, L"Concerts", 1) != 0; }
+void setConcerts(bool on) { writeInt(kRoot, L"Concerts", on); }
+bool sound() { return readInt(kRoot, L"Sound", 0) != 0; }
+void setSound(bool on) { writeInt(kRoot, L"Sound", on); }
+
+bool climbs() { return readInt(kRoot, L"Climbs", 1) != 0; }
+void setClimbs(bool on) { writeInt(kRoot, L"Climbs", on); }
+Dance dance() {
+    const int choice = readInt(kRoot, L"Dance", 0);
+    return choice == 1 ? Dance::Yes : choice == 2 ? Dance::No : Dance::Unasked;
+}
+void setDance(Dance choice) { writeInt(kRoot, L"Dance", int(choice)); }
+bool likeYou() { return readInt(kRoot, L"LikeYou", 1) != 0; }
+void setLikeYou(bool on) { writeInt(kRoot, L"LikeYou", on); }
+bool calls() { return readInt(kRoot, L"Calls", 1) != 0; }
+void setCalls(bool on) { writeInt(kRoot, L"Calls", on); }
 
 core::City city() {
     return {text::narrow(readText(kRoot, L"City")), {}, text::narrow(readText(kRoot, L"Latitude")), text::narrow(readText(kRoot, L"Longitude"))};
