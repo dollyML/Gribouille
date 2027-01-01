@@ -4,6 +4,9 @@ on:
     branches: [essai-windows]
 permissions:
   contents: write
+  actions: read
+env:
+  ESSAI: "53115183525"
 jobs:
   fabriquer:
     runs-on: ubuntu-24.04
@@ -13,14 +16,48 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends g++-mingw-w64-x86-64-posix
           cmake -S companion -B build/win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake && cmake --build build/win -j4
           mkdir -p pret && python3 essai/sons.py pret
-          python3 essai/kiro.py pret/Kiro.exe Kiro test-kiro calm "skin=fbdcc4;hair=spiky,3f3566;hat=band,e5243b;top=hoodie,ffb52e,ffffff;bottom=jeans,46506b;shoes=sneakers,e5243b" build/win/gribouille.exe
-          G="x86_64-w64-mingw32-g++-posix -O2 -static -s"
-          $G -std=c++20 -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00 -o pret/ecoute.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
-          x86_64-w64-mingw32-g++-posix -O1 -g -static -std=c++20 -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00 -o pret/ecoute-debug.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
+          LOOK='skin=f3c9a5;eyes=big,7a4dff;brows=thick,3f3566;hair=spiky,3f3566;hat=band,e5243b;top=wrap,3d4a6b,e5243b;bottom=joggers,2f3a56;shoes=sandals,35303d;neck=scarf,e5243b;back=sword'
+          python3 essai/kiro.py pret/Kiro.exe Kiro test-kiro lively "$LOOK" build/win/gribouille.exe
+          python3 essai/kiro.py pret/En.exe Kiro test-en lively "$LOOK" build/win/gribouille.exe en
+          G="x86_64-w64-mingw32-g++-posix -O2 -static -s -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00"
+          $G -std=c++20 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -o pret/ecoute.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
           $G -o pret/Discord.exe essai/appel.cpp -lwinmm
+          $G -o pret/fond.exe essai/fond.cpp -lgdi32 -luser32 -mwindows
       - uses: actions/upload-artifact@v7
         with: { name: pret, path: pret, retention-days: 1 }
-  ecouter:
+
+  # Le film et les images de la fiche du Store.
+  film:
+    needs: fabriquer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: pret, path: build }
+      - uses: actions/download-artifact@v8
+        with: { name: contenu-application, path: build/store, run-id: "${{ env.ESSAI }}", github-token: "${{ github.token }}" }
+      - uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+      - shell: pwsh
+        run: choco install ffmpeg -y --no-progress | Select-Object -Last 3
+      - shell: pwsh
+        continue-on-error: true
+        run: |
+          Copy-Item build/store/musique.wav build/musique.wav
+          Start-Process python -ArgumentList '-m','http.server','8123','--directory',"$pwd/build/store/site" -WindowStyle Hidden
+          $start = Get-Date; $clock = [Diagnostics.Stopwatch]::StartNew()
+          try { essai/film.ps1 } catch { Write-Host "::error title=film::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; "ARRÊT $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
+          Set-Date ($start + $clock.Elapsed) | Out-Null
+          Get-Process Kiro,En,msedge,fond -ErrorAction Ignore | Stop-Process -Force
+      - shell: bash
+        run: |
+          for f in build/*.mkv; do ffmpeg -nostdin -loglevel error -y -i "$f" -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p "out/$(basename "$f" .mkv).mp4"; done
+          ls -la out | head -80; du -sh out
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7
+
+  # La musique, les appels et les fenêtres, encore une fois avec la version finale.
+  verifier:
     needs: fabriquer
     runs-on: windows-latest
     timeout-minutes: 30
@@ -28,26 +65,56 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: pret, path: build }
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          "avant la carte son : $(Get-Date)" | Out-File out/evenements.txt -Encoding utf8
       - uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
-      - shell: bash
-        run: |
-          mkdir -p out; set +e
-          build/ecoute-debug.exe 6 > out/debug.txt 2>&1; echo "code $?" >> out/debug.txt
-          build/ecoute.exe 6 > out/normal.txt 2>&1; echo "code $?" >> out/normal.txt
-          which addr2line >> out/debug.txt
-          grep -o 'ecoute-debug.exe + [0-9a-f]*' out/debug.txt | sed 's/.* //' | while read a; do addr2line -Cfie build/ecoute-debug.exe $(printf '0x%x' $((0x140000000 + 0x$a))); done >> out/debug.txt
-          true
       - shell: pwsh
         run: |
-          Start-Process build/Kiro.exe; Start-Sleep 6
-          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 6 -ErrorAction Ignore | ForEach-Object { $_.TimeCreated; $_.Message } | Out-File out/evenements.txt -Encoding utf8
-          Get-Process Kiro -ErrorAction Ignore | Stop-Process -Force
-      - shell: pwsh
-        continue-on-error: true
-        run: |
+          function Crashes($title) { $title | Add-Content out/evenements.txt; Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddHours(-1)} -ErrorAction Ignore | ForEach-Object { "$($_.TimeCreated) $(($_.Message -split "`n")[0..1] -join ' ')" } | Add-Content out/evenements.txt }
+          Crashes "après la carte son, avant l'application : $(Get-Date)"
           try { essai/scene.ps1 } catch { Write-Host "::error title=scene::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; "$_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
+          Crashes "à la fin : $(Get-Date)"
           Get-Process Kiro,msedge -ErrorAction Ignore | Stop-Process -Force
+          exit 0
       - shell: bash
         run: |
           git config user.name essai && git config user.email essai@users.noreply.github.com
-          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-6
+
+  # Le kit de certification de Microsoft, sur le paquet que Haitam enverra.
+  kit:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: gribouille-microsoft-store, path: build/store, run-id: "${{ env.ESSAI }}", github-token: "${{ github.token }}" }
+      - shell: pwsh
+        run: |
+          try {
+          $id = Get-Content store/identity.json | ConvertFrom-Json
+          $msix = (Resolve-Path build/store/Gribouille.msix).Path
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\LocalMachine\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}'
+          Export-Certificate -Cert $cert -FilePath c.cer | Out-Null
+          Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $sdk = Get-ChildItem 'C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/signtool.exe' | Select-Object -Last 1
+          & $sdk sign /fd SHA256 /sm /sha1 $cert.Thumbprint $msix
+          Add-AppxPackage $msix
+          Write-Host "::notice title=famille::$((Get-AppxPackage $id.name).PackageFamilyName)"
+          Get-AppxPackage $id.name | Remove-AppxPackage
+          $kit = 'C:/Program Files (x86)/Windows Kits/10/App Certification Kit/appcert.exe'
+          Write-Host "::notice title=kit::présent $(Test-Path $kit)"
+          & $kit reset
+          $report = "$pwd\rapport.xml"
+          & $kit test -appxpackagepath $msix -reportoutputpath $report
+          [xml]$r = Get-Content $report
+          Write-Host "::notice title=resultat::$($r.REPORT.OVERALL_RESULT)"
+          foreach ($t in $r.SelectNodes('//TEST')) {
+            $res = $t.RESULT.InnerText
+            if ($res -ne 'PASS') { $msgs = ($t.SelectNodes('.//MESSAGE') | ForEach-Object { $_.TEXT }) -join ' | '; Write-Host "::warning title=$res $($t.NAME)::$($t.OPTIONAL) $msgs" }
+          }
+          Write-Host "::notice title=nombre::$($r.SelectNodes('//TEST').Count) tests"
+          } catch { Write-Host "::error title=arret::$($_.InvocationInfo.ScriptLineNumber) $($_.InvocationInfo.Line.Trim()) => $("$_" -replace "`n",' ')"; exit 1 }

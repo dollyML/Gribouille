@@ -126,6 +126,7 @@ function Go($x, $y, $time = 0.6) { [W]::Go($x, $y, $time) }
 function Away($time = 0.5) { Go 620 420 $time }
 function Press($x, $up, $wait = 1.0) { $b = [W]::Box([W]::First('GribouilleBubble')); Go ($b.Left + $x * $k) ($b.Bottom - $up * $k) 0.55; Start-Sleep -Milliseconds 180; [W]::Click(); Start-Sleep -Milliseconds ([int]($wait * 1000)) }
 function Menu($wait = 1.1) { $b = [W]::Box((Pet)); Go (($b.Left + $b.Right) / 2) ($b.Bottom - 74 * $k) 0.7; Start-Sleep -Milliseconds 250; [W]::Right(); Start-Sleep -Milliseconds ([int]($wait * 1000)) }
+function Shut { [W]::Post([W]::First('GribouilleBubble'), 0x100, 0x1B) }
 $key = 'HKCU:\Software\Gribouille'
 $today = { (Get-Date).Month * 100 + (Get-Date).Day }
 function Stop-Him { Get-Process Kiro, En -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
@@ -152,7 +153,8 @@ function Close-Notes { Get-Process notepad -ErrorAction Ignore | Stop-Process -F
 # Attend qu'il soit monté, assis et tranquille.
 function Wait-Up($floor, $seconds = 30) { for ($end = (Get-Date).AddSeconds($seconds); (Get-Date) -lt $end; Start-Sleep -Milliseconds 100) { if ($floor - (Feet) -gt 380) { return } }; throw 'il n''est pas monté' }
 
-$stars = 'f=2000;s=50;r=40;n={0};m=131223;p=0;k=5;c=40b0000000000000;c=10b0000000000000;'
+# Ses missions : le caresser, le faire grimper, étudier. Un renard adulte avec son bandana, et un chien.
+$stars = 'f=2000;s=50;r=40;n={0};m=241203;p=0;k=5;c=40ci000000003100;c=10b0004000000000;'
 $song = [System.Media.SoundPlayer]::new("$pwd/build/musique.wav")
 Stop-Service w32time -ErrorAction Ignore
 Set-Date '2027-05-15 15:30' | Out-Null
