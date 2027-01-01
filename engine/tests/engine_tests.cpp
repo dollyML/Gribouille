@@ -499,6 +499,23 @@ static void talkTests() {
     CHECK(life.brain.height() == 0);
 }
 
+// On le pose sur une fenêtre à la main : ses pieds pendent souvent un peu plus bas que le bord.
+static void putTests() {
+    for (const float below : {-60.f, 0.f, 30.f, 70.f, 200.f}) {
+        Life life;
+        Window window(life, 800, 1300, 620);
+        const float x = life.brain.x();
+        life.brain.press(x, -60);
+        for (int i = 1; i <= 40; ++i) life.brain.move(x + (1000 - x) * float(i) / 40, -60 + (below - 620) * float(i) / 40), life.pass(0.05f, true, 1 / 60.f);
+        life.pass(0.6f, true, 1 / 60.f);
+        CHECK(life.brain.act() == Act::Held && std::fabs(620 - life.brain.height() - below) < 12);
+        life.brain.release();
+        life.pass(3, true, 1 / 60.f);
+        const bool near = below < 100;
+        CHECK(life.brain.height() == (near ? 620 : 0) && life.brain.perch() == (near ? 42 : 0) && std::fabs(life.brain.x() - 1000) < 20);
+    }
+}
+
 static void windowTests() {
     for (const bool side : {true, false}) {
         // Par le côté, ou d'un bond : il finit toujours assis en haut, puis redescend en parapluie et rentre.
@@ -887,7 +904,7 @@ int main() {
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;

@@ -13,6 +13,7 @@ constexpr float kBedtime = 900;      // toujours personne : il se couche pour de
 constexpr float kNapAfter = 300;     // personne ne s'occupe de lui : petite sieste
 constexpr float kNapFor = 30;
 constexpr float kGravity = 1700;
+constexpr float kLap = 90;            // posé un peu trop bas devant une fenêtre : il saute dessus quand même
 constexpr float kStroke = 20;        // un va-et-vient de caresse
 constexpr float kDrag = 9;           // au-delà, c'est qu'on l'attrape
 constexpr float kOffscreen = 110;
@@ -738,6 +739,10 @@ void Brain::release() {
         const float speed = std::hypot(speedX_, speedY_);
         thrown_ = speed > 650;
         bounces_ = 0, impact_ = 0, fell_ = false;
+        // Posé sur une fenêtre à la main, ses pieds pendent souvent devant : un petit bond, et il est dessus.
+        for (const Ledge& ledge : world_.ledges)
+            if (const float rise = ledge.height - height_; !thrown_ && rise > 0 && rise < kLap && x_ > ledge.left + 2 && x_ < ledge.right - 2)
+                speedX_ = 0, speedY_ = std::max(speedY_, std::sqrt(2 * kGravity * (rise + 12)));
         now({{Act::Air, 1e9f, 0, thrown_ && chance(0.6f) ? Say::Wheee : Say::None}});
         if (thrown_) thrownOnce_ = true;
     } else {
