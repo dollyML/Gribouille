@@ -145,6 +145,14 @@ static void awayTests() {
     life.pass(7);
     CHECK(life.did(Act::Run) && (left ? edge < 0 : edge > 2000) && runTime < 2.5f);
     CHECK(life.did(Act::PopUp) && std::fabs(life.brain.x() - life.world.home) < 1 && !life.brain.away());
+    // Surpris à deux pas de sa place, il n'a pas à se sauver : il la reprend à pied, exactement.
+    Life close;
+    close.pass(200, false);
+    while (std::fabs(close.brain.x() - close.world.home) < 200) close.pass(1, false);
+    while (std::fabs(close.brain.x() - close.world.home) > 20) close.pass(0.04f, false);
+    close.seen.clear();
+    close.pass(8);
+    CHECK(!close.did(Act::Run) && !close.brain.away() && std::fabs(close.brain.x() - close.world.home) < 0.01f);
 
     Life night;
     night.pass(1000, false);

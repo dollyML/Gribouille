@@ -495,7 +495,7 @@ void Brain::chooseRoaming() {
         return then({Act::Bed, 1e9f});
     }
     if (chance(0.25f) && climbNear(Say::None)) return;
-    if (chance(0.06f) && climbScreen(Say::None)) return;
+    if (world_.wall > 0 && chance(0.06f) && climbScreen(Say::None)) return;
     const float from = world_.left + 60, to = std::max(from + 1, world_.right - 60);
     const float reach = between(160, 620) * (chance(0.5f) ? -1.f : 1.f);
     float there = x_ + reach;
@@ -560,6 +560,7 @@ void Brain::watchWorld() {
         else now({{Act::Gasp, 0.45f}, {Act::Run, 8, edge}, {Act::PopUp, 2}});
         if (found_) then({Act::Show, 3.4f, 0, Say::Treasure}), feel(0.3f), advance(Goal::Treasure);
         else if (!near) then({Act::Wave, 2, 0, Say::Caught});
+        if (near && !perch_) then({Act::Walk, 60, world_.home});  // même à un pas, il reprend exactement sa place
         return;
     }
     if (roaming_ || asleep() || memory_.sulking) return;
@@ -1190,7 +1191,7 @@ void Brain::update(const World& world) {
         x_ += left < 0 ? -pace : pace;
         // Le pied posé recule aussi vite que le corps avance : il ne glisse pas.
         gait_ += pace / (act_.act == Act::Run ? 60.f : strideOf(pace_));
-        if (std::fabs(act_.to - x_) < 0.5f) next();
+        if (std::fabs(act_.to - x_) < 0.5f) x_ = act_.to, pace_ = 0, next();
     } else if (pace_ > 1 && act_.act != Act::Held && act_.act != Act::Air && act_.act != Act::PopUp) {
         // Interrompu en marchant, il finit son élan au lieu de s'arrêter net.
         x_ += facing_ * pace_ * step_;
