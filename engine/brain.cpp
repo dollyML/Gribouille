@@ -13,6 +13,7 @@ constexpr float kBedtime = 900;      // toujours personne : il se couche pour de
 constexpr float kNapAfter = 300;     // personne ne s'occupe de lui : petite sieste
 constexpr float kNapFor = 30;
 constexpr float kGravity = 1700;
+constexpr float kLap = 90;            // posé un peu trop bas devant une fenêtre : il saute dessus quand même
 constexpr float kStroke = 20;        // un va-et-vient de caresse
 constexpr float kDrag = 9;           // au-delà, c'est qu'on l'attrape
 constexpr float kOffscreen = 110;
@@ -202,6 +203,8 @@ void Brain::start(const World& world) {
 }
 
 bool Brain::asleep() const { return act_.act == Act::Nap || act_.act == Act::Bed; }
+float Brain::beatIn(float soon) const { return float(std::fmod(world_.beat + double(soon / world_.tempo), 64)); }
+float Brain::face() const { return asleep() ? 40 : 63 + 31 * ease(-pose_.hip, 8, 26); }
 
 // ————— Enchaînements —————
 
@@ -738,6 +741,10 @@ void Brain::release() {
         const float speed = std::hypot(speedX_, speedY_);
         thrown_ = speed > 650;
         bounces_ = 0, impact_ = 0, fell_ = false;
+        // Posé sur une fenêtre à la main, ses pieds pendent souvent devant : un petit bond, et il est dessus.
+        for (const Ledge& ledge : world_.ledges)
+            if (const float rise = ledge.height - height_; !thrown_ && rise > 0 && rise < kLap && x_ > ledge.left + 2 && x_ < ledge.right - 2)
+                speedX_ = 0, speedY_ = std::max(speedY_, std::sqrt(2 * kGravity * (rise + 12)));
         now({{Act::Air, 1e9f, 0, thrown_ && chance(0.6f) ? Say::Wheee : Say::None}});
         if (thrown_) thrownOnce_ = true;
     } else {
@@ -1583,7 +1590,7 @@ Pose Brain::play(float t) {
         }
         case Act::Groove: {
             // La tête sur chaque temps, les épaules un temps sur deux.
-            const float b = float(std::fmod(world_.beat, 64)), part = b - std::floor(b), hit = std::exp(-part * 5), side = std::sin(b * kPi + kPi / 2);
+            const float b = beatIn(0.1f), part = b - std::floor(b), hit = std::exp(-part * world_.tempo * 10), side = std::sin(b * kPi + kPi / 2);
             const bool high = std::fmod(b, 16) >= 8;  // une phrase les mains en bas, une phrase les mains en l'air
             p.headY = hit * 3.6f * on, p.tilt = side * 0.13f * on, p.headX = side * 2.6f * on, p.sway = -side * 5;
             p.hands[0] = {-22 - side * 3, (high ? -18.f : 12.f) + side * 7}, p.hands[1] = {22 - side * 3, (high ? -18.f : 12.f) - side * 7};
@@ -1793,8 +1800,9 @@ Pose Brain::play(float t) {
             break;
         }
         case Act::Dance: {
-            const float beat = world_.music ? float(std::fmod(world_.beat, 64)) * kPi : t * 7, side = std::sin(beat);
-            p.x = side * 6 * on, p.lean = side * 0.1f * on, p.y = -std::fabs(std::cos(beat)) * 5 * on, p.turn = std::sin(beat / 2) * 0.5f;
+            // D'un pied sur l'autre : en l'air entre deux temps, il retombe sur chacun.
+            const float beat = world_.music ? beatIn(0.05f) * kPi : t * 7, side = std::sin(beat);
+            p.x = side * 6 * on, p.lean = side * 0.1f * on, p.y = -std::fabs(side) * 5 * on, p.turn = std::sin(beat / 2) * 0.5f;
             p.hands[0] = {-23, 4 + side * 17}, p.hands[1] = {23, 4 - side * 17}, p.feet[side > 0 ? 0 : 1].y -= std::fabs(side) * 7 * on;
             p.joy = std::fmod(t, 3) > 1.6f ? 1.f : 0.f, p.mouth = Mouth::Happy, p.fx[FxNotes] = on, p.hold = Hold::Nothing, p.sway = -side * 7;
             break;

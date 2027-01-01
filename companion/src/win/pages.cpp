@@ -155,7 +155,7 @@ void Pet::askAutostart() {
 }
 
 void Pet::openSite() {
-    bubble_.hide();
+    bubble_.hide(false);  // le navigateur prend le clavier
     ShellExecuteW(nullptr, L"open", kSite, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
@@ -657,7 +657,7 @@ void Pet::openSenses() {
 // Faux : l'utilisateur a un jour désactivé Gribouille dans Windows, et lui seul peut revenir dessus.
 void Pet::toggleAutostart() {
     if (settings_.setAutostart(!settings_.autostart())) return openSettings();
-    bubble_.hide();
+    bubble_.hide(false);
     ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr, SW_SHOWNORMAL);
 }
 

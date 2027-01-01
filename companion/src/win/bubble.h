@@ -16,7 +16,8 @@ public:
 
     // `focus` : la bulle prend le clavier et se ferme quand on clique ailleurs.
     void show(Sheet sheet, bool focus, const core::Him& him, const core::Box& area, int dpi);
-    void hide();
+    // `giveBack` : le clavier retourne à la fenêtre d'avant, et on continue d'écrire sans recliquer dedans.
+    void hide(bool giveBack = true);
     // `area` : l'écran, jusqu'à la barre des tâches. Une page du menu ne bouge plus une fois ouverte.
     void follow(const core::Him& him, const core::Box& area);
     // Elle apparaît en montant un peu, et s'efface en douceur.
@@ -32,9 +33,10 @@ private:
     LRESULT handle(UINT, WPARAM, LPARAM);
     void render();
     void run(int index);
+    void giveBack();
     bool hasField() const;
 
-    HWND window_ = nullptr;
+    HWND window_ = nullptr, front_ = nullptr;  // la nôtre, et celle où l'on était avant d'ouvrir le menu
     Letters& letters_;
     Layout layout_;
     Canvas canvas_;

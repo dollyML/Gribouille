@@ -499,6 +499,65 @@ static void talkTests() {
     CHECK(life.brain.height() == 0);
 }
 
+// Son corps ou sa tête arrive en bas pile sur le temps, jamais à contretemps ni en retard.
+static void danceTests() {
+    for (const float tempo : {0.34f, 0.5f, 0.68f})
+        for (const Act act : {Act::Dance, Act::Groove}) {
+            Life life;
+            life.each = [&] { life.world.beat += 1 / 60.0 / double(tempo); };
+            life.world.music = true, life.world.tempo = tempo;
+            if (act == Act::Dance) life.brain.ask(Ask::Dance);
+            life.pass(3, true, 1 / 60.f);
+            float across = 0, down = 0;
+            for (int i = 0; i < 120; ++i) {
+                life.pass(1 / 60.f, true, 1 / 60.f);
+                const float part = float(life.world.beat - std::floor(life.world.beat)) * 6.2832f, low = act == Act::Dance ? life.brain.pose().y : life.brain.pose().headY;
+                across += low * std::sin(part), down += low * std::cos(part);
+            }
+            const float late = std::atan2(across, down) / 6.2832f * tempo;  // en secondes
+            CHECK(life.brain.act() == act && std::fabs(late) < 0.05f);
+        }
+}
+
+// Debout, sa tête est plus haute qu'assis : ses bulles laissent la même place à son chapeau, et ne tremblent pas quand il marche.
+static void faceTests() {
+    Life life;
+    while (life.brain.act() != Act::Sit) life.pass(0.04f);
+    life.pass(1);
+    CHECK(std::fabs(life.brain.face() - 63) < 1);
+    life.world.home = 700;
+    while (life.brain.act() != Act::Walk) life.pass(0.04f);
+    life.pass(1);
+    for (int i = 0; i < 40; ++i) {
+        life.pass(0.04f);
+        CHECK(life.brain.act() == Act::Walk && std::fabs(life.brain.face() - 94) < 0.1f);
+    }
+    life.brain.ask(Ask::Dance), life.pass(1);
+    for (int i = 0; i < 40; ++i) {
+        life.pass(0.04f);
+        CHECK(life.brain.act() == Act::Dance && std::fabs(life.brain.face() - 94) < 0.1f);
+    }
+    life.brain.ask(Ask::Nap), life.pass(4);
+    CHECK(life.brain.asleep() && life.brain.face() == 40);
+}
+
+// On le pose sur une fenêtre à la main : ses pieds pendent souvent un peu plus bas que le bord.
+static void putTests() {
+    for (const float below : {-60.f, 0.f, 30.f, 70.f, 200.f}) {
+        Life life;
+        Window window(life, 800, 1300, 620);
+        const float x = life.brain.x();
+        life.brain.press(x, -60);
+        for (int i = 1; i <= 40; ++i) life.brain.move(x + (1000 - x) * float(i) / 40, -60 + (below - 620) * float(i) / 40), life.pass(0.05f, true, 1 / 60.f);
+        life.pass(0.6f, true, 1 / 60.f);
+        CHECK(life.brain.act() == Act::Held && std::fabs(620 - life.brain.height() - below) < 12);
+        life.brain.release();
+        life.pass(3, true, 1 / 60.f);
+        const bool near = below < 100;
+        CHECK(life.brain.height() == (near ? 620 : 0) && life.brain.perch() == (near ? 42 : 0) && std::fabs(life.brain.x() - 1000) < 20);
+    }
+}
+
 static void windowTests() {
     for (const bool side : {true, false}) {
         // Par le côté, ou d'un bond : il finit toujours assis en haut, puis redescend en parapluie et rentre.
@@ -887,7 +946,7 @@ int main() {
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), danceTests(), faceTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;

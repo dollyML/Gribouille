@@ -377,7 +377,8 @@ core::Him Pet::him() const {
     if (const grib::Critter& pet = brain_.critter()) left = std::max(left, kPetHalf - pet.offset()), right = std::max(right, kPetHalf + pet.offset());
     const auto across = [&](float x) { return int(desktop_.screen.left) + int((brain_.x() + x) * scale_); };
     const auto up = [&](float y) { return int(desktop_.ground) - int((brain_.height() + y) * scale_); };
-    return {across(0), up(lying ? 84.f : 134.f), up(lying ? 40.f : 88.f), across(-left), across(right)};
+    const float face = brain_.face();
+    return {across(0), up(face + (lying ? 44.f : 71.f)), up(face), across(-left), across(right)};  // 71 : il y a de la place pour un chapeau
 }
 
 // La place des bulles : l'écran, jusqu'à la barre des tâches.

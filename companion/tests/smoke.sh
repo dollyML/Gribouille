@@ -13,38 +13,43 @@ friendship() { w reg query "$key" /s /v Memory | grep -o 'f=[0-9]*' | cut -c3-; 
 start "$exe"
 sleep 6; shot 1-question
 check "il s'affiche" '[ "$(seated "$name")" = 1 ]'
-click 875 420 # au-dessus des boutons : rien ne doit se passer
-click 820 450 # « Non »
+press 875 420 # au-dessus des boutons : rien ne doit se passer
+press 820 450 # « Non »
 shot 2-astuce
 check "« Non » ne l'ajoute pas au démarrage" '! autostart >/dev/null'
 click $pet_x $pet_y; shot 3-fache
 sleep 2; caress; sleep 0.5; shot 4-caresse
 w "$exe"; sleep 1; shot 5-resalut
 check "l'ouvrir deux fois n'en crée qu'un" '[ "$(seated "$name")" = 1 ]'
-sleep 2; menu; click 790 390; sleep 0.3; click 855 410; sleep 0.3; shot 5-musique
-click 835 411; sleep 0.5
+sleep 2; menu; press 790 390; sleep 0.3; press 855 410; sleep 0.3; shot 5-musique
+press 835 411; sleep 0.5
 check "le son ne vient que si on le demande" '[ "$(setting Sound)" = 0x1 ]'
-click 855 318; sleep 3; shot 5-violon
+press 855 318; sleep 3; shot 5-violon
 check "il garde son violon" 'w reg query "$key" /s /v Memory | grep -q "i=4"'
+# On écrivait : son menu refermé, le clavier revient à notre texte tout de suite, sans recliquer dedans.
+printf 'avant' > "$prefix/drive_c/note.txt"
+start notepad 'C:\note.txt'; sleep 2; click 300 200; xdotool key ctrl+End
+menu; press 790 310; xdotool type --delay 50 ' et apres'; sleep 0.3; xdotool key ctrl+s; sleep 0.5; shot 6-clavier
+check "son menu refermé, on continue d'écrire" 'grep -q "avant et apres" "$prefix/drive_c/note.txt"'
+click 557 16; sleep 2
 menu; shot 6-menu
-click 919 311; sleep 0.3; shot 7-collations
-click 760 314; sleep 2; shot 8-miam # un cookie
-sleep 3; menu; click 790 450; sleep 0.3; shot 9-plus
-click 855 370; sleep 0.3; shot 9-reglages # avec ou sans la ligne de la couverture
-click 800 208; shot 10-demarrage
+press 919 311; sleep 0.3; shot 7-collations
+press 760 314; sleep 2; shot 8-miam # un cookie
+sleep 3; menu; press 790 450; sleep 0.3; shot 9-plus
+press 855 370; sleep 0.3; shot 9-reglages # avec ou sans la ligne de la couverture
+press 800 208; shot 10-demarrage
 check "la case l'ajoute au démarrage" 'autostart >/dev/null'
-click 800 208
+press 800 208
 check "la même case l'en retire" '! autostart >/dev/null'
-click 800 244 # sans vêtements du jour : pas de couverture à tirer, quelle que soit l'heure de l'essai
+press 800 244 # sans vêtements du jour : pas de couverture à tirer, quelle que soit l'heure de l'essai
 check "les vêtements du jour s'éteignent" '[ "$(setting Seasonal)" = 0x0 ]'
-click 910 316; shot 11-grand
+press 910 316; shot 11-grand
 check "la taille est retenue" '[ "$(setting Size)" = 0x2 ]'
-click 785 292
+press 785 316
 check "petit aussi" '[ "$(setting Size)" = 0x0 ]'
 xdotool key Escape; sleep 0.3
 sleep 1
 # Lancé, il revient tout seul à sa place. Posé doucement, il s'installe là.
-# xdotool compte deux fois la distance au bord de l'écran.
 place() { echo $(($(xdotool search --onlyvisible --name "^$name$" getwindowgeometry --shell | sed -n 's/^X=//p') / 2)); }
 settled() { local far=$(($(place) - home)); [ ${far#-} -le 6 ]; }
 home=910 # sa place en petit : il y va à pied après avoir changé de taille
