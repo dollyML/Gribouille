@@ -47,8 +47,7 @@
 - Plus de 200 personnages inventés, un atelier d'avatar complet, ou ta propre tête sur une figurine
 - Une humeur, un caractère et une amitié qui grandit avec toi
 - Se promène quand tu t'absentes et revient en courant
-- Câlins, collations, jeux, et un compagnon qu'on peut lancer
-- Joue de six instruments pendant que tu travailles, en silence ou avec le son
+- Câlins, collations, jeux, six instruments de musique, et un compagnon qu'on peut lancer
 - S'habille selon l'heure, la saison et, si tu veux, la météo de ta ville
 - Réagit à ta batterie et suit ta souris des yeux
 - Silencieux au départ, sans voler le clavier, caché pendant le plein écran
@@ -82,8 +81,7 @@
 - More than 200 original characters, a full avatar workshop, or your own head on a little figure
 - A mood, a personality, and a friendship that grows with you
 - Strolls while you are away and runs back when you return
-- Hugs, snacks, games, and a companion you can throw
-- Plays six instruments while you work, silently or with sound
+- Hugs, snacks, games, six musical instruments, and a companion you can throw
 - Dresses for the time, the season and, if you want, your city's weather
 - Reacts to your battery and follows your mouse with its eyes
 - Silent by default, never takes the keyboard, hidden during full screen
