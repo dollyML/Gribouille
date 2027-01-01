@@ -83,6 +83,26 @@ jobs:
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-6
 
+  # Qui a le clavier quand son menu se referme ?
+  clavier:
+    needs: fabriquer
+    if: contains(github.event.head_commit.message, 'clavier')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: pret, path: build }
+      - shell: pwsh
+        run: |
+          try { essai/clavier.ps1 } catch { Write-Host "::error title=clavier::$_ ligne $($_.InvocationInfo.ScriptLineNumber)" }
+          Get-Process Kiro,notepad -ErrorAction Ignore | Stop-Process -Force
+          exit 0
+      - shell: bash
+        run: |
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-5
+
   # Le kit de certification de Microsoft, sur le paquet que Haitam enverra.
   kit:
     if: contains(github.event.head_commit.message, 'kit')
