@@ -22,6 +22,7 @@ jobs:
           G="x86_64-w64-mingw32-g++-posix -O2 -static -s -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00"
           $G -std=c++20 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -o pret/ecoute.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
           $G -o pret/Discord.exe essai/appel.cpp -lwinmm
+          $G -std=c++20 -o pret/sortie.exe essai/sortie.cpp -lole32 -luuid
           $G -o pret/fond.exe essai/fond.cpp -lgdi32 -luser32 -mwindows
       - uses: actions/upload-artifact@v7
         with: { name: pret, path: pret, retention-days: 1 }

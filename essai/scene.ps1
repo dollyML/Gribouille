@@ -89,6 +89,18 @@ Say "mémoire pendant la musique : $(Memory)"
 $player.Stop(); Start-Sleep 7
 Strip 'b5-apres' 6 300
 
+Say '— Un casque branché au milieu du morceau, puis débranché'
+Say ((& build/sortie.exe) -join ', ')
+Fresh $memory
+$probe = Start-Process build/ecoute.exe 54 -NoNewWindow -PassThru -RedirectStandardOutput "$out/casque.txt"
+Start-Sleep 1; $player.PlayLooping()
+Start-Sleep 17; Say "branché : $((& build/sortie.exe 1) -join ', ')"
+Start-Sleep 1; Strip 'f1-branche' 6 300; Start-Sleep 11; [W]::Nudge(); Strip 'f2-danse' 6 300
+Start-Sleep 2; Say "débranché : $((& build/sortie.exe 0) -join ', ')"
+Start-Sleep 13; [W]::Nudge(); Strip 'f3-danse' 6 300
+$probe.WaitForExit(); $player.Stop(); Say ((& build/sortie.exe) -join ', ')
+Start-Sleep 7
+
 Say '— Un programme d''appels sonne 7 secondes, puis prend le micro'
 $probe = Start-Process build/ecoute.exe 26 -NoNewWindow -PassThru -RedirectStandardOutput "$out/appel.txt"
 Start-Sleep 2
