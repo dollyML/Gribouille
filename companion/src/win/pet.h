@@ -51,7 +51,8 @@ private:
     void remember(bool force = false);
     grib::World world() const;
     grib::Pt toUnits(LPARAM position) const;  // depuis le bord gauche de l'écran et celui de la barre
-    POINT aboveHead() const;
+    core::Him him() const;
+    core::Box area() const;
     int sway() const;  // la moitié de la place qu'il prend, en pixels
 
     const wchar_t* say(const wchar_t* french, const wchar_t* english) const { return manifest_.french ? french : english; }

@@ -6,6 +6,12 @@
 #include <cstdlib>
 #include <utility>
 
+namespace {
+
+constexpr int kTallest = 456;  // la plus grande page du menu, en pixels logiques
+
+}  // namespace
+
 Bubble::Bubble(HINSTANCE instance, Letters& letters) : letters_(letters) {
     WNDCLASSW kind{};
     kind.lpfnWndProc = proc;
@@ -21,15 +27,16 @@ Bubble::~Bubble() {
     if (window_) DestroyWindow(window_);
 }
 
-void Bubble::show(Sheet sheet, bool focus, POINT above, const RECT& screen, int dpi) {
+void Bubble::show(Sheet sheet, bool focus, const core::Him& him, const core::Box& area, int dpi) {
     layout_ = Layout(std::move(sheet), letters_, dpi);
+    dpi_ = dpi;
     if (!hasField()) typed_.clear();
     hot_ = pressed_ = -1;
     focus_ = focus;
     // D'une page du menu à l'autre, la bulle reste là : seul son contenu change.
     if (!shown_) rise_ = 0, moved_ = GetTickCount64();
     shown_ = false;  // pour que la bulle suive, même si c'est une page du menu
-    follow(above, screen);
+    follow(him, area);
     shown_ = true;
     // Quand il parle, la souris passe au travers : la bulle ne gêne jamais ce qu'il y a dessous.
     const LONG_PTR style = GetWindowLongPtrW(window_, GWL_EXSTYLE);
@@ -59,23 +66,17 @@ void Bubble::animate() {
 
 void Bubble::present() const {
     const float eased = rise_ * (2 - rise_);
-    canvas_.present(window_, x_, y_ + int((1 - eased) * 9 + 0.5f), eased);
+    canvas_.present(window_, spot_.x, spot_.y + int((1 - eased) * 9 + 0.5f), eased);
 }
 
-void Bubble::follow(POINT above, const RECT& screen) {
+void Bubble::follow(const core::Him& him, const core::Box& area) {
     if (shown_ && focus_) return;
-    const int width = layout_.width();
-    const int x = std::max<int>(screen.left, std::min<int>(above.x - width / 2, screen.right - width));
-    const int y = std::max<int>(screen.top, above.y - layout_.height());
-    const int tail = above.x - x;
-    const bool redraw = shown_ && std::abs(tail - tail_) > 2;
-    if (redraw || !shown_) tail_ = tail;
-    if (x != x_ || y != y_) {
-        x_ = x;
-        y_ = y;
-        if (shown_ && !redraw) present();
-    }
-    if (redraw) render();
+    const core::Spot next = core::placeBubble(area, him, layout_.width(), layout_.height(), layout_.tail(), focus_ ? MulDiv(kTallest, dpi_, 96) : 0);
+    const core::Spot last = std::exchange(spot_, next);
+    if (!shown_) return;
+    if (next.side != last.side || std::abs(next.tail - last.tail) > 2) return render();
+    spot_.tail = last.tail;  // la pointe n'a presque pas bougé : inutile de tout redessiner
+    if (next.x != last.x || next.y != last.y) present();
 }
 
 bool Bubble::hasField() const {
@@ -84,7 +85,7 @@ bool Bubble::hasField() const {
 }
 
 void Bubble::render() {
-    layout_.paint(canvas_, letters_, hot_, tail_, typed_);
+    layout_.paint(canvas_, letters_, hot_, spot_.side, spot_.tail, typed_);
     present();
 }
 
@@ -107,7 +108,7 @@ LRESULT Bubble::handle(UINT message, WPARAM w, LPARAM l) {
         case WM_MOUSEMOVE: {
             TRACKMOUSEEVENT track{sizeof track, TME_LEAVE, window_, 0};
             TrackMouseEvent(&track);
-            const int index = layout_.at(point);
+            const int index = layout_.at(point, spot_.side);
             SetCursor(LoadCursorW(nullptr, index >= 0 ? IDC_HAND : IDC_ARROW));
             light(index);
             return 0;
@@ -118,10 +119,10 @@ LRESULT Bubble::handle(UINT message, WPARAM w, LPARAM l) {
             light(-1);
             return 0;
         case WM_LBUTTONDOWN:
-            pressed_ = layout_.at(point);
+            pressed_ = layout_.at(point, spot_.side);
             return 0;
         case WM_LBUTTONUP: {
-            const int index = layout_.at(point);
+            const int index = layout_.at(point, spot_.side);
             if (std::exchange(pressed_, -1) == index) run(index);
             return 0;
         }

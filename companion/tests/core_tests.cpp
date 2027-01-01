@@ -94,6 +94,41 @@ static void placementTests() {
     CHECK(placeX({-1920, 0}, 140, 10, {}) == -150);
 }
 
+static void bubbleTests() {
+    const Box area{0, 0, 1920, 1008};
+    const auto inside = [&](const Spot& s, int w, int h, int tail) {
+        const int width = w + (s.side == Side::Above ? 0 : tail), height = h + (s.side == Side::Above ? tail : 0);
+        return s.x >= area.left && s.y >= area.top && s.x + width <= area.right && s.y + height <= area.bottom;
+    };
+    // Sur la barre des tâches, la bulle est au-dessus de sa tête, et sa pointe aussi.
+    Spot s = placeBubble(area, {1000, 880, 940, 940, 1060}, 400, 480, 18, 0);
+    CHECK(s.side == Side::Above && s.x == 800 && s.y == 880 - 498 && s.tail == 200);
+    // Près du bord, elle reste dans l'écran, et sa pointe le suit.
+    s = placeBubble(area, {1860, 880, 940, 1800, 1915}, 400, 480, 18, 0);
+    CHECK(s.side == Side::Above && s.x == 1520 && s.tail == 340);
+    // Assis tout en haut d'une fenêtre : elle se range à côté, et ne le cache jamais.
+    for (const int x : {70, 300, 960, 1400, 1700, 1850})
+        for (const int top : {40, 200, 400, 497}) {
+            const Him him{x, top, top + 60, x - 90, x + 50};
+            s = placeBubble(area, him, 400, 480, 18, 0);
+            CHECK(s.side != Side::Above && inside(s, 400, 480, 18));
+            CHECK(s.side == Side::Right ? s.x >= him.right : s.x + 418 <= him.left);
+            CHECK(s.y + s.tail == him.face);
+        }
+    // Il y a de la place des deux côtés : elle évite celui de son animal.
+    CHECK(placeBubble(area, {960, 200, 260, 870, 1010}, 400, 480, 18, 0).side == Side::Right);
+    CHECK(placeBubble(area, {960, 200, 260, 910, 1050}, 400, 480, 18, 0).side == Side::Left);
+    // Une petite page se range du même côté que la plus grande : le menu ne saute pas d'une page à l'autre.
+    CHECK(placeBubble(area, {960, 400, 460, 910, 1010}, 400, 200, 18, 480).side == Side::Right);
+    CHECK(placeBubble(area, {960, 400, 460, 910, 1010}, 400, 200, 18, 0).side == Side::Above);
+    // Aucun côté n'est assez large : elle reste en haut de l'écran.
+    s = placeBubble({0, 0, 500, 1008}, {250, 200, 260, 200, 300}, 400, 480, 18, 0);
+    CHECK(s.side == Side::Above && s.y == 0 && s.x == 50);
+    // Un écran à gauche du principal.
+    s = placeBubble({-1920, -200, 0, 880}, {-960, 0, 60, -1010, -910}, 400, 480, 18, 0);
+    CHECK(s.side == Side::Right && s.x == -910 && s.y >= -200);
+}
+
 static void edgeTests() {
     const Box screen{0, 0, 1920, 1080};
     const int ground = 1032;
@@ -151,7 +186,7 @@ int main() {
     payloadTests();
     manifestTests();
     weatherTests();
-    placementTests();
+    placementTests(), bubbleTests();
     std::printf(failures ? "%d vérification(s) ratée(s)\n" : "Tous les tests passent\n", failures);
     return failures ? 1 : 0;
 }

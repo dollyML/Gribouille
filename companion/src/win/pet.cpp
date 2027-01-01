@@ -30,6 +30,7 @@ constexpr wchar_t kGuest[] = L"GribouilleGuest";
 constexpr float kSide = 118, kAbove = 206, kBelow = 32;
 constexpr float kBody = 46;  // la moitié de sa largeur, une fois assis
 constexpr float kPetRoom = 44;  // la place de son animal, à sa gauche
+constexpr float kPetHalf = 34;  // la moitié de la largeur de l'animal
 constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
 
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
@@ -308,7 +309,7 @@ int Pet::tick() {
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();
         if (!hidden_) render();
         playSong();
-        if (bubble_.visible()) bubble_.follow(aboveHead(), desktop_.screen);
+        if (bubble_.visible()) bubble_.follow(him(), area());
         // 60 images par seconde dès qu'il bouge. Assis tranquille, 30 suffisent, et ton ordinateur se repose.
         using Act = grib::Brain::Act;
         const Act act = brain_.act();
@@ -366,23 +367,30 @@ void Pet::remember(bool force) {
 
 // ————— Ce qu'il dit, et son menu —————
 
-POINT Pet::aboveHead() const {
-    const float top = brain_.height() + (brain_.asleep() ? 84.f : 134.f);
-    return {desktop_.screen.left + int(brain_.x() * scale_), desktop_.ground - int(top * scale_)};
+core::Him Pet::him() const {
+    const bool lying = brain_.asleep();
+    float left = lying ? 76.f : 52.f, right = left;
+    if (const grib::Critter& pet = brain_.critter()) left = std::max(left, kPetHalf - pet.offset()), right = std::max(right, kPetHalf + pet.offset());
+    const auto across = [&](float x) { return int(desktop_.screen.left) + int((brain_.x() + x) * scale_); };
+    const auto up = [&](float y) { return int(desktop_.ground) - int((brain_.height() + y) * scale_); };
+    return {across(0), up(lying ? 84.f : 134.f), up(lying ? 40.f : 88.f), across(-left), across(right)};
 }
+
+// La place des bulles : l'écran, jusqu'à la barre des tâches.
+core::Box Pet::area() const { return {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.ground)}; }
 
 void Pet::speak(const std::wstring& said, int forMs) {
     if (hidden_ || said.empty()) return;
     settingsOpen_ = false;
     Entry line;
     line.text = said;
-    bubble_.show({{line}, 0, true}, false, aboveHead(), desktop_.screen, desktop_.dpi);
+    bubble_.show({{line}, 0, true}, false, him(), area(), desktop_.dpi);
     bubbleUntil_ = now() + forMs;
 }
 
 // Avec une durée, la page reste affichée sans prendre le clavier ; sans durée, elle se ferme quand on clique ailleurs.
 void Pet::open(Sheet sheet, int forMs) {
-    bubble_.show(std::move(sheet), forMs == 0, aboveHead(), desktop_.screen, desktop_.dpi);
+    bubble_.show(std::move(sheet), forMs == 0, him(), area(), desktop_.dpi);
     bubbleUntil_ = forMs ? now() + forMs : 0;
     settingsOpen_ = false;
 }

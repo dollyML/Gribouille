@@ -172,10 +172,13 @@ Layout::Layout(Sheet sheet, Letters& letters, int dpi) : sheet_(std::move(sheet)
         x += width + gap;
         lineHeight = std::max(lineHeight, height);
     }
-    height_ = y + lineHeight + px((sheet_.isSpeech ? 9 : 14) + kEdge + kTail);
+    height_ = y + lineHeight + px((sheet_.isSpeech ? 9 : 14) + kEdge);
 }
 
-int Layout::at(POINT point) const {
+int Layout::tail() const { return px(kTail); }
+
+int Layout::at(POINT point, core::Side side) const {
+    point.x -= shift(side);
     for (std::size_t i = 0; i < boxes_.size(); ++i)
         if (sheet_.items[i].clickable() && PtInRect(&boxes_[i], point)) return int(i);
     return -1;
@@ -190,18 +193,27 @@ int Layout::next(int from, int step) const {
     return -1;
 }
 
-void Layout::paint(Canvas& canvas, Letters& letters, int hot, int tail, const std::wstring& typed) const {
-    const float scale = float(dpi_) / 96, width = float(width_) / scale, bottom = float(height_) / scale - kTail - kEdge;
-    const float tip = std::clamp(float(tail) / scale, 30.f, width - 30);
+void Layout::paint(Canvas& canvas, Letters& letters, int hot, core::Side side, int tail, const std::wstring& typed) const {
+    using core::Side;
+    const float scale = float(dpi_) / 96, width = float(width_) / scale, bottom = float(height_) / scale - kEdge;
+    constexpr float kQuarter = 1.5708f;
+    const bool above = side == Side::Above;
     Raster raster;
-    raster.resize(width_, height_);
+    raster.resize(width_ + (above ? 0 : this->tail()), height_ + (above ? this->tail() : 0));
     raster.setHalo(1.6f * scale);
-    Pen pen(raster, {scale, 0, 0, scale, 0, 0});
+    Pen pen(raster, {scale, 0, 0, scale, float(shift(side)), 0});
     const float r = sheet_.isSpeech ? 14 : 16;
-    pen.draw(blob({{tip - 9, bottom - 4}, {tip - 3, bottom + 4}, {tip + 2, bottom + kTail - 1}, {tip + 5, bottom + 3}, {tip + 9, bottom - 4}}), inked(kPaper, 0));
+    // La pointe se dessine vers le bas ; de côté, on la tourne d'un quart de tour.
+    const float along = above ? width : bottom + kEdge, tip = std::clamp(float(tail) / scale, std::min(30.f, along / 2), std::max(along - 30, along / 2));
+    const auto pointing = [&](auto&& draw) {
+        if (above) pen.at(tip, bottom, 0, 1, 1, draw);
+        else if (side == Side::Right) pen.at(kEdge, tip, kQuarter, 1, 1, draw);
+        else pen.at(width - kEdge, tip, -kQuarter, 1, 1, draw);
+    };
+    pointing([&] { pen.draw(blob({{-9, -4}, {-3, 4}, {2, kTail - 1}, {5, 3}, {9, -4}}), inked(kPaper, 0)); });
     pen.draw(roundRect(kEdge, kEdge, width - 2 * kEdge, bottom - kEdge, r), inked(kPaper, 0));
     // La pointe et la bulle ne font qu'un : on efface le trait entre les deux.
-    pen.draw(poly({{tip - 6.5f, bottom - 5}, {tip + 6.5f, bottom - 5}, {tip + 5.5f, bottom + 2.2f}, {tip - 3.5f, bottom + 2.2f}}), flat(kPaper));
+    pointing([&] { pen.draw(poly({{-6.5f, -5}, {6.5f, -5}, {5.5f, 2.2f}, {-3.5f, 2.2f}}), flat(kPaper)); });
 
     pen.halo = false;
     raster.setHaloOn(false);
@@ -249,7 +261,7 @@ void Layout::paint(Canvas& canvas, Letters& letters, int hot, int tail, const st
             else pen.at(item.kind == Entry::Kind::Check ? 10 : 19, h / 2, 0, 0.92f, 0.92f, [&] { drawIcon(pen, item); });
         });
     }
-    canvas.resize(width_, height_);
+    canvas.resize(raster.width(), raster.height());
     canvas.take(raster);
 
     for (std::size_t i = 0; i < boxes_.size(); ++i) {
@@ -257,6 +269,7 @@ void Layout::paint(Canvas& canvas, Letters& letters, int hot, int tail, const st
         if (item.text.empty()) continue;
         const bool dull = (item.kind == Entry::Kind::Button || item.kind == Entry::Kind::Tile || item.kind == Entry::Kind::Check) && !item.clickable();
         RECT box = boxes_[i];
+        OffsetRect(&box, shift(side), 0);
         if (item.kind == Entry::Kind::Button) box.left += item.icon == Entry::Icon::None && !item.art ? px(5) : px(34), box.right -= px(5);
         if (item.kind == Entry::Kind::Tile) box.left += px(5), box.right -= px(5), box.top = box.bottom - px(28);
         if (item.kind == Entry::Kind::Check) box.left += px(28);
