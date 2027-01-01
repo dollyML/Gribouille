@@ -13,7 +13,10 @@ Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar
 ![Kiro reçoit une caresse, mange un biscuit puis se fait attraper, filmé sur un vrai Windows](docs/demo.gif)
 
 - **Il vit.** Il balance les jambes, bâille, s'étire, suit la souris des yeux, s'assoit ou se lève, lit, dessine, jongle.
-- **Il grimpe sur les fenêtres.** Il monte par le côté, s'assoit au bord, s'accroche quand on déplace la fenêtre, et tombe si on la ferme. Si elles sont toutes agrandies, il escalade le bord de l'écran et redescend en parapluie.
+- **Il grimpe sur les fenêtres.** Il monte par le côté, s'assoit au bord, s'accroche quand on déplace la fenêtre, et tombe si on la ferme. On peut aussi l'y poser à la main. Si elles sont toutes agrandies, il escalade le bord de l'écran et redescend en parapluie.
+
+  ![Kiro grimpe sur une fenêtre, s'y assoit et s'accroche quand on la déplace](docs/grimpe.gif)
+
 - **Il danse sur la musique de l'ordinateur.** Il demande d'abord la permission, puis trouve le rythme tout seul, quel que soit le lecteur. Son instrument suit aussi.
 - **Il fait comme nous.** On code, il code ; on dessine, il dessine ; on joue, il sort sa manette. Quand un appel arrive, il avertit, puis il se tait.
 - **Il étudie avec nous** pendant 15, 25 ou 50 minutes, et félicite à la fin.
