@@ -135,6 +135,7 @@ public:
     const Wear& wear() const { return wear_; }
     float x() const { return x_; }
     float height() const { return height_; }  // au-dessus du bord
+    float face() const;                       // le milieu de son visage, au-dessus de ses pieds
     float sunk() const { return sunk_; }      // caché derrière la barre : rien ne se dessine sous le bord
     float time() const;  // pour ce qui bouge tout seul ; repart de zéro de temps en temps, sans que ça se voie
     bool gone() const { return gone_; }
@@ -182,6 +183,7 @@ private:
     void chooseAloft();
     Step pastime();
     Step imitate();
+    float beatIn(float soon) const;  // le temps de la musique dans un instant : son corps suit ses gestes avec un peu de retard
     void goHome();
     bool climbNear(Say say);
     bool climbScreen(Say say);
