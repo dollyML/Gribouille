@@ -6,7 +6,7 @@ permissions:
   contents: write
   actions: read
 env:
-  ESSAI: "53137203304"
+  ESSAI: "53144655197"
 jobs:
   fabriquer:
     runs-on: ubuntu-24.04
@@ -111,8 +111,8 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: "${{ github.token }}"
-      LU: "53140230940"
-      TRAVAIL: "164557164832"
+      LU: "53144655197"
+      TRAVAIL: "164570892724"
     steps:
       - uses: actions/checkout@v7
       - run: |
