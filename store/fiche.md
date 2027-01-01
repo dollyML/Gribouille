@@ -44,7 +44,7 @@
 
 **Product features**
 
-- Près de 200 personnages inventés, un atelier d'avatar complet, ou ta propre tête sur une figurine
+- Plus de 200 personnages inventés, un atelier d'avatar complet, ou ta propre tête sur une figurine
 - Une humeur, un caractère et une amitié qui grandit avec toi
 - Se promène quand tu t'absentes et revient en courant
 - Câlins, collations, jeux, et un compagnon qu'on peut lancer
@@ -78,7 +78,7 @@
 
 **Product features**
 
-- Nearly 200 original characters, a full avatar workshop, or your own head on a little figure
+- More than 200 original characters, a full avatar workshop, or your own head on a little figure
 - A mood, a personality, and a friendship that grows with you
 - Strolls while you are away and runs back when you return
 - Hugs, snacks, games, and a companion you can throw
