@@ -169,18 +169,21 @@ static void edgeTests() {
     const auto edges = [&](const std::vector<Pane>& panes) { return edgesOf(panes, screen, ground, 1); };
     // Une fenêtre seule, qui touche la barre : il peut l'escalader, et s'asseoir partout sauf devant ses boutons.
     auto e = edges({{1, {400, 300, 1200, 1020}, true}});
-    CHECK(e.size() == 1 && e[0].left == 400 && e[0].right == 1050 && e[0].top == 300 && e[0].from == 400 && e[0].to == 1200 && e[0].climbable);
-    // Elle flotte au milieu de l'écran : il faudra sauter.
+    CHECK(e.size() == 1 && e[0].left == 400 && e[0].right == 1050 && e[0].top == 300 && e[0].from == 400 && e[0].to == 1200 && e[0].climbable && e[0].climbRight && e[0].bottom == ground);
+    // Elle flotte au milieu de l'écran : il sautera pour en attraper le bas.
     e = edges({{1, {400, 300, 1200, 700}, true}});
-    CHECK(e.size() == 1 && !e[0].climbable);
+    CHECK(e.size() == 1 && e[0].climbable && e[0].climbRight && e[0].bottom == 700 && !e[0].roof);
+    // Trop haute pour s'asseoir dessus, elle se laisse escalader. Deux fenêtres côte à côte : il passe entre les deux.
+    e = edges({{1, {0, 0, 960, 1032}, true}, {2, {960, 0, 1920, 1032}, true}});
+    CHECK(e.size() == 1 && e[0].id == 1 && e[0].roof && !e[0].climbable && e[0].climbRight && e[0].left == e[0].right && e[0].top == 95);
     // Plein écran, trop haute, trop petite, ou cachée derrière une autre.
-    CHECK(edges({{1, {0, 0, 1920, 1032}, true}}).empty() && edges({{1, {400, 60, 1200, 700}, true}}).empty() && edges({{1, {400, 300, 600, 700}, true}}).empty());
+    CHECK(edges({{1, {0, 0, 1920, 1032}, true}}).empty() && edges({{1, {400, 300, 600, 700}, true}}).empty());
     CHECK(edges({{2, {0, 0, 1920, 1032}, false}, {1, {400, 300, 1200, 700}, true}}).empty());
     // Une autre passe devant : il reste deux morceaux, et le côté gauche se voit toujours.
     e = edges({{2, {600, 200, 800, 500}, false}, {1, {400, 300, 1200, 1030}, true}});
-    CHECK(e.size() == 2 && e[0].left == 400 && e[0].right == 600 && e[0].climbable && e[1].left == 800 && e[1].right == 1050 && !e[1].climbable);
+    CHECK(e.size() == 2 && e[0].left == 400 && e[0].right == 600 && e[0].climbable && e[1].left == 800 && e[1].right == 1050 && !e[1].climbable && !e[0].climbRight && e[1].climbRight);
     e = edges({{2, {300, 500, 500, 900}, false}, {1, {400, 300, 1200, 1030}, true}});
-    CHECK(e.size() == 1 && !e[0].climbable);
+    CHECK(e.size() == 1 && !e[0].climbable && e[0].climbRight);
     // Celle de derrière ne cache rien, et une fenêtre à moitié sortie de l'écran se coupe au bord.
     e = edges({{1, {-300, 300, 700, 1030}, true}, {2, {0, 200, 1920, 900}, false}});
     CHECK(e.size() == 1 && e[0].left == 0 && e[0].from == -300 && !e[0].climbable);

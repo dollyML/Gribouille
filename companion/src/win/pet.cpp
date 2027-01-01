@@ -328,7 +328,7 @@ grib::World Pet::world() const {
     w.talking = bubble_.visible() && !bubble_.speaking();
     for (const core::Edge& edge : edges_) {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
-        w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
+        w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable, edge.climbRight, float(desktop_.ground - edge.bottom) / scale_, edge.roof});
     }
     w.neighbours = neighbours_;
     // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
