@@ -1,4 +1,10 @@
 # ————— Le film, prise par prise —————
+Try-It 'arrivee' {
+    Stop-Him; Away
+    Start-Film 'arrivee'
+    Start-Sleep -Milliseconds 600; Fresh Kiro $stars 0; Mark 'lancé'; Start-Sleep 7
+    Stop-Film
+}
 Try-It 'fenetre' {
     Fresh Kiro $stars
     $note = Notes 'fr'; [W]::Place($note, 880, 400, 600, 590); [void][W]::SetForegroundWindow($note); Start-Sleep 1
@@ -49,8 +55,9 @@ Try-It 'musique' {
     Fresh Kiro $stars; Away
     Start-Film 'musique'
     Start-Sleep -Milliseconds 500; $song.PlayLooping(); Mark 'musique'
-    Start-Sleep 34
-    Mark 'silence'; $song.Stop(); Start-Sleep 7
+    Start-Sleep 18
+    Menu; Press 77 104 0.9; Press 142 304 0.1; Mark 'danse'; Away 0.8; Start-Sleep 14
+    Mark 'silence'; $song.Stop(); Start-Sleep 5
     Stop-Film
 }
 Try-It 'appel' {
@@ -118,7 +125,9 @@ foreach ($lang in 'fr', 'en') {
         Shut; Start-Sleep 4
         Menu; Press 77 44; Press 77 262; Away; Shot "$lang-animal"; Press 142 144; foreach ($i in 1..4) { Press 206 44 1.2; Shot "$lang-garderobe-$i" }; Press 77 44; Press 142 85; Away; Shot "$lang-animaux"
         Shut; Start-Sleep 5
-        $song.PlayLooping(); Start-Sleep 9; foreach ($i in 1..10) { Start-Sleep -Milliseconds 1700; Shot "$lang-danse-$i" }; $song.Stop(); Start-Sleep 7
+        $song.PlayLooping(); Start-Sleep 12; foreach ($i in 1..3) { Start-Sleep -Milliseconds 900; Shot "$lang-casque-$i" }
+        foreach ($turn in 0, 1) { Menu; Press 77 104; Press 142 304 0.1; Away; Start-Sleep 2; foreach ($i in 1..8) { Start-Sleep -Milliseconds 260; Shot "$lang-danse-$($turn * 8 + $i)" }; Start-Sleep 3 }
+        $song.Stop(); Start-Sleep 7
         $call = Start-Process build/Discord.exe "$pwd/build/sonnerie.wav", 6, 3 -WindowStyle Hidden -PassThru
         Start-Sleep 3; foreach ($i in 1..3) { Start-Sleep -Milliseconds 700; Shot "$lang-appel-$i" }; $call.WaitForExit(); Start-Sleep 6
         Menu; Press 77 44; Press 206 262; Away; Shot "$lang-etudier-0"; Press 142 85 0.3; Away; foreach ($i in 1..4) { Start-Sleep -Milliseconds 1500; Shot "$lang-etudier-$i" }

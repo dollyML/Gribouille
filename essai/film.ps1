@@ -45,8 +45,15 @@ public static class W {
     [DllImport("user32.dll")] static extern bool SetMenu(IntPtr w, IntPtr menu);
     // Le titre comme sur un PC dans cette langue, et sans la barre de menus anglaise.
     public static void Dress(IntPtr w, string title) { SetMenu(w, IntPtr.Zero); SetWindowTextW(w, title); }
-    // La machine affiche parfois un message sur son fichier d'échange : on le ferme.
-    public static void Sweep() { EnumWindows((w, _) => { var k = new StringBuilder(99); var t = new StringBuilder(99); GetClassNameW(w, k, 99); GetWindowTextW(w, t, 99); if (k.ToString() == "#32770" && t.ToString() == "System Properties") PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); return true; }, IntPtr.Zero); }
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint id);
+    // Tout ce qui se voit à l'écran : « classe | titre | programme ».
+    public static List<string> Seen() {
+        var all = new List<string>();
+        EnumWindows((w, _) => { var k = new StringBuilder(99); var t = new StringBuilder(99); GetClassNameW(w, k, 99); GetWindowTextW(w, t, 99); Rect r; GetWindowRect(w, out r); uint id; GetWindowThreadProcessId(w, out id); if (IsWindowVisible(w) && r.Right > r.Left && r.Bottom > r.Top && r.Right > 0 && r.Bottom > 0) { string p = "?"; try { p = Process.GetProcessById((int)id).ProcessName; } catch (Exception) { } all.Add(k + " | " + t + " | " + p + " | " + r.Left + "," + r.Top + " " + (r.Right - r.Left) + "x" + (r.Bottom - r.Top)); } return true; }, IntPtr.Zero);
+        return all;
+    }
+    // La machine affiche parfois un message sur son fichier d'échange, puis ses réglages : on arrête ce programme.
+    public static void Sweep() { EnumWindows((w, _) => { var k = new StringBuilder(99); GetClassNameW(w, k, 99); if (k.ToString() != "#32770" || !IsWindowVisible(w)) return true; uint id; GetWindowThreadProcessId(w, out id); try { var p = Process.GetProcessById((int)id); if (p.ProcessName != "explorer") p.Kill(); } catch (Exception) { PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); } return true; }, IntPtr.Zero); }
     // Comme sur un PC ordinaire : une fenêtre qu'on déplace se voit en entier.
     public static void DragFull() { SystemParametersInfoW(0x25, 1, null, 3); }
     public static void Place(IntPtr w, int x, int y, int cx, int cy) { SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0x40); }
@@ -102,6 +109,7 @@ $decor = [W]::First('Fond')
 $bar = [W]::Box([W]::First('Shell_TrayWnd'))
 $k = [W]::GetDpiForWindow([W]::First('Shell_TrayWnd')) / 96
 Say "barre : $($bar.Top) à $($bar.Bottom), échelle $k"
+[W]::Seen() | ForEach-Object { Say "avant : $_" }; [W]::Sweep(); Start-Sleep 2; [W]::Seen() | ForEach-Object { Say "après : $_" }
 
 # ————— Filmer, photographier —————
 $script:film = $null
