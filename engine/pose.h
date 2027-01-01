@@ -9,13 +9,13 @@ enum class Mouth : std::uint8_t { Smile, Happy, Flat, Grump, Oh, Sleep, Yawn, Sa
 // Ce qui flotte autour de lui. Chaque valeur est une intensité de 0 à 1.
 enum Fx : int {
     FxHearts, FxZzz, FxAnger, FxSurprise, FxNotes, FxSweat, FxTears, FxDizzy, FxBreath, FxSparkle, FxCloud, FxQuestion,
-    FxBolt, FxCrumbs, FxDust, FxSnow, FxRain, FxCount
+    FxBolt, FxCrumbs, FxDust, FxSnow, FxRain, FxBubbles, FxPuff, FxCount
 };
 
 // Ce qu'il tient pour un moment, à la place de son objet à lui.
 enum class Hold : std::uint8_t { Own, Nothing, Book, Pencil, Ball, Juggle, Mug, Cookie, Apple, Melon, IceCream, Candy, Flag, Gem, Umbrella, Battery, Pad,
     Guitar, Piano, Drum, Flute, Violin, Trumpet,  // dans l'ordre de Instrument
-    Laptop, Popcorn, Gamepad };
+    Laptop, Popcorn, Gamepad, Phone, Wand, Flower, Blower };
 inline bool isInstrument(Hold hold) { return hold >= Hold::Guitar && hold <= Hold::Trumpet; }
 
 struct Pose {

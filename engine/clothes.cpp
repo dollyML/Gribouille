@@ -519,11 +519,17 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
     const Pt mid{(r.x + l.x) / 2, (r.y + l.y) / 2};
     const float size = std::max(0.05f, pose.grip);
     const auto hold = [&](Pt p, float rot, auto&& content) { pen.at(p.x, p.y, rot, size, size, content); };
-    if (pose.hold == Hold::Popcorn || pose.hold == Hold::Gamepad) {
+    Item shared;
+    if (pose.hold == Hold::Popcorn) shared = {key("popcorn"), kRed, kPaper};
+    if (pose.hold == Hold::Gamepad) shared = {key("pad"), kDark, kPaper};
+    if (pose.hold == Hold::Phone) shared = {key("phone"), rgb(0x8fdca6), kPaper};
+    if (pose.hold == Hold::Wand) shared = {key("wand"), kGold, kPaper};
+    if (pose.hold == Hold::Flower) shared = {key("flower"), rgb(0xff6f91), kGold};
+    if (shared) {
         // Les mêmes que dans l'atelier. Le sac de maïs reste dans sa main gauche.
         Look other = look;
         Pose same = pose;
-        other.hand = pose.hold == Hold::Popcorn ? Item{key("popcorn"), kRed, kPaper} : Item{key("pad"), kDark, kPaper};
+        other.hand = shared;
         same.hold = Hold::Own;
         if (pose.hold == Hold::Popcorn) same.hands[1] = same.hands[0];
         return held(pen, other, same, shoulder, front);
@@ -613,6 +619,12 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
                     pen.draw(roundRect(16, -8, 5, 9, 2), inked(kDark, 0, 1.8f));
                     pen.draw(roundRect(-18, -14, 35, 20, 4), inked(kPaper, 0.06f));
                     pen.draw(roundRect(-15, -11, 7, 14, 2), flat(kRed));
+                });
+                break;
+            case Hold::Blower:
+                if (front) hold(r, 0.5f, [&] {
+                    pen.line({{0, 5}, {0, -7}}, rgb(0x7a4dff), 3);
+                    pen.draw(circle(0, -12, 5), line(rgb(0x7a4dff), 2.6f));
                 });
                 break;
             case Hold::Laptop:

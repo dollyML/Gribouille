@@ -165,6 +165,23 @@ void drawEffects(Pen& pen, const Pose& pose, float time, Pt head) {
             show(on * 0.8f, t);
             pen.line({{x, -150 + t * 146}, {x - 2.5f, -139 + t * 146}}, rgb(0x4f95dd), 2.1f, 0.3f);
         }
+    if (const float on = pose.fx[FxBubbles]; on > 0.02f)
+        for (int i = 0; i < 7; ++i) {
+            // Des bulles de savon, de toutes les tailles.
+            const float t = cycle(3.4f, float(i) * 0.143f), r = (3.5f + float((i * 5) % 7)) * std::min(1.f, t * 5);
+            const float x = head.x + 30 + t * 34 - float(i % 3) * 24 * t + std::sin(t * 6 + float(i)) * 6, y = head.y + 6 - t * 88;
+            show(on * 0.9f, t);
+            pen.draw(circle(x, y, r), {rgb(0xd8f0ff, 0.45f), rgb(0x6fa8dc), 1.7f});
+            pen.line({{x - r * 0.5f, y - r * 0.1f}, {x - r * 0.25f, y - r * 0.5f}}, kPaper, 1.8f);
+        }
+    if (const float on = pose.fx[FxPuff]; on > 0.02f) {
+        // Pouf ! Un nuage de magicien.
+        pen.alpha = a * clamp01(on * 1.5f);
+        for (int i = 0; i < 7; ++i) {
+            const float angle = float(i) * 0.9f + 0.3f, far = 12 * on + 5;
+            pen.draw(circle(head.x + 30 + std::cos(angle) * far, head.y + 22 + std::sin(angle) * far, 5 + 5 * on), {i % 2 ? rgb(0xf3e9ff) : kPaper, rgb(0xb9a7dd), 1.5f});
+        }
+    }
     if (pose.bug > 0.02f) {
         pen.alpha = a * clamp01(pose.bug * 3);
         const float flap = 0.35f + 0.65f * std::fabs(std::sin(time * (pose.bug > 1.5f ? 2.2f : 13)));

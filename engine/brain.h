@@ -3,7 +3,9 @@
 #include <string_view>
 #include <vector>
 
+#include "critter.h"
 #include "figure.h"
+#include "missions.h"
 #include "music.h"
 #include "words.h"
 
@@ -17,7 +19,9 @@ Nature natureNamed(std::string_view name, std::uint32_t seed);  // « surprise �
 
 enum class Sky : std::uint8_t { Unknown, Clear, Cloudy, Rain, Snow };
 enum class Snack : std::uint8_t { Cookie, Coffee, Apple, Melon, IceCream, Candy, Count };
-enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music, Climb, Praise };
+enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music, Climb, Praise,
+    Bubbles, Moonwalk, Magic, Spin, Float,      // les gestes de l'album
+    PetLove, PetFeed, PetPlay, PetTrick };  // son animal
 enum class Mood : std::uint8_t { Fine, Happy, Sad, Angry, Shy };
 
 // L'application qu'on utilise, d'après son nom. Il fait comme nous.
@@ -56,6 +60,8 @@ struct World {
     App app = App::None;
     bool studying = false;  // on travaille ensemble : il reste concentré
     bool busy = false;      // le processeur est au maximum
+    bool ringing = false;   // un appel arrive
+    bool climbs = true, listens = true;  // ce qu'il a le droit de faire : pas de mission impossible
 };
 
 // Ce dont il se souvient d'une fois à l'autre.
@@ -68,6 +74,22 @@ struct Memory {
     int gift = 0;     // accessoire d'amitié porté, 0 : aucun
     int lastDay = 0;  // mois × 100 + jour du dernier bonjour
     int instrument = -1;  // celui qu'on lui a choisi ; -1 : un peu de tout
+
+    int missionDay = 0;
+    Goal mission[kMissions] = {};
+    int progress[kMissions] = {};
+    int stars = 0;
+    int outfit = 0;  // la tenue de l'album qu'il porte, 0 : aucune
+
+    Species pet = Species::None;
+    int adopted = 0;  // un bit par espèce
+    int coat[kSpecies] = {};
+    float care[kSpecies] = {};
+
+    bool done(int index) const { return progress[index] >= stepsOf(mission[index]); }
+    int doneToday() const;
+    bool has(Species species) const { return species != Species::None && adopted >> (int(species) - 1) & 1; }
+    bool mayAdopt() const;  // il reste une place pour un animal
 
     int level() const;  // 1 à 5
     std::string write() const;
@@ -91,6 +113,12 @@ public:
     void feed(Snack snack);
     void perform(Instrument instrument);  // le lui donne, et il en joue
     void wearGift(int level);  // 0 pour l'enlever
+    void wearOutfit(int number);  // 0 pour l'enlever
+    bool unlocked(Ask trick) const;
+    void adopt(Species species);  // ou le rappelle, s'il l'a déjà
+    void recolor();               // la couleur suivante de son animal
+    const Critter& critter() const { return critter_; }
+    int takeNews();  // la surprise de l'album qui vient de s'ouvrir, une seule fois ; -1 : aucune
     void leave();
     void zoomed(float ratio);  // l'unité a changé de taille à l'écran : il reste où il est
 
@@ -124,7 +152,8 @@ public:
         Sit, Swing, Look, Yawn, Hum, Wave, Annoyed, Sulk, Petted, Hug, Shy, Sad, Scolded, Happy, Cheer, Eat, Drink, Refuse, Read, Draw, Juggle,
         Ball, Battery, Relief, Shiver, Hot, Startle, Blanket, Nap, Bed, WakeUp, Stand, Stretch, Dance, HighFive, Flip, Walk, Run, Show, Find,
         PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye, Music,
-        Groove, Work, Climb, Leap, Glide, Cling
+        Groove, Work, Climb, Leap, Glide, Cling,
+        Bubbles, Moonwalk, Magic, Spin, Float, Ring, Cuddle
     };
     Act act() const { return act_.act; }
 
@@ -150,8 +179,16 @@ private:
     const Ledge* ledgeOf(std::int64_t id, float x) const;
     bool climbing() const { return act_.act == Act::Climb || act_.act == Act::Leap || act_.act == Act::Glide; }
     Step concert(Say say);
+    void newMissions();
+    void advance(Goal goal, int steps = 1);
+    void countMinutes();
+    void askPet(Ask what);
+    void nurse(float points);
+    void walkPet();
+    Step trick();
+    static Step trick(Ask what);
     void watchWorld();
-    void hover(float x);
+    void hover(float x, bool pet);
     void tap();
     void blanketGone();
     void land(float speed);
@@ -209,6 +246,14 @@ private:
     App app_ = App::None, seenApp_ = App::None;
     bool grooving_ = false, fell_ = false;
     float songTime_ = 0;
+
+    Critter critter_;
+    bool petPressed_ = false;
+    double petLove_ = -99, petFed_ = -999, petTalk_ = -99;
+    double petPlayed_ = -99;
+    int petMeals_ = 0, news_ = -1;
+    float listened_ = 0, studied_ = 0;  // en secondes, pour les missions
+    bool rang_ = false, thrownOnce_ = false;
 
     bool roaming_ = false, found_ = false, lowTold_ = false, gone_ = false, moved_ = false, started_ = false;
     float cosy_ = 0;  // couverture sur les épaules, 0 à 1

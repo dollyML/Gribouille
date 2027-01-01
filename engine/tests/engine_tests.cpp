@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 
+#include "../beat.h"
 #include "../brain.h"
 
 using namespace grib;
@@ -71,6 +72,13 @@ static void memoryTests() {
     CHECK(Memory::read("").level() == 1);
     CHECK(Memory::read("f=99999999999999999999;s=;g=9;;;x").spirits == 0);
     CHECK(Memory::read("f=10;g=5").gift == 0);  // un cadeau pas encore gagné
+    Memory album;
+    album.missionDay = 1231, album.mission[0] = Goal::Hug, album.mission[1] = Goal::Rare, album.mission[2] = Goal::Treasure, album.progress[2] = 1, album.progress[1] = 0, album.stars = 104;
+    album.outfit = 8, album.pet = Species::Dragon, album.adopted = 5, album.coat[0] = 3, album.coat[2] = 1, album.care[2] = 40.5f;
+    const Memory kept = Memory::read(album.write());
+    CHECK(kept.missionDay == 1231 && kept.mission[0] == Goal::Hug && kept.mission[1] == Goal::Rare && kept.mission[2] == Goal::Treasure && kept.doneToday() == 1 && kept.stars == 104);
+    CHECK(kept.outfit == 8 && kept.pet == Species::Dragon && kept.has(Species::Cat) && !kept.has(Species::Hamster) && kept.coat[0] == 3 && kept.coat[2] == 1 && std::fabs(kept.care[2] - 40.5f) < 0.11f);
+    CHECK(kept.write().size() < 240 && Memory::read("k=2").pet == Species::None && Memory::read("m=999999;o=999;p=-5;w=88;k=7;e=99").outfit == kOutfits);
 }
 
 static void moodTests() {
@@ -319,7 +327,9 @@ static void homeTests() {
 
 static void smoothTests() {
     for (const Nature nature : {Nature::Shy, Nature::Lively, Nature::Lazy, Nature::Drama}) {
-        Life life(nature);
+        Memory rich;
+        rich.stars = 100, rich.adopted = 7, rich.pet = Species(1 + int(nature) % 3), rich.care[int(rich.pet) - 1] = 50;
+        Life life(nature, rich);
         life.world.seasonal = true, life.world.month = 12, life.world.minute = 22 * 60;
         life.pass(4, true, 1 / 60.f);
         Pose last = life.brain.pose();
@@ -336,7 +346,7 @@ static void smoothTests() {
             x = life.brain.x(), slide = life.brain.act() == Act::PopUp ? 0 : moved, last = p;
         };
         for (int i = 0; i < 400; ++i) {
-            if (i % 3 == 0) life.brain.ask(Ask(i % 16));
+            if (i % 3 == 0) life.brain.ask(Ask(i % (int(Ask::PetTrick) + 1)));
             if (i % 7 == 0) life.brain.feed(Snack(i % 6));
             if (i % 11 == 0) life.tap();
             life.pass(i % 20 == 5 ? 4.f : 1.3f, true, 1 / 60.f);
@@ -404,7 +414,315 @@ static void musicTests() {
     CHECK(life.brain.song().tune < 0);
 }
 
+// Une fenêtre posée devant la barre, qu'on déplace comme à la souris.
+struct Window {
+    Life& life;
+    Window(Life& l, float left, float right, float height, bool climbable = true) : life(l) {
+        l.world.ledges = {{42, left, right, height, left, right, climbable}};
+        l.pass(0.1f);
+    }
+    Ledge& ledge() { return life.world.ledges[0]; }
+    void drag(float speed, float seconds) {
+        for (float t = 0; t < seconds; t += 1 / 60.f) {
+            Ledge& l = ledge();
+            l.left += speed / 60, l.right += speed / 60, l.from += speed / 60, l.to += speed / 60;
+            life.pass(1 / 60.f, true, 1 / 60.f);
+        }
+    }
+    void climb() {
+        life.brain.ask(Ask::Climb);
+        for (int i = 0; i < 2000 && life.brain.act() != Act::Look; ++i) life.pass(0.04f);
+    }
+};
+
+static void windowTests() {
+    for (const bool side : {true, false}) {
+        // Par le côté, ou d'un bond : il finit toujours assis en haut, puis redescend en parapluie et rentre.
+        Life life;
+        Window window(life, 800, 1300, 620, side);
+        window.climb();
+        CHECK(life.did(side ? Act::Climb : Act::Leap) && life.brain.height() == 620 && life.brain.perch() == 42 && life.said.count(Say::Climb));
+        life.pass(200);
+        CHECK(life.did(Act::Glide) && life.brain.height() == 0 && !life.brain.perch());
+        life.pass(20);
+        CHECK(std::fabs(life.brain.x() - 1500) < 140);
+    }
+    {
+        // On la déplace doucement : il reste à la même place dessus. On la secoue : il glisse. On la ferme : il tombe.
+        Life life;
+        Window window(life, 800, 1300, 620);
+        window.climb();
+        const float seat = life.brain.x() - window.ledge().left;
+        window.drag(150, 2);
+        CHECK(std::fabs(life.brain.x() - window.ledge().left - seat) < 12 && life.brain.height() == 620);
+        life.pass(22);
+        window.drag(-900, 0.3f);
+        CHECK(life.did(Act::Cling) && life.said.count(Say::Careful));
+        life.pass(3);
+        if (life.brain.perch()) {
+            life.world.ledges.clear();
+            life.pass(0.2f);
+        }
+        CHECK(life.brain.act() == Act::Air && (life.said.count(Say::WindowGone)));
+        life.pass(25);
+        CHECK(life.brain.height() == 0 && std::fabs(life.brain.x() - 1500) < 140);
+    }
+    {
+        // On le pose sur une fenêtre : il y reste, et sa place sur la barre ne change pas.
+        Life life;
+        Window window(life, 800, 1300, 400);
+        life.brain.press(life.brain.x(), -60);
+        for (int i = 0; i < 30; ++i) life.brain.move(1500 - float(i) * 15, -60 - float(i) * 17), life.pass(0.05f, true, 1 / 60.f);
+        life.pass(0.5f, true, 1 / 60.f);
+        life.brain.release();
+        life.pass(2);
+        CHECK(life.brain.height() == 400 && life.brain.perch() == 42 && !life.brain.takeMoved());
+        // Agrandie vers la droite, elle ne l'emporte pas.
+        const float x = life.brain.x();
+        for (int i = 0; i < 30; ++i) window.ledge().right += 10, window.ledge().to += 10, life.pass(1 / 60.f, true, 1 / 60.f);
+        CHECK(std::fabs(life.brain.x() - x) < 60);
+    }
+    Life none;
+    none.brain.ask(Ask::Climb);
+    none.pass(1);
+    CHECK(none.said.count(Say::NoWindow) && none.brain.height() == 0);
+    // Des fenêtres qui s'ouvrent, bougent et se ferment pendant deux heures : il ne reste jamais coincé en l'air.
+    Life busy(Nature::Lively, {}, 21);
+    unsigned dice = 1;
+    for (int i = 0; i < 900; ++i) {
+        dice = dice * 1103515245u + 12345u;
+        const float left = float(dice >> 8 & 1023), height = 200 + float(dice >> 20 & 511);
+        if (i % 5 == 0) busy.world.ledges = {{i, left, left + 400, height, left, left + 400, i % 2 == 0}, {i + 5000, 900, 1400, 300, 900, 1400, true}};
+        if (i % 7 == 0) busy.brain.ask(Ask::Climb);
+        if (i % 31 == 0) busy.world.ledges.clear();
+        for (Ledge& l : busy.world.ledges) l.left += 6, l.right += 6, l.from += 6, l.to += 6;
+        busy.pass(8, i % 13 != 0, 0.05f);
+        const bool flying = busy.brain.act() == Act::Air || busy.brain.act() == Act::Leap || busy.brain.act() == Act::Glide || busy.brain.act() == Act::Climb;
+        CHECK(busy.brain.height() == 0 || flying || busy.brain.perch());
+    }
+    CHECK(busy.did(Act::Leap) && busy.did(Act::Climb) && busy.did(Act::Glide) && busy.did(Act::Air));
+}
+
+static void likeYouTests() {
+    // De la musique : il danse en mesure, et s'arrête avec elle.
+    Life life;
+    life.world.music = true, life.world.tempo = 0.5f;
+    life.each = [&] { life.world.beat += 0.04 / 0.5; };
+    life.pass(20);
+    CHECK(life.did(Act::Groove) && life.said.count(Say::Groove) && life.brain.wear().hat.is("headphones"));
+    life.pass(600);
+    CHECK(life.did(Act::Dance) && life.did(Act::Music) && !life.did(Act::Nap));
+    life.world.music = false;
+    life.pass(20);
+    life.seen.clear();
+    life.pass(200);
+    CHECK(!life.did(Act::Groove) && !life.brain.wear().hat);
+    // Une note par temps quand son instrument accompagne la musique.
+    for (const float tempo : {0.35f, 0.5f, 0.66f}) {
+        Life band;
+        band.world.music = true, band.world.tempo = tempo;
+        band.each = [&] { band.world.beat += 0.04 / double(tempo); };
+        band.brain.perform(Instrument::Drum);
+        band.pass(5);
+        const float since = band.brain.song().since;
+        const double beat = band.world.beat;
+        band.pass(4);
+        CHECK(band.brain.song().tune < 0 || std::fabs((band.brain.song().since - since) / 0.4f - float(band.world.beat - beat)) < 0.3f);
+    }
+
+    // Une application ouverte assez longtemps : il fait pareil. Un simple coup d'œil ne compte pas.
+    const struct { App app; Say say; } kApps[] = {{App::Code, Say::Code}, {App::Film, Say::Film}, {App::Game, Say::Game}, {App::Draw, Say::Paint}, {App::Write, Say::Write}, {App::Call, Say::Call}};
+    for (const auto& one : kApps) {
+        Life work;
+        work.world.app = one.app;
+        work.pass(3);
+        CHECK(!work.did(Act::Work));
+        work.world.app = App::None;
+        work.pass(20);
+        CHECK(!work.did(Act::Work));
+        work.world.app = one.app;
+        work.pass(60);
+        CHECK(work.did(Act::Work) && work.said.count(one.say));
+    }
+    // Un appel : il saute sur place, même s'il dormait, puis se tait tant qu'on parle.
+    Life call;
+    call.brain.ask(Ask::Nap);
+    call.pass(20);
+    CHECK(call.brain.asleep());
+    call.world.ringing = true;
+    call.pass(2);
+    CHECK(call.brain.act() == Act::Ring && call.said.count(Say::Ring) && call.brain.pose().hold == Hold::Phone);
+    call.world.ringing = false, call.world.app = App::Call;
+    call.pass(20);
+    call.seen.clear();
+    call.pass(300);
+    CHECK(!call.did(Act::Ring) && !call.did(Act::Dance) && !call.did(Act::Music) && !call.did(Act::Ball));
+    // On étudie ensemble : livre ou ordinateur, et rien d'autre.
+    Life study;
+    study.world.studying = true;
+    study.pass(30);
+    study.seen.clear();
+    study.pass(600);
+    CHECK(study.did(Act::Work) && study.did(Act::Read) && !study.did(Act::Dance) && !study.did(Act::Ball) && !study.did(Act::Music));
+}
+
+static void missionTests() {
+    Life life;
+    Memory m = life.brain.memory();
+    CHECK(m.missionDay == 515 && m.mission[0] == Goal::Hug && m.mission[1] == Goal::Snack && m.mission[2] == Goal::Dance && m.doneToday() == 0 && !m.mayAdopt());
+    life.brain.ask(Ask::Hug), life.pass(8);
+    CHECK(life.brain.memory().stars == 1 && life.said.count(Say::Star) && life.brain.takeNews() == -1);
+    life.brain.ask(Ask::Hug), life.pass(8);
+    CHECK(life.brain.memory().stars == 1);  // une seule étoile par mission
+    life.brain.feed(Snack::Apple), life.pass(12), life.brain.ask(Ask::Dance), life.pass(14);
+    m = life.brain.memory();
+    CHECK(m.stars == 3 && m.doneToday() == 3 && m.mayAdopt() && life.said.count(Say::Unlocked) && life.brain.takeNews() == 0 && life.brain.takeNews() == -1);
+    // Le lendemain, trois nouvelles ; les étoiles restent.
+    life.world.day = 16;
+    life.pass(1);
+    m = life.brain.memory();
+    CHECK(m.missionDay == 516 && m.doneToday() == 0 && m.stars == 3);
+    // Un mois de missions : jamais deux fois la même le même jour, ni une mission impossible.
+    std::set<Goal> met;
+    for (int day = 1; day <= 30; ++day) {
+        life.world.month = 6, life.world.day = day, life.world.climbs = false, life.world.listens = day > 15;
+        life.pass(0.2f);
+        m = life.brain.memory();
+        for (int i = 0; i < kMissions; ++i) {
+            const Goal goal = m.mission[i];
+            met.insert(goal);
+            CHECK(goal != Goal::Climb && goal != Goal::Ride && goal != Goal::Care && goal != Goal::Rare && goal != Goal::Flip && (day > 15 || goal != Goal::Listen));
+            CHECK(!missionText(goal, m.missionDay, true).empty() && !missionText(goal, m.missionDay, false).empty() && !m.done(i));
+        }
+        CHECK(m.mission[0] != m.mission[1] && m.mission[1] != m.mission[2] && m.mission[0] != m.mission[2]);
+    }
+    CHECK(met.size() >= 12);
+    // L'album se remplit dans l'ordre, et on ne porte que ce qu'on a gagné.
+    for (int i = 1; i < kRewards; ++i) CHECK(reward(i).stars > reward(i - 1).stars);
+    CHECK(petsAllowed(2) == 0 && petsAllowed(3) == 1 && petsAllowed(200) == kSpecies);
+    life.brain.wearOutfit(1), life.pass(1);
+    CHECK(life.brain.memory().outfit == 0);
+    life.brain.ask(Ask::Spin), life.pass(1);
+    CHECK(!life.did(Act::Spin));
+    Memory rich;
+    rich.stars = 100;
+    Life star(Nature::Lively, rich);
+    star.world.seasonal = true, star.world.month = 12, star.world.day = 24;
+    for (int i = 1; i <= kOutfits; ++i) {
+        star.brain.wearOutfit(i), star.pass(4);
+        CHECK(star.brain.memory().outfit == i && outfit(i).any() && star.brain.wear().top.kind == outfit(i).top.kind);
+    }
+    for (const Ask what : {Ask::Bubbles, Ask::Moonwalk, Ask::Magic, Ask::Spin, Ask::Float}) star.brain.ask(what), star.pass(14);
+    CHECK(star.did(Act::Bubbles) && star.did(Act::Moonwalk) && star.did(Act::Magic) && star.did(Act::Spin) && star.did(Act::Float));
+    CHECK(std::fabs(star.brain.x() - 1500) < 140 && star.brain.height() == 0);
+    // L'étude et la musique se comptent en minutes.
+    Memory slow;
+    slow.missionDay = 515, slow.mission[0] = Goal::Study, slow.mission[1] = Goal::Listen, slow.mission[2] = Goal::Treasure;
+    Life long_(Nature::Lively, slow);
+    long_.world.studying = long_.world.music = true;
+    long_.pass(5 * 60 + 5);
+    CHECK(long_.brain.memory().done(1) && long_.brain.memory().progress[0] == 5 && !long_.brain.memory().done(0));
+    long_.pass(10 * 60 + 5);
+    CHECK(long_.brain.memory().done(0) && long_.brain.memory().stars == 2);
+    long_.world.studying = long_.world.music = false;
+    long_.pass(700, false), long_.pass(12);
+    CHECK(long_.brain.memory().done(2));
+}
+
+static void critterTests() {
+    Life life;
+    life.brain.adopt(Species::Cat);
+    CHECK(!life.brain.critter());  // pas encore gagné
+    for (const Species species : {Species::Cat, Species::Hamster, Species::Dragon}) {
+        Memory m;
+        m.stars = 40;
+        Life home(Nature::Lively, m);
+        home.brain.adopt(species);
+        home.pass(1);
+        const Critter& pet = home.brain.critter();
+        CHECK(pet && pet.species() == species && pet.stage() == 0 && home.said.count(Say::NewPet));
+        home.pass(10);
+        // Il reste toujours dans le dessin, et à côté de son maître quand rien ne bouge.
+        bool rode = false, slept = false, moved = false;
+        home.each = [&] {
+            CHECK(std::fabs(pet.offset()) < 80 && pet.height() > -2 && pet.height() < 170);
+            rode = rode || pet.riding() || pet.flying(), slept = slept || (home.brain.asleep() && pet.asleep()), moved = moved || std::fabs(pet.offset()) > 20;
+        };
+        // Un clic sur lui le caresse, et ne dérange pas son maître.
+        home.brain.press(home.brain.x() + pet.offset(), -12), home.brain.release();
+        home.pass(1);
+        CHECK(pet.doing() == Critter::Do::Love && !home.did(Act::Annoyed));
+        home.brain.ask(Ask::Nap), home.pass(20);
+        CHECK(slept && std::fabs(pet.offset()) < 45);
+        home.brain.ask(Ask::Wake), home.pass(5);
+        Window window(home, 800, 1300, 400);
+        window.climb();
+        CHECK(rode && !pet.riding());
+        home.pass(4);
+        CHECK(pet.height() < 1);
+        home.world.ledges.clear();
+        home.pass(20);
+        // Bien soigné, il grandit deux fois et apprend des tours.
+        home.brain.ask(Ask::PetTrick), home.pass(0.5f);
+        CHECK(home.said.count(Say::PetLittle));
+        for (int i = 0; i < 40; ++i) home.brain.ask(i % 2 ? Ask::PetFeed : Ask::PetPlay), home.pass(100);
+        CHECK(pet.stage() == 2 && home.said.count(Say::PetGrew) && home.said.count(Say::PetFull) == 0);
+        home.brain.ask(Ask::PetTrick), home.pass(0.5f);
+        CHECK(pet.doing() == Critter::Do::Trick);
+        for (int i = 0; i < 4; ++i) home.brain.ask(Ask::PetFeed), home.pass(6);
+        CHECK(home.said.count(Say::PetFull));
+        const int coat = home.brain.memory().coat[int(species) - 1];
+        home.brain.recolor();
+        CHECK(home.brain.memory().coat[int(species) - 1] == (coat + 1) % kCoats);
+    }
+    // Trois places dans l'album : avec une seule, il garde son premier animal.
+    Memory one;
+    one.stars = 5;
+    Life small(Nature::Lively, one);
+    small.brain.adopt(Species::Hamster), small.pass(6), small.brain.adopt(Species::Dragon), small.pass(1);
+    CHECK(small.brain.critter().species() == Species::Hamster && !small.brain.memory().has(Species::Dragon));
+}
+
+// Une batterie faite maison, pour vérifier qu'il trouve le tempo, et une voix qui ne doit pas le faire danser.
+static void beatTests() {
+    const int rate = 48000;
+    for (const float bpm : {80.f, 100.f, 120.f, 138.f}) {
+        BeatTracker ears;
+        const float period = 60 / bpm;
+        std::vector<float> block(480);
+        unsigned noise = 1;
+        double last = 0;
+        for (int b = 0; b < 1400; ++b) {
+            for (int i = 0; i < 480; ++i) {
+                const double t = double(b * 480 + i) / rate, in = std::fmod(t, double(period)), half = std::fmod(t, double(period) / 2);
+                noise = noise * 1664525u + 1013904223u;
+                block[std::size_t(i)] = float(std::exp(-in * 18) * std::sin(2 * 3.14159 * (50 + 60 * std::exp(-in * 30)) * in) * 0.7 + std::exp(-half * 60) * (double(noise >> 16) / 65536 - 0.5) * 0.25);
+            }
+            last = double(b + 1) * 480 / rate;
+            ears.feed(block.data(), 480, rate, last);
+        }
+        CHECK(ears.music() && std::fabs(ears.tempo() - period) < period * 0.03f);
+        const double beat = ears.beat(last), expected = last / double(period);
+        CHECK(std::fabs(std::remainder(beat - expected, 1.0)) < 0.15);
+    }
+    BeatTracker ears;
+    std::vector<float> block(480);
+    unsigned noise = 1;
+    double next = 0, began = 0, length = 0.2;
+    for (int b = 0; b < 3000; ++b) {
+        for (int i = 0; i < 480; ++i) {
+            const double t = double(b * 480 + i) / rate;
+            if (t >= next) noise = noise * 1664525u + 1013904223u, began = t, length = 0.08 + double(noise >> 24) / 900, next = t + length + double(noise >> 20 & 15) / 30;
+            const double k = (t - began) / length;
+            block[std::size_t(i)] = k < 1 ? float(std::sin(k * 3.14159) * std::sin(2 * 3.14159 * (130 + 40 * std::sin(t * 2)) * t) * 0.4) : 0;
+        }
+        ears.feed(block.data(), 480, rate, double(b + 1) * 480 / rate);
+        CHECK(!ears.music());
+    }
+}
+
 int main() {
+    windowTests(), likeYouTests(), missionTests(), critterTests(), beatTests();
     musicTests();
     homeTests();
     smoothTests();
