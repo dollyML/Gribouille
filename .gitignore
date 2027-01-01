@@ -5,3 +5,4 @@ web/public/gribouille-base.bin
 web/public/vision/
 web/test-results/
 web/playwright-report/
+web/src/engine/engine.wasm

@@ -15,7 +15,7 @@ export const chooseHow: PageMaker = () => ({
   )),
 });
 
-const IDEAS = ['anime-kiro', 'animals-moustache', 'foot-reine-zephyr', 'cinema-barbe-miel', 'music-lila-pop', 'animals-ruse', 'cinema-sire-gontran', 'games-combo'];
+const IDEAS = ['anime-kiro', 'animals-braise', 'foot-reine-zephyr', 'cinema-barbe-miel', 'life-erabelle', 'animals-chapardeur', 'cinema-sire-gontran', 'games-combo'];
 const colorOf = (category: string) => findCategory(category)!.color;
 let lastQuery = '';
 
@@ -40,13 +40,14 @@ export const searchPage: PageMaker = () => {
 
 /** Le personnage qui représente une catégorie sur sa carte. */
 const FACES: Record<Category['id'], string> = {
-  anime: 'anime-lumi', foot: 'foot-chava', cinema: 'cinema-rosalie-lasso', music: 'music-riff', games: 'games-lag', animals: 'animals-caramel',
+  anime: 'anime-lumi', foot: 'foot-chava', cinema: 'cinema-rosalie-lasso', music: 'music-riff', games: 'games-lag', animals: 'animals-braise', life: 'life-tuque', party: 'party-confetti',
 };
 
 export const categories: PageMaker = () => ({
   back: 'personnages',
   el: h('div', {}, heading(t.chooseCategory), h('div', { class: 'choices three' },
     ...CATEGORIES.map((c) => petChoice({ href: link(`categories/${c.id}`), color: c.color, look: (findCharacter(FACES[c.id]) ?? CHARACTERS[0]!).look, title: tr(c.name) })),
+    choice({ href: link('atelier'), color: '#8fe0d6', picture: icon('brush', 120, '#8fe0d6'), title: t.workshop, text: t.workshopText }),
   )),
 });
 

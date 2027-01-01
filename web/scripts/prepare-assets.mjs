@@ -1,4 +1,5 @@
-// Place dans public/ ce que le site télécharge à la demande : le .exe de base et les modèles qui trouvent le visage.
+// Compile le moteur, puis place dans public/ ce que le site télécharge à la demande : le .exe de base et les modèles qui trouvent le visage.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -12,6 +13,7 @@ const MODELS = [
   ['head.tflite', `${models}/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite`, 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0'],
 ];
 
+execFileSync(resolve(web, '../engine/build_wasm.sh'), { stdio: 'inherit' });
 await mkdir(resolve(out, 'vision'), { recursive: true });
 await copyFile(resolve(web, '../build/win/gribouille.exe'), resolve(out, 'gribouille-base.bin'));
 

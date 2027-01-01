@@ -1,8 +1,10 @@
 #include <windows.h>
 
+#include <dwmapi.h>
 #include <objbase.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -32,8 +34,7 @@ std::wstring quoted(const std::wstring& path) { return L"\"" + path + L"\""; }
 std::optional<core::Manifest> readManifest(const std::optional<core::Payload>& payload) {
     const auto text = payload ? payload->find("manifest") : std::nullopt;
     if (!text) return std::nullopt;
-    auto manifest = core::Manifest::parse({reinterpret_cast<const char*>(text->data()), text->size()});
-    return manifest && manifest->anim("idle") ? manifest : std::nullopt;
+    return core::Manifest::parse({reinterpret_cast<const char*>(text->data()), text->size()});
 }
 
 int damaged() {
@@ -42,6 +43,32 @@ int damaged() {
                 L"This file is empty or damaged. Go back to the Gribouille website and download it again.",
                 L"Gribouille", MB_OK | MB_ICONINFORMATION);
     return 1;
+}
+
+// Une minuterie ordinaire de Windows est irrégulière : celle-ci est précise, et chaque image part avec l'écran.
+void keepAlive(Pet& pet) {
+    constexpr DWORD kPrecise = 2;  // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, Windows 10 1803 et plus récent
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, kPrecise, TIMER_ALL_ACCESS);
+    if (!timer) timer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+    for (int wait = 0;;) {
+        LARGE_INTEGER due{};
+        due.QuadPart = -10'000LL * std::max(wait, 1);
+        SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+        for (bool resting = true; resting;) {
+            resting = MsgWaitForMultipleObjectsEx(1, &timer, 1000, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1;
+            MSG message;
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                if (message.message == WM_QUIT) {
+                    CloseHandle(timer);
+                    return;
+                }
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        wait = pet.tick();
+        if (wait < 20) DwmFlush();
+    }
 }
 
 int live(HINSTANCE instance, core::Bytes file, const std::wstring& command, bool guest) {
@@ -59,13 +86,8 @@ int live(HINSTANCE instance, core::Bytes file, const std::wstring& command, bool
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     if (!guest) Pet::sendGuestsAway();
     {
-        const Decoder decoder;
-        const Pet pet(instance, *manifest, *payload, decoder, command, guest);
-        MSG message;
-        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
+        Pet pet(instance, *manifest, *payload, command, guest);
+        keepAlive(pet);
     }
     CoUninitialize();
     if (single) CloseHandle(single);

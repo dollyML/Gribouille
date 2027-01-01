@@ -2,11 +2,13 @@
 import '@fontsource-variable/shantell-sans/full.css';
 import { MASCOT } from '../src/data/mascot';
 import { findCharacter } from '../src/data/characters';
-import { buildFile, drawCompanion } from '../src/exe/build';
+import { startEngine } from '../src/engine/engine';
+import { buildFile, toPng } from '../src/exe/build';
 import { ICON_SIZES, clearChecksum, writeIcon } from '../src/exe/icon';
-import { appendPayload } from '../src/exe/payload';
-import { renderWelcome, toPng } from '../src/exe/render';
-import { type Lang, setLang, t } from '../src/i18n';
+import type { Lang } from '../src/i18n';
+import { compose } from '../src/ui/tune';
+
+await startEngine();
 
 const face = new Image();
 face.src = '/favicon.svg';
@@ -50,11 +52,8 @@ for (const size of [16, 24, 32, 48, 256]) {
 }
 files['essai/logo-300.png'] = await toPng(logo(300, 300, 0.8)); // pour la fiche du Store
 
-for (const lang of ['fr', 'en'] satisfies Lang[]) {
-  setLang(lang);
-  const entries = await drawCompanion({ look: MASCOT, name: 'Gribouille' }, () => renderWelcome('Gribouille', { ...t.mascot, bye: t.bubble.bye }), undefined, { id: 'mascotte' });
-  files[`accueil-${lang}.gribouille`] = appendPayload(new Uint8Array(), entries);
-}
+// Son identifiant dit à l'application que c'est la mascotte : elle accueille et propose d'aller choisir un compagnon.
+for (const lang of ['fr', 'en'] satisfies Lang[]) files[`accueil-${lang}.gribouille`] = await buildFile(null, { look: MASCOT, name: 'Gribouille', nature: 'lively', lang }, 'mascotte');
 
 const exe = new Uint8Array(await (await fetch('/gribouille-base.bin')).arrayBuffer());
 for (const size of ICON_SIZES) {
@@ -64,12 +63,24 @@ for (const size of ICON_SIZES) {
 clearChecksum(exe);
 files['Gribouille.exe'] = exe;
 
-// De quoi essayer l'application : un compagnon comme le site en fabrique.
-setLang('fr');
-const kiro = findCharacter('anime-kiro')!;
-const bubble = { ...t.bubble, hello: t.bubble.hello(kiro.name) };
-files['essai/Kiro.gribouille'] = await buildFile(null, kiro, bubble);
-files['essai/Kiro.exe'] = await buildFile(new Uint8Array(await (await fetch('/gribouille-base.bin')).arrayBuffer()), kiro, bubble);
+// De quoi essayer l'application : des compagnons comme le site en fabrique.
+const made = (id: string) => ({ ...findCharacter(id)!, nature: 'lively', lang: 'fr' }) as const;
+const kiro = made('anime-kiro');
+files['essai/Kiro.gribouille'] = await buildFile(null, kiro);
+files['essai/Bambou.gribouille'] = await buildFile(null, made('animals-bambou'));
+files['essai/Kiro.exe'] = await buildFile(new Uint8Array(await (await fetch('/gribouille-base.bin')).arrayBuffer()), kiro);
+
+// … et l'air du site, pour qu'il danse.
+function wav(samples: Float32Array, rate: number): Uint8Array {
+  const out = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const text = (at: number, word: string) => [...word].forEach((letter, i) => out.setUint8(at + i, letter.charCodeAt(0)));
+  const number = (at: number, bytes: 2 | 4, value: number) => (bytes === 2 ? out.setUint16(at, value, true) : out.setUint32(at, value, true));
+  text(0, 'RIFF'), number(4, 4, 36 + samples.length * 2), text(8, 'WAVEfmt '), number(16, 4, 16), number(20, 2, 1), number(22, 2, 1);
+  number(24, 4, rate), number(28, 4, rate * 2), number(32, 2, 2), number(34, 2, 16), text(36, 'data'), number(40, 4, samples.length * 2);
+  samples.forEach((sample, i) => out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true));
+  return new Uint8Array(out.buffer);
+}
+files['essai/musique.wav'] = wav(compose(24000), 24000);
 
 const base64 = async (bytes: Uint8Array): Promise<string> => {
   const url = await new Promise<string>((resolve) => {

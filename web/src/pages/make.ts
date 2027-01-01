@@ -1,27 +1,31 @@
 import { findCategory, findCharacter } from '../data/characters';
-import type { Look } from '../draw/look';
-import { buildFile, fileName } from '../exe/build';
-import { t } from '../i18n';
+import { NATURES, type Nature } from '../engine/engine';
+import { type Companion, buildFile, fileName } from '../exe/build';
+import { lang, t } from '../i18n';
+import type { Look } from '../look';
 import { isWindows } from '../platform';
 import { type Page, type PageMaker, go, shareUrl } from '../router';
 import { lookOf, state } from '../state';
 import { STORE_URL, rememberInstalled, usesStore, wasInstalled } from '../store';
-import { Actor } from '../ui/actor';
+import { Stage, Thumb, onBar } from '../ui/actor';
 import { h } from '../ui/dom';
 import { sketch } from '../ui/sketch';
 import { REPOSITORY, button, heading } from './parts';
 
 const missing = (who: string): string => (who === 'photo' ? 'photo' : 'personnages');
 
-/** L'adresse porte déjà le nom quand elle vient d'un autre appareil. */
-export const namePage: PageMaker = ([who = '', shared = '']) => {
+const isNature = (text: string): text is Nature => (NATURES as readonly string[]).includes(text);
+
+/** L'adresse porte déjà le nom et le caractère quand elle vient d'un autre appareil. */
+export const namePage: PageMaker = ([who = '', shared = '', sharedNature = '']) => {
   const look = lookOf(who);
   if (!look) return missing(who);
   const character = findCharacter(who);
-  const pet = new Actor({ look, reveal: true, clickable: true });
-  pet.canvas.classList.add('big-pet');
+  const first = sharedNature || state.nature;
+  let nature = isNature(first) ? first : 'surprise';
+  const stage = new Stage({ look, reveal: true, zoom: 1.75, label: t.tryHim, ...(isNature(nature) && { nature }) });
   const input = h('input', { id: 'name', type: 'text', maxlength: '18', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-describedby': 'name-help' });
-  input.value = shared.slice(0, 18) || character?.name || state.name || t.namePhoto;
+  input.value = shared.slice(0, 18) || character?.name || state.name || (who === 'photo' ? t.namePhoto : t.nameAvatar);
   const help = h('p', { id: 'name-help', class: 'field-help', role: 'alert' });
   input.addEventListener('input', () => (help.textContent = ''));
   const submit = (e: Event) => {
@@ -32,17 +36,26 @@ export const namePage: PageMaker = ([who = '', shared = '']) => {
       input.focus();
       return;
     }
-    state.name = name;
-    go(`pret/${who}/${encodeURIComponent(name)}`);
+    Object.assign(state, { name, nature });
+    go(`pret/${who}/${encodeURIComponent(name)}/${nature}`);
   };
+  const natures = ([...NATURES, 'surprise'] as const).map((id) => {
+    const radio = h('input', { type: 'radio', name: 'nature', value: id, checked: id === nature, 'aria-label': t.natures[id][0], 'aria-description': t.natures[id][1], onchange: () => {
+      nature = id;
+      if (isNature(id)) stage.setNature(id);
+    } });
+    return h('label', { class: 'nature' }, radio, sketch(h('span', { class: 'nature-card' }, h('strong', {}, t.natures[id][0]), h('span', {}, t.natures[id][1])), { radius: 14 }));
+  });
   const make = sketch(h('button', { class: 'button main', type: 'submit' }, h('span', {}, t.make)), { radius: 16 });
   const category = character && findCategory(character.category);
   return {
     ...(category && { color: category.color }),
-    back: character ? `categories/${character.category}/${character.genre}` : 'habits',
+    back: character ? `categories/${character.category}/${character.genre}` : who === 'photo' ? 'atelier/photo' : `atelier/${who}`,
     el: h('div', { class: 'studio' },
-      h('div', { class: 'studio-pet' }, pet.canvas, h('p', { class: 'small' }, t.tryHim)),
-      h('form', { class: 'studio-form', onsubmit: submit, novalidate: true }, heading(t.nameTitle), h('label', { for: 'name' }, t.nameLabel), sketch(h('div', { class: 'field' }, input), { radius: 22 }), help, h('div', { class: 'actions' }, make))),
+      h('div', { class: 'studio-pet' }, onBar(stage), h('p', { class: 'small' }, t.tryHim), character && button(t.restyle, () => go(`atelier/${look.text}`))),
+      h('form', { class: 'studio-form', onsubmit: submit, novalidate: true }, heading(t.nameTitle), h('label', { for: 'name' }, t.nameLabel), sketch(h('div', { class: 'field' }, input), { radius: 22 }), help,
+        h('h2', {}, t.natureTitle), h('div', { class: 'natures', role: 'radiogroup', 'aria-label': t.natureTitle }, ...natures),
+        h('div', { class: 'actions' }, make))),
   };
 };
 
@@ -58,30 +71,25 @@ function loadBase(): Promise<Uint8Array> {
   return baseExe;
 }
 
-export const readyPage: PageMaker = ([who = '', name = '']) => {
+export const readyPage: PageMaker = ([who = '', name = '', nature = '']) => {
   const look = lookOf(who);
   if (!look) return missing(who);
   if (!name.trim()) return `nom/${who}`;
-  return isWindows() ? windowsPage(who, look, name.slice(0, 18)) : sharePage(who, look, name.slice(0, 18));
+  const companion: Companion = { look, name: name.slice(0, 18), nature: isNature(nature) ? nature : 'surprise', lang };
+  return isWindows() ? windowsPage(who, companion) : sharePage(who, companion);
 };
 
-function windowsPage(who: string, look: Look, name: string): Page {
+function windowsPage(who: string, companion: Companion): Page {
+  const { look, name } = companion;
   const store = usesStore();
   const host = h('div', {});
   let left = false;
   let url = '';
   const make = async () => {
-    const pet = new Actor({ look, reveal: true });
-    pet.canvas.classList.add('big-pet');
-    const bar = h('span');
-    const progress = h('div', { class: 'progress', role: 'progressbar', 'aria-label': t.making, 'aria-valuemin': '0', 'aria-valuemax': '100' }, bar);
-    host.replaceChildren(h('div', { class: 'making' }, heading(t.making), pet.canvas, sketch(progress, { radius: 12 })));
+    host.replaceChildren(h('div', { class: 'making' }, heading(t.making), onBar(new Stage({ look, reveal: true, zoom: 1.75, label: name }))));
     try {
-      const { bubble } = t;
-      const bytes = await buildFile(store ? null : await loadBase(), { look, name }, { ...bubble, hello: bubble.hello(name) }, (done) => {
-        bar.style.width = `${Math.round(done * 100)}%`;
-        progress.setAttribute('aria-valuenow', String(Math.round(done * 100)));
-      });
+      // Tout est fait en un instant ; on lui laisse quand même le temps de se dessiner sous les yeux.
+      const [bytes] = await Promise.all([(store ? Promise.resolve(null) : loadBase()).then((base) => buildFile(base, companion)), new Promise((resolve) => setTimeout(resolve, 1900))]);
       if (left) return;
       url = URL.createObjectURL(new Blob([bytes], { type: store ? 'application/octet-stream' : 'application/vnd.microsoft.portable-executable' }));
     } catch (error) {
@@ -102,7 +110,7 @@ function windowsPage(who: string, look: Look, name: string): Page {
   };
   void make();
   return {
-    back: `nom/${who}`,
+    back: `nom/${who}/${encodeURIComponent(name)}/${companion.nature}`,
     el: host,
     leave: () => {
       left = true;
@@ -113,7 +121,7 @@ function windowsPage(who: string, look: Look, name: string): Page {
 
 const downloadPicture = (look: Look, file: string): HTMLElement =>
   h('div', { class: 'shot-browser' }, h('div', { class: 'shot-bar' }, h('i'), h('i'), h('b', {}, '↓')),
-    sketch(h('div', { class: 'shot-file' }, new Actor({ look, still: true }).canvas, h('span', {}, file)), { radius: 12 }));
+    sketch(h('div', { class: 'shot-file' }, new Thumb(look, 'head').canvas, h('span', {}, file)), { radius: 12 }));
 
 const storePicture = (): HTMLElement =>
   h('div', { class: 'shot-browser' }, h('div', { class: 'shot-bar' }, h('i'), h('i')),
@@ -141,7 +149,7 @@ function storeGuide(look: Look, name: string, file: string, url: string): HTMLEl
   });
   receive.addEventListener('click', () => (received.textContent = t.received(file)));
   return h('div', { class: 'guide' },
-    h('div', { class: 'guide-top' }, new Actor({ look, clickable: true }).canvas, h('div', {}, heading(t.ready(name)), h('p', { class: 'lead' }, t.twoSteps))),
+    h('div', { class: 'guide-top' }, new Thumb(look, 'happy').canvas, h('div', {}, heading(t.ready(name)), h('p', { class: 'lead' }, t.twoSteps))),
     h('ol', { class: 'two-steps' },
       h('li', {}, h('h2', {}, t.installTitle), h('p', {}, t.installText), h('div', { class: 'step-action' }, install, done),
         sketch(h('div', { class: 'shot', 'aria-hidden': 'true' }, storePicture()))),
@@ -149,6 +157,8 @@ function storeGuide(look: Look, name: string, file: string, url: string): HTMLEl
         sketch(h('div', { class: 'shot', 'aria-hidden': 'true' }, downloadPicture(look, file))))),
     h('div', { class: 'answers' },
       answer(t.playTitle, t.playText),
+      answer(t.noticeTitle, t.noticeText),
+      answer(t.weatherTitle, t.weatherText),
       answer(t.goodbyeTitle, t.goodbyeAppText),
       answer(t.whichAppTitle, t.whichAppText),
       answer(t.safeTitle, t.safeText, ' ', codeLink())),
@@ -157,11 +167,10 @@ function storeGuide(look: Look, name: string, file: string, url: string): HTMLEl
 }
 
 function guide(look: Look, name: string, file: string, download: HTMLElement): HTMLElement {
-  const face = new Actor({ look, clickable: true });
   const step = (title: string, text: string, picture: HTMLElement) => h('li', {}, sketch(h('div', { class: 'shot', 'aria-hidden': 'true' }, picture)), h('h2', {}, title), h('p', {}, text));
   const circled = (text: string) => sketch(h('span', { class: 'circled' }, text), { radius: 40 });
   return h('div', { class: 'guide' },
-    h('div', { class: 'guide-top' }, face.canvas, h('div', {}, heading(t.ready(name)), h('p', { class: 'lead' }, t.readyText(file)), download)),
+    h('div', { class: 'guide-top' }, new Thumb(look, 'happy').canvas, h('div', {}, heading(t.ready(name)), h('p', { class: 'lead' }, t.readyText(file)), download)),
     h('ol', {},
       step(t.step1, t.step1Text(file), downloadPicture(look, file)),
       step(t.step2, t.step2Text, h('div', { class: 'shot-blue' }, h('strong', {}, t.winTitle), circled(t.winMore), h('span', { class: 'shot-button' }, t.winDont))),
@@ -169,6 +178,8 @@ function guide(look: Look, name: string, file: string, download: HTMLElement): H
     ),
     h('div', { class: 'answers' },
       answer(t.playTitle, t.playText),
+      answer(t.noticeTitle, t.noticeText),
+      answer(t.weatherTitle, t.weatherText),
       answer(t.goodbyeTitle, t.goodbyeText),
       answer(t.blockedTitle, t.blockedText),
       answer(t.safeTitle, t.safeText, ' ', codeLink())),
@@ -176,10 +187,8 @@ function guide(look: Look, name: string, file: string, download: HTMLElement): H
   );
 }
 
-function sharePage(who: string, look: Look, name: string): Page {
-  const pet = new Actor({ look, clickable: true });
-  pet.canvas.classList.add('big-pet');
-  const url = who === 'photo' ? shareUrl('photo') : shareUrl(`nom/${who}/${encodeURIComponent(name)}`);
+function sharePage(who: string, { look, name, nature }: Companion): Page {
+  const url = who === 'photo' ? shareUrl('photo') : shareUrl(`nom/${who}/${encodeURIComponent(name)}/${nature}`);
   const field = h('input', { class: 'share-url', readonly: true, value: url, 'aria-label': t.copy, onfocus: () => field.select() });
   const status = h('p', { class: 'field-help ok', role: 'status' });
   const copy = async () => {
@@ -191,8 +200,8 @@ function sharePage(who: string, look: Look, name: string): Page {
     }
   };
   return {
-    back: `nom/${who}`,
-    el: h('div', { class: 'making' }, pet.canvas, heading(t.phoneTitle(name)), h('p', { class: 'lead' }, who === 'photo' ? t.phonePhotoText : t.phoneText),
+    back: `nom/${who}/${encodeURIComponent(name)}/${nature}`,
+    el: h('div', { class: 'making' }, onBar(new Stage({ look, zoom: 1.6, label: t.tryHim, ...(nature !== 'surprise' && { nature }) })), heading(t.phoneTitle(name)), h('p', { class: 'lead' }, who === 'photo' ? t.phonePhotoText : t.phoneText),
       sketch(h('div', { class: 'field' }, field), { radius: 22 }),
       h('div', { class: 'actions' },
         'share' in navigator ? button(t.share, () => void navigator.share({ title: 'Gribouille', url }).catch(() => {}), 'main') : null,

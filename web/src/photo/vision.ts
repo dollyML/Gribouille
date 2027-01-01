@@ -1,7 +1,7 @@
 // Trouve et découpe la tête dans la photo, entièrement sur l'appareil.
 import type { FaceDetector, ImageSegmenter } from '@mediapipe/tasks-vision';
 import { toHex } from '../draw/color';
-import type { PhotoHead } from '../draw/look';
+import type { PhotoHead } from '../look';
 import { INK } from '../draw/pen';
 
 export interface Face {
