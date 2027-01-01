@@ -2,10 +2,13 @@
 
 #include <windows.h>
 
+#include <cmath>
+#include <cstdint>
 #include <iterator>
 #include <utility>
 
 #include "startup.h"
+#include "text.h"
 
 namespace {
 
@@ -22,6 +25,22 @@ int readInt(const std::wstring& key, const wchar_t* name, int fallback) {
 void writeInt(const std::wstring& key, const wchar_t* name, int value) {
     const DWORD data = DWORD(value);
     RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), name, REG_DWORD, &data, sizeof data);
+}
+
+std::wstring readText(const std::wstring& key, const wchar_t* name) {
+    wchar_t text[256]{};
+    DWORD size = sizeof text;
+    return RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_SZ, nullptr, text, &size) == ERROR_SUCCESS ? text : L"";
+}
+
+void writeText(const std::wstring& key, const wchar_t* name, const std::wstring& text) {
+    RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), name, REG_SZ, text.c_str(), DWORD((text.size() + 1) * sizeof(wchar_t)));
+}
+
+int minutesNow() {
+    FILETIME time;
+    GetSystemTimeAsFileTime(&time);
+    return int(((std::uint64_t(time.dwHighDateTime) << 32) | time.dwLowDateTime) / 600'000'000 - 220'000'000);
 }
 
 // Dans une application du Store, une seule entrée réveille tout le monde : elle reste tant que quelqu'un en a besoin.
@@ -49,6 +68,12 @@ Settings::Settings(const std::string& id, std::wstring command) : command_(std::
 
 int Settings::offset(int fallback) const { return readInt(key_, L"Offset", fallback); }
 void Settings::setOffset(int logical) const { writeInt(key_, L"Offset", logical); }
+std::string Settings::memory() const {
+    const std::wstring text = readText(key_, L"Memory");
+    return {text.begin(), text.end()};  // des lettres et des chiffres seulement
+}
+void Settings::setMemory(const std::string& text) const { writeText(key_, L"Memory", {text.begin(), text.end()}); }
+
 bool Settings::askedAutostart() const { return readInt(key_, L"AskedAutostart", 0) != 0; }
 void Settings::setAskedAutostart() const { writeInt(key_, L"AskedAutostart", 1); }
 
@@ -78,14 +103,43 @@ void Settings::refreshAutostart() const {
     if (!startup::packaged() && wantsAutostart()) setAutostart(true);
 }
 
-std::wstring lastPet() {
-    wchar_t id[128]{};
-    DWORD size = sizeof id;
-    RegGetValueW(HKEY_CURRENT_USER, kRoot, L"Last", RRF_RT_REG_SZ, nullptr, id, &size);
-    return id;
+namespace shared {
+
+int size() {
+    const int size = readInt(kRoot, L"Size", 1);
+    return size >= 0 && size <= 2 ? size : 1;
+}
+void setSize(int size) { writeInt(kRoot, L"Size", size); }
+bool seasonal() { return readInt(kRoot, L"Seasonal", 1) != 0; }
+void setSeasonal(bool on) { writeInt(kRoot, L"Seasonal", on); }
+
+core::City city() {
+    return {text::narrow(readText(kRoot, L"City")), {}, text::narrow(readText(kRoot, L"Latitude")), text::narrow(readText(kRoot, L"Longitude"))};
+}
+void setCity(const core::City& city) {
+    writeText(kRoot, L"Latitude", text::widen(city.latitude));
+    writeText(kRoot, L"Longitude", text::widen(city.longitude));
+    writeText(kRoot, L"City", text::widen(city.name));
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kRoot, L"WeatherAt");
+}
+void forgetCity() {
+    for (const wchar_t* name : {L"City", L"Latitude", L"Longitude", L"WeatherAt", L"Sky", L"Celsius"}) RegDeleteKeyValueW(HKEY_CURRENT_USER, kRoot, name);
 }
 
-void setLastPet(const std::string& id) {
-    const std::wstring wide(id.begin(), id.end());
-    RegSetKeyValueW(HKEY_CURRENT_USER, kRoot, L"Last", REG_SZ, wide.c_str(), DWORD((wide.size() + 1) * sizeof(wchar_t)));
+Report report() {
+    const int at = readInt(kRoot, L"WeatherAt", 0);
+    if (!at) return {};
+    const int age = minutesNow() - at;
+    const int sky = readInt(kRoot, L"Sky", 0);
+    return {{sky >= 0 && sky <= int(core::Sky::Snow) ? core::Sky(sky) : core::Sky::Unknown, float(readInt(kRoot, L"Celsius", 1000))}, age < 0 ? -1 : age};
 }
+void setReport(const core::Weather& weather) {
+    writeInt(kRoot, L"Sky", int(weather.sky));
+    writeInt(kRoot, L"Celsius", int(std::lround(weather.celsius)));
+    writeInt(kRoot, L"WeatherAt", minutesNow());
+}
+
+}  // namespace shared
+
+std::wstring lastPet() { return readText(kRoot, L"Last"); }
+void setLastPet(const std::string& id) { writeText(kRoot, L"Last", {id.begin(), id.end()}); }

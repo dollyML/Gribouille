@@ -1,0 +1,217 @@
+#include "menu.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+using namespace grib;
+
+namespace {
+
+constexpr float kEdge = 4;    // place du trait et de son halo autour de la bulle
+constexpr float kPad = 15;    // marge intérieure
+constexpr float kGap = 7;     // entre deux éléments
+constexpr float kTail = 12;   // pointe vers le compagnon
+constexpr int kSpeechWidth = 190;
+constexpr Color kHot = rgb(0xffe27a), kSoft = rgb(0x6d6a78), kOn = rgb(0xffe9a3), kRose = rgb(0xff6f91);
+
+float heightOf(Entry::Kind kind) {
+    switch (kind) {
+        case Entry::Kind::Title: return 27;
+        case Entry::Kind::Check: return 29;
+        case Entry::Kind::Hearts: return 21;
+        case Entry::Kind::Gap: return 3;
+        default: return 34;
+    }
+}
+
+Letters::Hand handOf(const Entry& item, bool speech, float scale) {
+    const auto size = [&](float logical) { return int(logical * scale + 0.5f); };
+    switch (item.kind) {
+        case Entry::Kind::Title: return {size(20), true, true, true};
+        case Entry::Kind::Button: return {size(item.share == 3 ? 14.f : 15.f), true, item.icon == Entry::Icon::None, true};
+        case Entry::Kind::Check: return {size(15), false, false, true};
+        case Entry::Kind::Field: return {size(16), false, false, true};
+        default: return {size(speech ? 17.f : 14.f), speech, true, false};
+    }
+}
+
+void heartRow(Pen& pen, float width, float height, float value) {
+    for (int i = 0; i < 5; ++i) {
+        const float x = width / 2 + float(i - 2) * 23, full = clamp01(value - float(i));
+        const Path shape = heart(x, height / 2, 9);
+        pen.draw(shape, inked(kPaper, 0));
+        if (full > 0) pen.inside(shape, [&] { pen.draw(poly({{x - 12, -5}, {x - 12 + 24 * full, -5}, {x - 12 + 24 * full, 40}, {x - 12, 40}}), flat(kRose)); });
+        pen.draw(shape, line(kInk, 2));
+    }
+}
+
+// Dans un carré de 24 sur 24, depuis son milieu.
+void drawIcon(Pen& pen, const Entry& item) {
+    using Icon = Entry::Icon;
+    const Color gold = rgb(0xffcf4d), blue = rgb(0x7cb8ff);
+    switch (item.icon) {
+        case Icon::None: break;
+        case Icon::Heart: pen.draw(heart(0, 0, 9), inked(kRose, 0.14f, 2)); break;
+        case Icon::Star: pen.draw(star(0, 0, 10.5f), inked(gold, 0.14f, 2)); break;
+        case Icon::Drop: pen.draw(blob({{0, -11}, {6.5f, 2}, {0, 9}, {-6.5f, 2}}), inked(blue, 0.14f, 2)); break;
+        case Icon::Bolt: pen.draw(poly({{3, -11}, {-7, 2}, {-1, 2}, {-3, 11}, {7, -3}, {1, -3}}), inked(rgb(0xff8a5c), 0, 2)); break;
+        case Icon::Moon: pen.draw(blob({{2, -10}, {-7, -5}, {-8, 4}, {-1, 10}, {8, 6}, {0, 4}, {-2, -3}}), inked(gold, 0.1f, 2)); break;
+        case Icon::Sun:
+            for (int i = 0; i < 8; ++i) {
+                const float a = float(i) * 0.785f;
+                pen.line({{std::cos(a) * 8.5f, std::sin(a) * 8.5f}, {std::cos(a) * 11.5f, std::sin(a) * 11.5f}}, kInk, 2);
+            }
+            pen.draw(circle(0, 0, 5.6f), inked(gold, 0.1f, 2));
+            break;
+        case Icon::Gear:
+            for (int i = 0; i < 8; ++i) {
+                const float a = float(i) * 0.785f;
+                pen.line({{std::cos(a) * 6, std::sin(a) * 6}, {std::cos(a) * 10, std::sin(a) * 10}}, kInk, 4);
+            }
+            pen.draw(circle(0, 0, 7), inked(rgb(0xb9c3d3), 0.14f, 2));
+            pen.draw(circle(0, 0, 2.6f), inked(kPaper, 0, 1.8f));
+            break;
+        case Icon::Plus:
+            pen.draw(circle(0, 0, 9.5f), inked(rgb(0x8fdca6), 0.12f, 2));
+            pen.line({{-5, 0}, {5, 0}}, kInk, 2.4f), pen.line({{0, -5}, {0, 5}}, kInk, 2.4f);
+            break;
+        case Icon::Wave: case Icon::Hand:
+            pen.draw(blob({{-7, 2}, {-9, -5}, {-6, -6}, {-4, -2}, {-4, -10}, {-1, -11}, {0, -4}, {2, -11}, {5, -10}, {4, -3}, {8, -6}, {9, -3}, {5, 7}, {-2, 10}}), inked(gold, 0.1f, 2));
+            break;
+        case Icon::Back: pen.line({{9, 0}, {-8, 0}}, kInk, 2.8f), pen.line({{-2, -6}, {-9, 0}, {-2, 6}}, kInk, 2.8f); break;
+        case Icon::Lock:
+            pen.draw(ellipse(0, -4, 5, 6), line(kSoft, 2.4f));
+            pen.draw(roundRect(-8, -3, 16, 12, 3), {rgb(0xd9d7e0), kSoft, 2});
+            break;
+        case Icon::Blanket:
+            pen.draw(blob({{-10, -7}, {0, -9}, {10, -7}, {9, 7}, {3, 5}, {-3, 8}, {-10, 6}}), inked(blue, 0.14f, 2));
+            pen.line({{-4, -7}, {-4, 6}}, kPaper, 2), pen.line({{4, -7}, {4, 5}}, kPaper, 2);
+            break;
+        case Icon::Gift:
+            pen.draw(roundRect(-9, -4, 18, 13, 2), inked(rgb(0xff9aa8), 0.14f, 2));
+            pen.line({{0, -4}, {0, 9}}, gold, 3);
+            pen.draw(ellipse(-4, -7, 4, 2.8f, 0.4f), inked(gold, 0, 1.8f)), pen.draw(ellipse(4, -7, 4, 2.8f, -0.4f), inked(gold, 0, 1.8f));
+            break;
+        case Icon::Loop: pen.draw(curve({{-8, 6}, {-8, -5}, {0, -10}, {8, -5}, {7, 5}}), line(kInk, 2.4f)), pen.line({{3, 2}, {7, 7}, {11, 2}}, kInk, 2.4f); break;
+        case Icon::Note:
+            pen.line({{-4, 6}, {-4, -9}, {7, -11}, {7, 4}}, kInk, 2.4f);
+            pen.draw(ellipse(-7, 6.5f, 4, 3.2f, -0.3f), flat(kInk)), pen.draw(ellipse(4, 4.5f, 4, 3.2f, -0.3f), flat(kInk));
+            break;
+        case Icon::Thing: {
+            const bool tall = item.thing == Hold::IceCream || item.thing == Hold::Gem || item.thing == Hold::Apple || item.thing == Hold::Candy;
+            const bool wide = item.thing == Hold::Book || item.thing == Hold::Pad;
+            const float size = wide ? 0.66f : tall || item.thing == Hold::Melon ? 0.8f : 0.95f;
+            pen.at(item.thing == Hold::Mug ? -2 : 0, tall ? 7.f : wide ? 2.f : 5.5f, 0, size, size, [&] { drawThing(pen, item.thing); });
+            break;
+        }
+    }
+}
+
+}  // namespace
+
+Layout::Layout(Sheet sheet, Letters& letters, int dpi) : sheet_(std::move(sheet)), dpi_(dpi) {
+    const float scale = float(dpi) / 96;
+    const int pad = px(kPad + kEdge), gap = px(kGap);
+    int widest = 0;
+    if (sheet_.width) {
+        width_ = px(float(sheet_.width));
+    } else {
+        for (const Entry& item : sheet_.items)
+            widest = std::max<int>(widest, letters.measure(item.text, handOf(item, sheet_.isSpeech, scale), px(kSpeechWidth)).cx);
+        widest += px(2);
+        width_ = std::max(widest, px(44)) + 2 * pad - px(6);
+    }
+    const int inside = width_ - 2 * pad;
+    int y = px(sheet_.isSpeech ? 9 + kEdge : 13 + kEdge), x = pad, lineHeight = 0;
+    for (const Entry& item : sheet_.items) {
+        const int width = (inside - gap * (item.share - 1)) / item.share;
+        const int height = item.kind == Entry::Kind::Text
+                               ? int(letters.measure(item.text, handOf(item, sheet_.isSpeech, scale), sheet_.width ? inside : px(kSpeechWidth)).cy) + px(2)
+                               : px(heightOf(item.kind));
+        if (x != pad && x + width > pad + inside + px(1)) x = pad, y += lineHeight + gap, lineHeight = 0;
+        // Sans largeur imposée, exactement celle de la mesure : les lignes se coupent aux mêmes endroits.
+        const int from = sheet_.width ? x : (width_ - widest) / 2, to = from + (sheet_.width ? width : widest);
+        boxes_.push_back({from, y, to, y + height});
+        x += width + gap;
+        lineHeight = std::max(lineHeight, height);
+    }
+    height_ = y + lineHeight + px((sheet_.isSpeech ? 9 : 14) + kEdge + kTail);
+}
+
+int Layout::at(POINT point) const {
+    for (std::size_t i = 0; i < boxes_.size(); ++i)
+        if (sheet_.items[i].clickable() && PtInRect(&boxes_[i], point)) return int(i);
+    return -1;
+}
+
+int Layout::next(int from, int step) const {
+    const int count = int(boxes_.size());
+    for (int i = 1; i <= count; ++i) {
+        const int index = ((from < 0 && step < 0 ? 0 : from) + step * i % count + 2 * count) % count;
+        if (sheet_.items[std::size_t(index)].clickable()) return index;
+    }
+    return -1;
+}
+
+void Layout::paint(Canvas& canvas, Letters& letters, int hot, int tail, const std::wstring& typed) const {
+    const float scale = float(dpi_) / 96, width = float(width_) / scale, bottom = float(height_) / scale - kTail - kEdge;
+    const float tip = std::clamp(float(tail) / scale, 30.f, width - 30);
+    Raster raster;
+    raster.resize(width_, height_);
+    raster.setHalo(1.6f * scale);
+    Pen pen(raster, {scale, 0, 0, scale, 0, 0});
+    const float r = sheet_.isSpeech ? 14 : 16;
+    pen.draw(blob({{tip - 9, bottom - 4}, {tip - 3, bottom + 4}, {tip + 2, bottom + kTail - 1}, {tip + 5, bottom + 3}, {tip + 9, bottom - 4}}), inked(kPaper, 0));
+    pen.draw(roundRect(kEdge, kEdge, width - 2 * kEdge, bottom - kEdge, r), inked(kPaper, 0));
+    // La pointe et la bulle ne font qu'un : on efface le trait entre les deux.
+    pen.draw(poly({{tip - 6.5f, bottom - 5}, {tip + 6.5f, bottom - 5}, {tip + 5.5f, bottom + 2.2f}, {tip - 3.5f, bottom + 2.2f}}), flat(kPaper));
+
+    pen.halo = false;
+    raster.setHaloOn(false);
+    for (std::size_t i = 0; i < boxes_.size(); ++i) {
+        const Entry& item = sheet_.items[i];
+        const float w = float(boxes_[i].right - boxes_[i].left) / scale, h = float(boxes_[i].bottom - boxes_[i].top) / scale;
+        pen.at(float(boxes_[i].left) / scale, float(boxes_[i].top) / scale, 0, 1, 1, [&] {
+            const bool lit = int(i) == hot;
+            if (item.kind == Entry::Kind::Hearts) heartRow(pen, w, h, item.value);
+            if (item.kind == Entry::Kind::Field) {
+                pen.draw(roundRect(1, 1, w - 2, h - 2, 8), inked(rgb(0xfffbea), 0, 2.2f));
+            } else if (item.kind == Entry::Kind::Button) {
+                const Color fill = lit ? kHot : item.on ? kOn : item.fill;
+                if (item.clickable()) pen.draw(roundRect(1, 1, w - 2, h - 2, 9), inked(fill, 0, item.on ? 2.8f : 2));
+                else pen.draw(roundRect(1, 1, w - 2, h - 2, 9), {rgb(0xf4f3f7), rgb(0xb7b4c2), 1.8f});
+            } else if (item.kind == Entry::Kind::Check) {
+                if (lit) pen.draw(roundRect(-5, 0, w + 10, h, 9), flat(rgb(0xfff3c9)));
+                if (item.icon == Entry::Icon::None) {
+                    pen.draw(roundRect(1, h / 2 - 9, 18, 18, 5), inked(item.on ? rgb(0x8fdca6) : kPaper, 0, 2.2f));
+                    if (item.on) pen.line({{5, h / 2}, {9, h / 2 + 4.5f}, {17, h / 2 - 7}}, kInk, 2.8f);
+                }
+            }
+            if (item.icon != Entry::Icon::None) pen.at(item.kind == Entry::Kind::Check ? 10 : 19, h / 2, 0, 0.92f, 0.92f, [&] { drawIcon(pen, item); });
+        });
+    }
+    canvas.resize(width_, height_);
+    canvas.take(raster);
+
+    for (std::size_t i = 0; i < boxes_.size(); ++i) {
+        const Entry& item = sheet_.items[i];
+        const bool dull = (item.kind == Entry::Kind::Button || item.kind == Entry::Kind::Check) && !item.clickable();
+        RECT box = boxes_[i];
+        if (item.kind == Entry::Kind::Button) box.left += item.icon == Entry::Icon::None ? px(5) : px(34), box.right -= px(5);
+        if (item.kind == Entry::Kind::Check) box.left += px(28);
+        Letters::Hand hand = handOf(item, sheet_.isSpeech, scale);
+        if (item.kind != Entry::Kind::Field) {
+            // Un mot un peu long s'écrit un peu plus petit, plutôt que d'être coupé.
+            const int smallest = hand.size * 3 / 4;
+            while (hand.oneLine && hand.size > smallest && letters.measure(item.text, hand, 9999).cx > box.right - box.left) --hand.size;
+            letters.write(canvas, box, item.text, hand, dull || (item.kind == Entry::Kind::Text && !sheet_.isSpeech && item.on) ? kSoft : kInk);
+            continue;
+        }
+        box.left += px(10), box.right -= px(10);
+        // On voit toujours la fin de ce qu'on écrit.
+        std::wstring shown = typed + L"|";
+        while (shown.size() > 2 && letters.measure(shown, hand, 9999).cx > box.right - box.left) shown.erase(0, 1);
+        letters.write(canvas, box, typed.empty() ? item.text : shown, hand, typed.empty() ? kSoft : kInk);
+    }
+}

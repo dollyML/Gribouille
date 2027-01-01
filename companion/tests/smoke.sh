@@ -6,27 +6,47 @@ exe=$(realpath "$1")
 shots=${2:-$(mktemp -d)}
 name=$(basename "$exe" .exe)
 . "$(dirname "$0")/wine.sh"
+key='HKCU\Software\Gribouille'
+setting() { w reg query "$key" /v "$1" | grep -o '0x[0-9a-f]*'; }
+friendship() { w reg query "$key" /s /v Memory | grep -o 'f=[0-9]*' | cut -c3-; }
 
 start "$exe"
 sleep 6; shot 1-question
 check "il s'affiche" '[ "$(seated "$name")" = 1 ]'
-click 875 373 # entre les deux boutons : rien ne doit se passer
-click 820 373 # « Non »
-shot 2-non
+click 875 420 # au-dessus des boutons : rien ne doit se passer
+click 820 450 # « Non »
+shot 2-astuce
 check "« Non » ne l'ajoute pas au démarrage" '! autostart >/dev/null'
-click 922 540; shot 3-fache
-sleep 2; caress; sleep 1; shot 4-caresse
+click $pet_x $pet_y; shot 3-fache
+sleep 2; caress; sleep 0.5; shot 4-caresse
 w "$exe"; sleep 1; shot 5-resalut
 check "l'ouvrir deux fois n'en crée qu'un" '[ "$(seated "$name")" = 1 ]'
-sleep 2; click 922 540 3; shot 6-menu
-click 910 344; shot 7-demarrage
+sleep 2; menu; shot 6-menu
+click 790 285; shot 7-collations
+click 790 331; sleep 2; shot 8-miam # un cookie
+sleep 3; menu; click 790 368; shot 9-reglages
+click 800 208; shot 10-demarrage
 check "la case l'ajoute au démarrage" 'autostart >/dev/null'
-click 910 344
+click 800 208
 check "la même case l'en retire" '! autostart >/dev/null'
-xdotool mousemove 400 100; sleep 0.2
-click 922 540 3
-click 875 287; sleep 3
-shot 8-parti
-check "« Au revoir » le fait partir" '[ "$(seated "$name")" = 0 ]'
+click 800 244 # sans vêtements du jour : pas de couverture à tirer, quelle que soit l'heure de l'essai
+check "les vêtements du jour s'éteignent" '[ "$(setting Seasonal)" = 0x0 ]'
+click 910 316; shot 11-grand
+check "la taille est retenue" '[ "$(setting Size)" = 0x2 ]'
+click 785 292
+check "petit aussi" '[ "$(setting Size)" = 0x0 ]'
+xdotool key Escape; sleep 0.3
+sleep 1
+# Lancé, il revient tout seul à sa place. Posé doucement, il s'installe là.
+drag() { xdotool mousemove 966 556 mousedown 1; for x in $1; do xdotool mousemove "$x" "$2"; sleep "$3"; done; }
+drag '940 900 850 790 720' 420 0.03; shot 12-lance
+xdotool mouseup 1; sleep 0.25; shot 13-vole; sleep 20; shot 14-rentre
+check "lancé, il ne déménage pas" '! w reg query "$key" /s /v Offset | grep -q 0x'
+drag '950 930 900 850 800 750 700 650 620 600 600 600 600 600 600 600 600' 540 0.08
+xdotool mouseup 1; sleep 3; shot 15-pose
+check "sa nouvelle place est retenue" 'w reg query "$key" /s /v Offset | grep -q 0x'
+env -i WINEPREFIX="$prefix" /usr/bin/wineserver -k 2>/dev/null; sleep 1
+start "$exe"; sleep 6; shot 16-revenu
+check "il revient sans reposer la question" '[ "$(xdotool search --onlyvisible --name "^Gribouille$" | wc -l)" = 0 ]'
 echo "captures : $shots"
 exit $failures

@@ -1,0 +1,57 @@
+#pragma once
+#include <windows.h>
+
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "../../../engine/figure.h"
+#include "paper.h"
+
+// Le contenu d'une bulle : une liste de lignes, de haut en bas. Plusieurs petits éléments partagent une ligne.
+struct Entry {
+    enum class Kind { Title, Text, Button, Check, Field, Hearts, Gap };
+    // Petits dessins des boutons. Les objets viennent du moteur (grib::Hold).
+    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Thing };
+
+    Kind kind = Kind::Text;
+    std::wstring text;
+    std::function<void()> action;  // vide : on ne peut pas cliquer
+    int share = 1;                 // 2 : la moitié de la largeur, 3 : le tiers
+    bool on = false;               // case cochée, choix en cours
+    float value = 0;               // cœurs pleins, de 0 à 5
+    Icon icon = Icon::None;
+    grib::Hold thing = grib::Hold::Nothing;
+    grib::Color fill = grib::kPaper;
+    bool clickable() const { return bool(action); }
+};
+
+struct Sheet {
+    std::vector<Entry> items;
+    int width = 0;         // en pixels logiques ; 0 : juste ce qu'il faut pour le texte
+    bool isSpeech = false;  // il parle : la souris passe au travers
+};
+
+// Une feuille mise en page et prête à dessiner, en pixels de l'écran.
+class Layout {
+public:
+    Layout() = default;
+    Layout(Sheet sheet, Letters& letters, int dpi);
+
+    int width() const { return width_; }
+    int height() const { return height_; }
+    const Sheet& sheet() const { return sheet_; }
+    int at(POINT point) const;             // l'élément cliquable sous la souris, ou -1
+    int next(int from, int step) const;    // le suivant au clavier
+    const Entry& item(int index) const { return sheet_.items[std::size_t(index)]; }
+
+    // `tail` : où pointe la bulle, depuis son bord gauche. `typed` : ce qui est écrit dans le champ.
+    void paint(Canvas& canvas, Letters& letters, int hot, int tail, const std::wstring& typed) const;
+
+private:
+    int px(float logical) const { return int(logical * float(dpi_) / 96 + 0.5f); }
+
+    Sheet sheet_;
+    std::vector<RECT> boxes_;
+    int width_ = 0, height_ = 0, dpi_ = 96;
+};

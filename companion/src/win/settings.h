@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+#include "../core/weather.h"
+
 // Les rares choses que le compagnon retient, dans HKCU\Software\Gribouille\<id>.
 class Settings {
 public:
@@ -9,6 +11,10 @@ public:
 
     int offset(int fallback) const;  // distance au bord droit, en pixels logiques
     void setOffset(int logical) const;
+
+    // Son humeur et votre amitié (voir grib::Memory).
+    std::string memory() const;
+    void setMemory(const std::string& text) const;
 
     bool askedAutostart() const;
     void setAskedAutostart() const;
@@ -24,6 +30,29 @@ public:
 private:
     std::wstring key_, runName_, command_;
 };
+
+// Les réglages communs à tous les compagnons de cet ordinateur.
+namespace shared {
+
+int size();  // 0 petit, 1 moyen, 2 grand
+void setSize(int size);
+bool seasonal();  // « vêtements du jour »
+void setSeasonal(bool on);
+
+// La ville écrite par l'utilisateur ; vide : pas de météo, et rien ne part sur Internet.
+core::City city();
+void setCity(const core::City& city);
+void forgetCity();
+
+// La dernière météo reçue, que les compagnons se partagent. `ageMinutes` est négatif s'il n'y en a pas.
+struct Report {
+    core::Weather weather;
+    int ageMinutes = -1;
+};
+Report report();
+void setReport(const core::Weather& weather);
+
+}  // namespace shared
 
 // Le dernier compagnon ouvert, que l'application installée remontre depuis le menu Démarrer.
 std::wstring lastPet();

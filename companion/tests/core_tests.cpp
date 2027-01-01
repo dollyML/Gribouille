@@ -1,13 +1,11 @@
 // Petits tests sans dépendance : chaque CHECK raté est affiché et fait échouer le programme.
 #include <cstdio>
-#include <initializer_list>
 #include <string>
 
-#include "../src/core/behavior.h"
-#include "../src/core/caress.h"
 #include "../src/core/manifest.h"
 #include "../src/core/payload.h"
 #include "../src/core/placement.h"
+#include "../src/core/weather.h"
 
 using namespace core;
 
@@ -55,144 +53,32 @@ static void payloadTests() {
     CHECK(!Payload::parse(bytes(huge)));
 }
 
-static const std::string kManifest =
-    "id=pet-1\nname=Zoé, la reine\ncell=140,150,2\nsleep=300000,30000\n"
-    "anim=hello,24,6,24,0,0,280,300\nanim=idle,24,6,12,0,0,280,300\nanim=blink,24,6,12,0,0,280,300\n"
-    "anim=look,36,6,12,0,0,280,300\nanim=annoyed,36,6,24,0,0,280,300\nanim=sulk,48,6,16,0,0,280,300\n"
-    "anim=doze,24,6,12,0,0,280,300\nanim=sleep,36,6,12,0,0,280,300\nanim=wake,24,6,24,0,0,280,300\n"
-    "anim=happy,40,6,16,0,0,280,300\nanim=held,12,6,12,0,0,280,300\nanim=bye,36,6,24,0,0,280,300\n"
-    "panel=menu,240,180\nbutton=bye,10,20,200,60\nplus-tard=1\n";
-
 static void manifestTests() {
-    const auto m = Manifest::parse(kManifest);
+    const auto m = Manifest::parse("version=2\nid=pet-1\nname=Zoé = la reine\nlang=en\nnature=drama\nplus-tard=1\nbizarre\nlook=skin=fbdcc4;hair=bun,3f3566");
     CHECK(m.has_value());
     if (!m) return;
-    CHECK(m->name == "Zoé, la reine");
-    CHECK(m->anim("bye") && m->anim("bye")->durationMs() == 1500);
-    CHECK(m->panel("menu") && m->panel("menu")->buttons.at(0).rect.contains(10, 20));
-    CHECK(!m->panel("menu")->buttons.at(0).rect.contains(210, 20));
+    CHECK(m->id == "pet-1" && m->name == "Zoé = la reine" && !m->french && m->nature == "drama");
+    CHECK(m->look == "skin=fbdcc4;hair=bun,3f3566");
 
     CHECK(!Manifest::parse(""));
-    CHECK(!Manifest::parse("id=..\\..\\Run\nname=x\ncell=1,1,1\nsleep=1,1\n"));
-    CHECK(!Manifest::parse("id=a\nname=x\ncell=1,1,1\nsleep=1,1\nanim=idle,0,1,1,0,0,1,1\n"));
-    CHECK(!Manifest::parse("id=a\nname=x\ncell=1,1,1\nsleep=1,1\nanim=idle,1,1,0,0,0,1,1\n"));
-    CHECK(!Manifest::parse("id=a\nname=x\ncell=1,abc,1\nsleep=1,1\n"));
-    CHECK(!Manifest::parse("id=a\nname=x\ncell=1,99999999999,1\nsleep=1,1\n"));
-    CHECK(!Manifest::parse("button=bye,1,1,1,1\n"));
+    CHECK(!Manifest::parse("version=2\nid=..\\..\\Run\nname=x\nlook=a"));
+    CHECK(!Manifest::parse("version=2\nid=a\nname=x"));
+    CHECK(!Manifest::parse("id=a\nname=x\ncell=1,1,1\nsleep=1,1\n"));  // un fichier de la première génération
 }
 
-static void behaviorTests() {
-    const auto m = Manifest::parse(kManifest);
-    if (!m) return;
-    using S = Behavior::State;
-    auto run = [&](Behavior& b, std::int64_t& now, std::int64_t ms) {
-        for (const std::int64_t end = now + ms; now < end; now += 20) {
-            b.update(now);
-            const Anim* a = m->anim(b.anim());
-            CHECK(a && b.frame() >= 0 && b.frame() < a->frames);
-        }
-    };
-    {
-        std::int64_t now = 5000;
-        Behavior b(*m, now);
-        CHECK(b.state() == S::Hello);
-        run(b, now, 1100);
-        CHECK(b.state() == S::Idle);
-        b.click(now);
-        CHECK(b.state() == S::Annoyed);
-        run(b, now, 1600);
-        CHECK(b.state() == S::Idle);
-    }
-    {   // Cinq minutes sans le toucher : il dort 30 secondes, puis recommence cinq minutes plus tard.
-        std::int64_t now = 0;
-        Behavior b(*m, now);
-        run(b, now, 299'000);
-        CHECK(b.state() == S::Idle);
-        run(b, now, 9'000);
-        CHECK(b.state() == S::Sleep);
-        run(b, now, 24'000);
-        CHECK(b.state() == S::Sleep);
-        run(b, now, 12'000);
-        CHECK(b.state() == S::Idle);
-        run(b, now, 280'000);
-        CHECK(b.state() == S::Idle);
-        run(b, now, 30'000);
-        CHECK(b.state() == S::Sleep);
-        b.click(now);
-        CHECK(b.state() == S::Annoyed);
-    }
-    {   // Trois clics rapides : il boude, et cliquer encore ne relance pas l'animation.
-        std::int64_t now = 0;
-        Behavior b(*m, now);
-        b.click(now), b.click(now + 200);
-        CHECK(b.state() == S::Annoyed);
-        b.click(now + 400);
-        CHECK(b.state() == S::Sulk);
-        now = 400;
-        for (int i = 0; i < 40 && b.state() == S::Sulk; ++i) {
-            run(b, now, 100);
-            b.click(now);
-        }
-        CHECK(now >= 3400 && now <= 3600);
-    }
-    {   // Pendant l'au revoir, plus rien ne l'arrête.
-        std::int64_t now = 0;
-        Behavior b(*m, now);
-        b.leave(now);
-        b.click(now), b.grab(now), b.release(now), b.leave(now + 1000);
-        CHECK(b.state() == S::Bye);
-        run(b, now, 1600);
-        CHECK(b.state() == S::Gone);
-    }
-    {   // Une caresse le console, mais ne réveille pas un dormeur.
-        std::int64_t now = 0;
-        Behavior b(*m, now);
-        run(b, now, 1100);
-        b.click(now), b.click(now), b.click(now);
-        CHECK(b.state() == S::Sulk);
-        b.caress(now);
-        CHECK(b.state() == S::Happy);
-        run(b, now, 2600);
-        CHECK(b.state() == S::Idle);
-        run(b, now, 310'000);
-        CHECK(b.state() == S::Sleep);
-        b.caress(now);
-        CHECK(b.state() == S::Sleep);
-        CHECK(b.greet(now) && b.state() == S::Hello);
-        CHECK(!b.greet(now));
-        b.leave(now);
-        CHECK(!b.greet(now) && b.state() == S::Bye);
-    }
-    {   // Porté, il reste porté, puis se rassoit.
-        std::int64_t now = 0;
-        Behavior b(*m, now);
-        b.grab(now);
-        run(b, now, 400'000);
-        CHECK(b.state() == S::Held);
-        b.release(now);
-        run(b, now, 1000);
-        CHECK(b.state() == S::Idle);
-    }
-    {   // L'ordinateur sort de deux jours de veille.
-        Behavior b(*m, 0);
-        b.update(172'800'000);
-        b.update(172'800'020);
-        CHECK(b.state() == S::Idle);
-    }
-}
+static void weatherTests() {
+    CHECK(cityPath("Trois-Rivières &x=1", true) == "/v1/search?count=1&format=json&language=fr&name=Trois-Rivi%C3%A8res%20%26x%3D1");
+    const auto city = readCity(R"({"results":[{"id":6077243,"name":"Montr\u00e9al","latitude":45.50884,"longitude":-73.58781,"elevation":216.0,"country_code":"CA","timezone":"America/Toronto","country":"Canada"}],"generationtime_ms":0.5})");
+    CHECK(city && city->name == "Montréal" && city->country == "Canada" && city->latitude == "45.51" && city->longitude == "-73.59");
+    CHECK(!readCity(R"({"generationtime_ms":0.3})"));
+    CHECK(!readCity("") && !readCity("<html>") && !readCity(R"({"results":[{"name":"x","latitude":999,"longitude":0}]})"));
 
-static void caressTests() {
-    auto strokes = [](std::initializer_list<int> xs, std::int64_t stepMs) {
-        Caress c;
-        std::int64_t now = 0;
-        int count = 0;
-        for (const int x : xs) count += c.move(x, now += stepMs);
-        return count;
+    const auto weather = [](const char* code) {
+        return readWeather(std::string(R"({"latitude":45.5,"current_units":{"temperature_2m":"°C","weather_code":"wmo code"},"current":{"time":"2027-01-01T02:00","temperature_2m":-5.3,"weather_code":)") + code + "}}");
     };
-    CHECK(strokes({40, 60, 80, 60, 40, 60, 80, 60, 40}, 40) == 1);
-    CHECK(strokes({0, 20, 40, 60, 80, 100, 120, 140}, 20) == 0);     // traverse seulement
-    CHECK(strokes({40, 44, 40, 44, 40, 44, 40, 44, 40, 44}, 20) == 0);  // une main qui tremble
-    CHECK(strokes({40, 80, 40, 80, 40, 80}, 600) == 0);              // trop lent pour une caresse
+    CHECK(weather("0") && weather("0")->sky == Sky::Clear && weather("0")->celsius < -5.2f && weather("0")->celsius > -5.4f);
+    CHECK(weather("3")->sky == Sky::Cloudy && weather("61")->sky == Sky::Rain && weather("75")->sky == Sky::Snow && weather("95")->sky == Sky::Rain);
+    CHECK(!weather("null") && !readWeather("") && !readWeather(R"({"error":true,"reason":"x"})"));
 }
 
 static void placementTests() {
@@ -209,8 +95,7 @@ static void placementTests() {
 int main() {
     payloadTests();
     manifestTests();
-    behaviorTests();
-    caressTests();
+    weatherTests();
     placementTests();
     std::printf(failures ? "%d vérification(s) ratée(s)\n" : "Tous les tests passent\n", failures);
     return failures ? 1 : 0;

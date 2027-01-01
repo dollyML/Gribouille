@@ -23,6 +23,8 @@ void drawFigure(Pen& pen, const Look& look, const Pose& pose, float time);
 void carry(Pose& pose, const Look& look);
 // Seulement la tête, pour l'icône et les vignettes de l'atelier.
 void drawHeadOnly(Pen& pen, const Look& look, const Pose& pose);
+// Un objet seul (collation, livre, ballon…), tenu à l'origine : pour les boutons du menu.
+void drawThing(Pen& pen, Hold thing);
 
 namespace parts {  // entre head.cpp, clothes.cpp et figure.cpp
 

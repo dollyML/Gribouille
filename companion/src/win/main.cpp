@@ -32,8 +32,7 @@ std::wstring quoted(const std::wstring& path) { return L"\"" + path + L"\""; }
 std::optional<core::Manifest> readManifest(const std::optional<core::Payload>& payload) {
     const auto text = payload ? payload->find("manifest") : std::nullopt;
     if (!text) return std::nullopt;
-    auto manifest = core::Manifest::parse({reinterpret_cast<const char*>(text->data()), text->size()});
-    return manifest && manifest->anim("idle") ? manifest : std::nullopt;
+    return core::Manifest::parse({reinterpret_cast<const char*>(text->data()), text->size()});
 }
 
 int damaged() {
@@ -59,8 +58,7 @@ int live(HINSTANCE instance, core::Bytes file, const std::wstring& command, bool
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     if (!guest) Pet::sendGuestsAway();
     {
-        const Decoder decoder;
-        const Pet pet(instance, *manifest, *payload, decoder, command, guest);
+        const Pet pet(instance, *manifest, *payload, command, guest);
         MSG message;
         while (GetMessageW(&message, nullptr, 0, 0) > 0) {
             TranslateMessage(&message);

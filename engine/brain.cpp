@@ -588,6 +588,13 @@ void Brain::ask(Ask what) {
     if (std::fabs(x_ - world_.home) > 30) then({Act::Walk, 60, world_.home});
 }
 
+void Brain::zoomed(float ratio) {
+    x_ *= ratio, lastX_ *= ratio;
+    if (act_.act == Act::Walk || act_.act == Act::Run) act_.to *= ratio;
+    for (Step& step : plan_)
+        if (step.act == Act::Walk || step.act == Act::Run) step.to *= ratio;
+}
+
 void Brain::leave() {
     if (act_.act != Act::Bye) now({{Act::Bye, 2.6f, 0, Say::Bye}});
 }
@@ -618,7 +625,10 @@ void Brain::update(const World& world) {
     const bool travelling = act_.act == Act::Walk || act_.act == Act::Run;
     if (travelling) {
         const float run = std::max(900.f, std::fabs(act_.to - lastX_) / 1.2f);
-        const float speed = act_.act == Act::Run ? run * ease(t, -0.05f, 0.35f) : nature_ == Nature::Lively ? 62.f : nature_ == Nature::Lazy ? 34.f : 48.f;
+        const float stroll = nature_ == Nature::Lively ? 62.f : nature_ == Nature::Lazy ? 34.f : 48.f;
+        // Parti de loin, il trotte : rentrer ne prend jamais plus d'une dizaine de secondes.
+        const float walk = roaming_ ? stroll : std::max(stroll, std::min(210.f, std::fabs(act_.to - x_) / 6));
+        const float speed = act_.act == Act::Run ? run * ease(t, -0.05f, 0.35f) : walk;
         const float left = act_.to - x_, pace = std::min(std::fabs(left), speed * step_);
         x_ += left < 0 ? -pace : pace;
         gait_ += pace / (act_.act == Act::Run ? 60.f : 24.f);
@@ -1017,7 +1027,8 @@ Pose Brain::play(float t) {
         }
         case Act::Held: {
             const float swing = std::clamp(-speedX_ * 0.0011f, -0.7f, 0.7f) + wave(t, 5) * 0.05f;
-            p.lean = swing, p.hands[0] = {-25, -15 + wave(t, 12) * 4}, p.hands[1] = {25, -15 - wave(t, 12) * 4};
+            spinAround(p, swing, 92);  // tenu par le haut du corps : ce sont les jambes qui balancent
+            p.hands[0] = {-25, -15 + wave(t, 12) * 4}, p.hands[1] = {25, -15 - wave(t, 12) * 4};
             p.feet[0] = {-9 - swing * 12, 3 + wave(t, 11) * 4}, p.feet[1] = {9 - swing * 12, 3 - wave(t, 11) * 4};
             p.torso = 1.07f, p.mouth = std::hypot(speedX_, speedY_) > 900 ? Mouth::Happy : Mouth::Oh, p.brow = -0.4f, p.fx[FxSweat] = 1, p.hold = Hold::Nothing;
             break;

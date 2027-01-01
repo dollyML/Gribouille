@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <vector>
 
-#include "manifest.h"
 
 namespace core {
 

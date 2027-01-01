@@ -4,36 +4,38 @@
 #include <functional>
 #include <string>
 
-#include "sprites.h"
+#include "menu.h"
 
-// Une bulle dessinée par le site (bonjour, question, menu), posée au-dessus du compagnon.
-// L'image « nom » est affichée ; « nom:bouton » la remplace quand la souris est sur ce bouton.
+// La bulle posée au-dessus du compagnon : ce qu'il dit, ou une page du menu.
 class Bubble {
 public:
-    Bubble(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const Decoder& decoder);
+    Bubble(HINSTANCE instance, Letters& letters);
     ~Bubble();
+    Bubble(const Bubble&) = delete;
+    Bubble& operator=(const Bubble&) = delete;
 
     // `focus` : la bulle prend le clavier et se ferme quand on clique ailleurs.
-    void show(const std::string& panel, bool focus, const RECT& pet, const RECT& screen, int dpi);
+    void show(Sheet sheet, bool focus, POINT above, const RECT& screen, int dpi);
     void hide();
-    void follow(const RECT& pet, const RECT& screen);
-    bool visible() const { return !panel_.empty(); }
-    const std::string& panel() const { return panel_; }
-
-    std::function<void(const std::string& button)> onClick;
+    // `above` : le point au-dessus de sa tête. Une page du menu ne bouge plus une fois ouverte.
+    void follow(POINT above, const RECT& screen);
+    bool visible() const { return shown_; }
+    bool speaking() const { return shown_ && layout_.sheet().isSpeech; }
+    const std::wstring& typed() const { return typed_; }
 
 private:
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle(UINT, WPARAM, LPARAM);
     void render();
-    const core::Button* buttonAt(LPARAM position) const;
+    void run(int index);
+    bool hasField() const;
 
     HWND window_ = nullptr;
-    const core::Manifest& manifest_;
-    const core::Payload& payload_;
-    const Decoder& decoder_;
-    std::string panel_, hot_, pressed_;
+    Letters& letters_;
+    Layout layout_;
     Canvas canvas_;
-    int x_ = 0, y_ = 0, dpi_ = 96;
-    bool focus_ = false;
+    std::wstring typed_;
+    int hot_ = -1, pressed_ = -1;
+    int x_ = 0, y_ = 0, tail_ = 0;
+    bool shown_ = false, focus_ = false;
 };

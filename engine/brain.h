@@ -69,6 +69,7 @@ public:
     void feed(Snack snack);
     void wearGift(int level);  // 0 pour l'enlever
     void leave();
+    void zoomed(float ratio);  // l'unité a changé de taille à l'écran : il reste où il est
 
     const Pose& pose() const { return pose_; }
     const Wear& wear() const { return wear_; }

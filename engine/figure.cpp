@@ -302,4 +302,12 @@ void drawHeadOnly(Pen& pen, const Look& look, const Pose& pose) {
     parts::head(pen, look, pose);
 }
 
+void drawThing(Pen& pen, Hold thing) {
+    if (thing == Hold::Ball || thing == Hold::Juggle) return pen.draw(circle(0, -6, 9), inked(rgb(0xff6a5c), 0.2f));
+    Pose pose;
+    pose.hold = thing;
+    pose.hands[0] = pose.hands[1] = {};
+    for (const bool front : {false, true}) held(pen, Look{}, pose, {}, front);
+}
+
 }  // namespace grib

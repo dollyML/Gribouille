@@ -3,9 +3,10 @@
 #include <windowsx.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <utility>
 
-Bubble::Bubble(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const Decoder& decoder)
-    : manifest_(manifest), payload_(payload), decoder_(decoder) {
+Bubble::Bubble(HINSTANCE instance, Letters& letters) : letters_(letters) {
     WNDCLASSW kind{};
     kind.lpfnWndProc = proc;
     kind.hInstance = instance;
@@ -20,97 +21,116 @@ Bubble::~Bubble() {
     if (window_) DestroyWindow(window_);
 }
 
-void Bubble::show(const std::string& panel, bool focus, const RECT& pet, const RECT& screen, int dpi) {
-    if (!manifest_.panel(panel)) return;
-    panel_ = panel;
-    hot_.clear();
-    pressed_.clear();
+void Bubble::show(Sheet sheet, bool focus, POINT above, const RECT& screen, int dpi) {
+    layout_ = Layout(std::move(sheet), letters_, dpi);
+    if (!hasField()) typed_.clear();
+    hot_ = pressed_ = -1;
     focus_ = focus;
-    dpi_ = dpi;
-    follow(pet, screen);
+    shown_ = false;  // pour que la bulle suive, même si c'est une page du menu
+    follow(above, screen);
+    shown_ = true;
+    // Quand il parle, la souris passe au travers : la bulle ne gêne jamais ce qu'il y a dessous.
+    const LONG_PTR style = GetWindowLongPtrW(window_, GWL_EXSTYLE);
+    SetWindowLongPtrW(window_, GWL_EXSTYLE, layout_.sheet().isSpeech ? style | WS_EX_TRANSPARENT : style & ~LONG_PTR(WS_EX_TRANSPARENT));
     render();
     ShowWindow(window_, focus ? SW_SHOW : SW_SHOWNOACTIVATE);
     if (focus) SetForegroundWindow(window_);
 }
 
 void Bubble::hide() {
-    if (panel_.empty()) return;
-    panel_.clear();
+    if (!shown_) return;
+    shown_ = false;
     ShowWindow(window_, SW_HIDE);
 }
 
-void Bubble::follow(const RECT& pet, const RECT& screen) {
-    const core::Panel* panel = manifest_.panel(panel_);
-    if (!panel) return;
-    const int width = MulDiv(panel->width, dpi_, 96), height = MulDiv(panel->height, dpi_, 96);
-    const int x = std::max<int>(screen.left, std::min<int>((pet.left + pet.right - width) / 2, screen.right - width));
-    const int y = std::max<int>(screen.top, pet.top - height);
-    if (x == x_ && y == y_) return;
-    x_ = x;
-    y_ = y;
-    SetWindowPos(window_, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+void Bubble::follow(POINT above, const RECT& screen) {
+    if (shown_ && focus_) return;
+    const int width = layout_.width();
+    const int x = std::max<int>(screen.left, std::min<int>(above.x - width / 2, screen.right - width));
+    const int y = std::max<int>(screen.top, above.y - layout_.height());
+    const int tail = above.x - x;
+    const bool redraw = shown_ && std::abs(tail - tail_) > 2;
+    if (redraw || !shown_) tail_ = tail;
+    if (x != x_ || y != y_) {
+        x_ = x;
+        y_ = y;
+        SetWindowPos(window_, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    if (redraw) render();
+}
+
+bool Bubble::hasField() const {
+    const auto& items = layout_.sheet().items;
+    return std::any_of(items.begin(), items.end(), [](const Entry& item) { return item.kind == Entry::Kind::Field; });
 }
 
 void Bubble::render() {
-    const core::Panel* panel = manifest_.panel(panel_);
-    if (!panel) return;
-    const auto png = payload_.find("panel:" + panel_ + (hot_.empty() ? "" : ":" + hot_));
-    Image image;
-    if (!png || !decoder_.decode(*png, image)) return;
-    canvas_.resize(MulDiv(panel->width, dpi_, 96), MulDiv(panel->height, dpi_, 96));
-    canvas_.clear();
-    canvas_.draw(resize(image, {0, 0, image.width, image.height}, canvas_.width(), canvas_.height()), 0, 0);
+    layout_.paint(canvas_, letters_, hot_, tail_, typed_);
     canvas_.present(window_, x_, y_);
 }
 
-const core::Button* Bubble::buttonAt(LPARAM position) const {
-    const core::Panel* panel = manifest_.panel(panel_);
-    if (!panel) return nullptr;
-    const int x = MulDiv(GET_X_LPARAM(position), 96, dpi_), y = MulDiv(GET_Y_LPARAM(position), 96, dpi_);
-    for (const core::Button& button : panel->buttons)
-        if (button.rect.contains(x, y)) return &button;
-    return nullptr;
+void Bubble::run(int index) {
+    if (index < 0) return;
+    const auto action = layout_.item(index).action;  // une copie : l'action remplace souvent la page
+    if (action) action();
 }
 
 LRESULT Bubble::handle(UINT message, WPARAM w, LPARAM l) {
+    const POINT point{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    const auto light = [&](int index) {
+        if (index == hot_) return;
+        hot_ = index;
+        render();
+    };
     switch (message) {
         case WM_MOUSEACTIVATE:
             return focus_ ? MA_ACTIVATE : MA_NOACTIVATE;
         case WM_MOUSEMOVE: {
-            const core::Button* button = buttonAt(l);
-            const std::string hot = button ? button->name : "";
             TRACKMOUSEEVENT track{sizeof track, TME_LEAVE, window_, 0};
             TrackMouseEvent(&track);
-            SetCursor(LoadCursorW(nullptr, button ? IDC_HAND : IDC_ARROW));
-            if (hot != hot_) {
-                hot_ = hot;
-                render();
-            }
+            const int index = layout_.at(point);
+            SetCursor(LoadCursorW(nullptr, index >= 0 ? IDC_HAND : IDC_ARROW));
+            light(index);
             return 0;
         }
         case WM_SETCURSOR:
             return TRUE;  // choisi dans WM_MOUSEMOVE
         case WM_MOUSELEAVE:
-            if (!hot_.empty()) {
-                hot_.clear();
-                render();
-            }
+            light(-1);
             return 0;
-        case WM_LBUTTONDOWN: {
-            const core::Button* button = buttonAt(l);
-            pressed_ = button ? button->name : "";
+        case WM_LBUTTONDOWN:
+            pressed_ = layout_.at(point);
             return 0;
-        }
         case WM_LBUTTONUP: {
-            const core::Button* button = buttonAt(l);
-            const std::string name = button && button->name == pressed_ ? button->name : "";
-            pressed_.clear();
-            if (!name.empty() && onClick) onClick(name);
+            const int index = layout_.at(point);
+            if (std::exchange(pressed_, -1) == index) run(index);
             return 0;
         }
         case WM_KEYDOWN:
             if (w == VK_ESCAPE) hide();
+            else if (w == VK_DOWN || w == VK_RIGHT || (w == VK_TAB && GetKeyState(VK_SHIFT) >= 0)) light(layout_.next(hot_, 1));
+            else if (w == VK_UP || w == VK_LEFT || w == VK_TAB) light(layout_.next(hot_, -1));
+            else if (w == VK_RETURN || (w == VK_SPACE && !hasField())) run(hot_ < 0 && hasField() ? layout_.next(-1, 1) : hot_);
             return 0;
+        case WM_CHAR: {
+            if (!hasField()) return 0;
+            const std::wstring before = typed_;
+            if (w == VK_BACK) {
+                if (!typed_.empty()) typed_.pop_back();
+            } else if (w == 22 && OpenClipboard(window_)) {  // Ctrl+V
+                if (const HANDLE data = GetClipboardData(CF_UNICODETEXT))
+                    if (const auto* text = static_cast<const wchar_t*>(GlobalLock(data))) {
+                        for (; *text && typed_.size() < 60; ++text)
+                            if (*text >= L' ') typed_ += *text;
+                        GlobalUnlock(data);
+                    }
+                CloseClipboard();
+            } else if (w >= L' ' && w != 127 && typed_.size() < 60) {
+                typed_ += wchar_t(w);
+            }
+            if (typed_ != before) render();
+            return 0;
+        }
         case WM_ACTIVATE:
             if (LOWORD(w) == WA_INACTIVE && focus_) hide();
             return 0;
