@@ -33,4 +33,8 @@ std::optional<Manifest> Manifest::parse(std::string_view text) {
     return m;
 }
 
+bool Manifest::firstGeneration(std::string_view text) {
+    return text.starts_with("id=") && text.find("\ncell=") != std::string_view::npos;
+}
+
 }  // namespace core

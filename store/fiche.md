@@ -16,9 +16,9 @@
 | Store logo 1:1 | `logo-300.png`, à côté du paquet |
 | Screenshots | Les huit images de [`captures/fr`](captures/fr) pour le français, et les huit de [`captures/en`](captures/en) pour l'anglais, aussi jointes au paquet. Prises sur un vrai Windows, en 1920 × 1080 |
 
-## Pourquoi `runFullTrust` (Submission options, en anglais)
+## Pourquoi `runFullTrust` (Submission options, en anglais, 500 caractères au plus)
 
-> Gribouille is a classic Win32 desktop companion. It draws a small transparent, always-on-top window that sits and walks on the edge of the taskbar, climbs on top of the user's open windows, follows the taskbar and those windows when they move, and hides while a full-screen app is running. It reacts to the mouse position, the time since the last input, the clock, the battery level and the processor load. To climb, it reads where open windows are, never their titles or content. To do what the user does, it reads the name of the program in front. If the user says yes, it follows the beat of the sound the PC is playing (WASAPI loopback, analysed in memory, never recorded). To announce a call, it checks whether a calling app is making a sound and which program is using the microphone; it never opens the microphone itself. Each of these can be turned off in the app, stays on the PC, and is never stored or sent. These Win32 features are not available to an app running in the UWP sandbox. The app does not run elevated, never reads what the user types outside its own bubbles, and only reads the .gribouille files the user opens. It uses the network only if the user types a city in its settings: it then asks the Open-Meteo weather service (HTTPS) for that city's weather about once an hour. This is off by default.
+> Win32 desktop companion: a small transparent always-on-top window that walks on the taskbar and climbs on open windows. It reads window positions (never titles or content), the front program's name, mouse position, idle time, battery and CPU load. If the user agrees, it follows the beat of PC sound (never recorded). It sees which app uses the mic, but never opens the mic. All stays on the PC. These Win32 features are not available in the UWP sandbox. Not elevated.
 
 ## Notes for certification (en anglais)
 

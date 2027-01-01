@@ -37,6 +37,25 @@ std::optional<core::Manifest> readManifest(const std::optional<core::Payload>& p
     return core::Manifest::parse({reinterpret_cast<const char*>(text->data()), text->size()});
 }
 
+bool readable(const std::wstring& file) {
+    const FileView view(file);
+    return readManifest(core::Payload::parse(view.bytes())).has_value();
+}
+
+// Un compagnon fait avant la deuxième génération n'est pas abîmé : il faut seulement le refaire.
+bool firstGeneration(const std::optional<core::Payload>& payload) {
+    const auto text = payload ? payload->find("manifest") : std::nullopt;
+    return text && core::Manifest::firstGeneration({reinterpret_cast<const char*>(text->data()), text->size()});
+}
+
+int tooOld() {
+    MessageBoxW(nullptr,
+                L"Ce compagnon vient de l'ancien Gribouille. Refais-le sur le site : il y a bien plus de choix maintenant !\n\n"
+                L"This companion comes from the old Gribouille. Make it again on the website: there is much more to choose from now!",
+                L"Gribouille", MB_OK | MB_ICONINFORMATION);
+    return 1;
+}
+
 int damaged() {
     MessageBoxW(nullptr,
                 L"Ce fichier est vide ou abîmé. Retourne sur le site Gribouille et télécharge-le encore une fois.\n\n"
@@ -98,8 +117,9 @@ int openFile(HINSTANCE instance, const Paths& me, const std::wstring& file) {
     std::string id;
     {
         const FileView view(file);
-        const auto manifest = readManifest(core::Payload::parse(view.bytes()));
-        if (!manifest) return damaged();
+        const auto payload = core::Payload::parse(view.bytes());
+        const auto manifest = readManifest(payload);
+        if (!manifest) return firstGeneration(payload) ? tooOld() : damaged();
         id = manifest->id;
     }
     // À partir d'ici on lit la copie rangée : le fichier téléchargé peut être déplacé ou effacé.
@@ -143,7 +163,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
     // Windows réveille l'application par une copie du programme nommée GribouilleReveil.exe (voir store/).
     const bool atStartup = lstrcmpiW(me.name.c_str(), L"GribouilleReveil.exe") == 0;
-    const auto pets = shelf::pets(atStartup);
+    auto pets = shelf::pets(atStartup);
+    // Gardé d'avant une mise à jour, un compagnon peut être devenu illisible : on fait comme s'il n'était pas là.
+    std::erase_if(pets, [](const std::wstring& file) { return !readable(file); });
     if (pets.empty()) return atStartup ? 0 : welcome(instance, me);
     for (std::size_t i = 1; i < pets.size(); ++i) openInAnotherProcess(me, pets[i]);
     return openFile(instance, me, pets[0]);

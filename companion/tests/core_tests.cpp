@@ -66,6 +66,8 @@ static void manifestTests() {
     CHECK(!Manifest::parse("version=2\nid=..\\..\\Run\nname=x\nlook=a"));
     CHECK(!Manifest::parse("version=2\nid=a\nname=x"));
     CHECK(!Manifest::parse("id=a\nname=x\ncell=1,1,1\nsleep=1,1\n"));  // un fichier de la première génération
+    CHECK(Manifest::firstGeneration("id=a\nname=x\ncell=1,1,1\nsleep=1,1\n"));
+    CHECK(!Manifest::firstGeneration("") && !Manifest::firstGeneration("version=2\nid=a\nname=x\nlook=a"));
 }
 
 static void weatherTests() {

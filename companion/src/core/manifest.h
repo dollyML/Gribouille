@@ -16,6 +16,9 @@ struct Manifest {
 
     // Les lignes inconnues viennent d'un site plus récent : on les ignore.
     static std::optional<Manifest> parse(std::string_view text);
+
+    // Un compagnon de la première génération, fait d'images : sa description n'avait pas de version.
+    static bool firstGeneration(std::string_view text);
 };
 
 }  // namespace core
