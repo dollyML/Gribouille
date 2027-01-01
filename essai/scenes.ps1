@@ -6,7 +6,7 @@ Try-It 'arrivee' {
     Stop-Film
 }
 Try-It 'fenetre' {
-    Fresh Kiro $stars
+    Fresh Kiro $climbed
     $note = Notes 'fr'; [W]::Place($note, 880, 400, 600, 590); [void][W]::SetForegroundWindow($note); Start-Sleep 1
     Away; $floor = Feet
     Start-Film 'fenetre'
@@ -23,7 +23,7 @@ Try-It 'fenetre' {
     Stop-Film; Close-Notes
 }
 Try-It 'attrape' {
-    Fresh Kiro $stars
+    Fresh Kiro $climbed
     $note = Notes 'fr'; [W]::Place($note, 880, 400, 600, 590); [void][W]::SetForegroundWindow($note); Start-Sleep 1
     Away
     Start-Film 'attrape'
@@ -37,7 +37,7 @@ Try-It 'attrape' {
     Stop-Film; Close-Notes
 }
 Try-It 'bord' {
-    Fresh Kiro $stars; Away
+    Fresh Kiro $climbed; Away
     Start-Film 'bord'
     Start-Sleep 1; Menu; Press 77 104 0.9; Press 75 364 0.2; Mark 'grimper'; Away 0.9; Start-Sleep 22
     Stop-Film
@@ -115,7 +115,7 @@ function Edge($hash, $lang) {
 foreach ($lang in 'fr', 'en') {
     $who = @{ fr = 'Kiro'; en = 'En' }[$lang]
     Try-It "images $lang" {
-        Fresh $who $stars
+        Fresh $who $climbed
         $note = Notes $lang; [W]::Place($note, 880, 400, 600, 590); [void][W]::SetForegroundWindow($note); Start-Sleep 1
         $floor = Feet; Menu; Press 77 104; Press 75 364 0.2; Away
         Wait-Up $floor; Start-Sleep 1; foreach ($i in 1..4) { Start-Sleep -Milliseconds 900; Shot "$lang-fenetre-$i" }

@@ -54,6 +54,9 @@ public static class W {
     }
     // La machine affiche parfois un message sur son fichier d'échange, puis ses réglages : on arrête ce programme.
     public static void Sweep() { EnumWindows((w, _) => { var k = new StringBuilder(99); GetClassNameW(w, k, 99); if (k.ToString() != "#32770" || !IsWindowVisible(w)) return true; uint id; GetWindowThreadProcessId(w, out id); try { var p = Process.GetProcessById((int)id); if (p.ProcessName != "explorer") p.Kill(); } catch (Exception) { PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); } return true; }, IntPtr.Zero); }
+    // La console de la machine d'essai n'a rien à faire dans la barre des tâches.
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w, int how);
+    public static void HideConsole() { var w = First("CASCADIA_HOSTING_WINDOW_CLASS"); if (w != IntPtr.Zero) ShowWindow(w, 0); w = First("ConsoleWindowClass"); if (w != IntPtr.Zero) ShowWindow(w, 0); }
     // Comme sur un PC ordinaire : une fenêtre qu'on déplace se voit en entier.
     public static void DragFull() { SystemParametersInfoW(0x25, 1, null, 3); }
     public static void Place(IntPtr w, int x, int y, int cx, int cy) { SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0x40); }
@@ -109,7 +112,7 @@ $decor = [W]::First('Fond')
 $bar = [W]::Box([W]::First('Shell_TrayWnd'))
 $k = [W]::GetDpiForWindow([W]::First('Shell_TrayWnd')) / 96
 Say "barre : $($bar.Top) à $($bar.Bottom), échelle $k"
-[W]::Seen() | ForEach-Object { Say "avant : $_" }; [W]::Sweep(); Start-Sleep 2; [W]::Seen() | ForEach-Object { Say "après : $_" }
+[W]::Seen() | ForEach-Object { Say "avant : $_" }; [W]::Sweep(); [W]::HideConsole(); Start-Sleep 2; [W]::Seen() | ForEach-Object { Say "après : $_" }
 
 # ————— Filmer, photographier —————
 $script:film = $null
@@ -186,6 +189,8 @@ function Wait-Up($floor, $seconds = 30) { for ($end = (Get-Date).AddSeconds($sec
 
 # Ses missions : le caresser, le faire grimper, étudier. Un renard adulte avec son bandana, et un chien.
 $stars = 'f=2000;s=50;r=40;n={0};m=241203;p=0;k=5;c=40ci000000003100;c=10b0004000000000;'
+# Les mêmes, quand il a déjà grimpé aujourd'hui : il parle de la vue, pas d'une surprise.
+$climbed = $stars -replace 'p=0', 'p=100'
 $song = [System.Media.SoundPlayer]::new("$pwd/build/musique.wav")
 Moment 'jour'
 . essai/scenes.ps1
