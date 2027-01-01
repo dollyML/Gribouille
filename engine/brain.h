@@ -62,6 +62,7 @@ struct World {
     bool busy = false;      // le processeur est au maximum
     bool ringing = false;   // un appel arrive
     bool climbs = true, listens = true;  // ce qu'il a le droit de faire : pas de mission impossible
+    bool missions = true;                // le site s'en passe
 };
 
 // Ce dont il se souvient d'une fois à l'autre.
@@ -111,6 +112,7 @@ public:
     void move(float x, float y);   // bouton enfoncé ou non
     void release();
     bool pressed() const { return pressed_; }
+    bool busy() const { return held_ || act_.act == Act::Air || climbing(); }  // il n'entend pas ce qu'on lui demande
 
     void ask(Ask what);
     void feed(Snack snack);

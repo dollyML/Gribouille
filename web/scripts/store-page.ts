@@ -6,6 +6,7 @@ import { startEngine } from '../src/engine/engine';
 import { buildFile, toPng } from '../src/exe/build';
 import { ICON_SIZES, clearChecksum, writeIcon } from '../src/exe/icon';
 import type { Lang } from '../src/i18n';
+import { compose } from '../src/ui/tune';
 
 await startEngine();
 
@@ -66,6 +67,18 @@ files['Gribouille.exe'] = exe;
 const kiro = { ...findCharacter('anime-kiro')!, nature: 'lively', lang: 'fr' } as const;
 files['essai/Kiro.gribouille'] = await buildFile(null, kiro);
 files['essai/Kiro.exe'] = await buildFile(new Uint8Array(await (await fetch('/gribouille-base.bin')).arrayBuffer()), kiro);
+
+// … et l'air du site, pour qu'il danse.
+function wav(samples: Float32Array, rate: number): Uint8Array {
+  const out = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const text = (at: number, word: string) => [...word].forEach((letter, i) => out.setUint8(at + i, letter.charCodeAt(0)));
+  const number = (at: number, bytes: 2 | 4, value: number) => (bytes === 2 ? out.setUint16(at, value, true) : out.setUint32(at, value, true));
+  text(0, 'RIFF'), number(4, 4, 36 + samples.length * 2), text(8, 'WAVEfmt '), number(16, 4, 16), number(20, 2, 1), number(22, 2, 1);
+  number(24, 4, rate), number(28, 4, rate * 2), number(32, 2, 2), number(34, 2, 16), text(36, 'data'), number(40, 4, samples.length * 2);
+  samples.forEach((sample, i) => out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true));
+  return new Uint8Array(out.buffer);
+}
+files['essai/musique.wav'] = wav(compose(24000), 24000);
 
 const base64 = async (bytes: Uint8Array): Promise<string> => {
   const url = await new Promise<string>((resolve) => {

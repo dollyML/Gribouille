@@ -121,20 +121,76 @@ test('une caresse le réjouit, des clics le fâchent', async ({ page }) => {
   await expect(says).toHaveText(/Hé|Aïe|chatouille|Arrête|Encore \?|boude|Hmpf/, { timeout: 10_000 });
 });
 
-test('sur l’accueil, il réagit à la météo et à la batterie', async ({ page }) => {
-  await page.goto('');
-  // Plein été, nuit glaciale, pluie, neige, puis le vrai temps.
-  const weather = page.getByRole('button', { name: 'Changer le temps' });
-  await weather.click();
-  await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'sun');
-  await weather.click();
-  await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'night');
-  await expect(page.locator('.clock')).toHaveText(/23/);
-  await page.getByRole('button', { name: 'Batterie faible' }).click();
-  await expect(page.locator('.battery')).toBeVisible();
-  await expect(page.locator('.says')).toHaveText(/chargeur|batterie/, { timeout: 15_000 });
-  for (let i = 0; i < 3; i++) await weather.click();
-  await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'plain');
+test.describe('sur l’accueil', () => {
+  const desk = '.desk .stage';
+  test.beforeEach(async ({ page }) => {
+    await page.goto('');
+    await expect(page.locator(desk)).toHaveAttribute('data-doing', /./, { timeout: 15_000 }); // il s'est dessiné
+  });
+  const chip = (page: Page, name: string) => page.getByRole('group', { name: 'Fais-lui vivre quelque chose' }).getByRole('button', { name, exact: true });
+
+  test('il réagit à la météo', async ({ page }) => {
+    // Plein été, nuit glaciale, pluie, neige, puis le vrai temps.
+    const weather = chip(page, 'Météo');
+    await weather.click();
+    await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'sun');
+    await weather.click();
+    await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'night');
+    await expect(page.locator('.clock')).toHaveText(/23/);
+    for (let i = 0; i < 3; i++) await weather.click();
+    await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'plain');
+  });
+
+  test('il grimpe sur la fenêtre, et part avec elle', async ({ page }) => {
+    await chip(page, 'Grimper').click();
+    await expect(page.locator(desk)).toHaveAttribute('data-doing', /sit|swing/, { timeout: 30_000 });
+    await expect(page.locator(desk)).toHaveAttribute('data-perched', 'true');
+    const pane = page.locator('.desk .pane');
+    const before = (await pane.boundingBox())!;
+    await page.mouse.move(before.x + 12, before.y + before.height - 8);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 132, before.y + before.height - 8, { steps: 20 });
+    await page.mouse.up();
+    expect((await pane.boundingBox())!.x).toBeGreaterThan(before.x + 60);
+    await page.waitForTimeout(1500);
+    await expect(page.locator(desk)).toHaveAttribute('data-perched', 'true');
+  });
+
+  test('il danse sur la musique, puis s’arrête avec elle', async ({ page }) => {
+    await chip(page, 'Musique').click();
+    await expect(chip(page, 'Musique')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(desk)).toHaveAttribute('data-doing', 'groove', { timeout: 40_000 });
+    await chip(page, 'Musique').click();
+    await expect(chip(page, 'Musique')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator(desk)).not.toHaveAttribute('data-doing', 'groove', { timeout: 10_000 });
+  });
+
+  test('il adopte un animal', async ({ page }) => {
+    await expect(page.locator(desk)).toHaveAttribute('data-pet', 'false');
+    await chip(page, 'Son animal').click();
+    await expect(page.locator(desk)).toHaveAttribute('data-pet', 'true', { timeout: 15_000 });
+  });
+
+  test('ses six instants s’animent, et les douze animaux s’habillent', async ({ page }) => {
+    const print = (selector: string) => page.locator(selector).evaluateAll((all) => all.map((el) => {
+      const canvas = el as HTMLCanvasElement;
+      const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      return data.reduce((sum, value, i) => (sum * 31 + value * (i % 251)) % 1000003, 7);
+    }));
+    await page.getByRole('heading', { name: 'Il vit avec toi' }).scrollIntoViewIfNeeded();
+    await expect(page.locator('.moment')).toHaveCount(6);
+    for (const moment of await page.locator('.moment').all()) await moment.hover();
+    expect(new Set(await print('.moment-pet')).size).toBe(6);
+    await page.getByRole('button', { name: 'Habille-les tous' }).scrollIntoViewIfNeeded();
+    await expect(page.locator('.beast')).toHaveCount(12);
+    await expect.poll(async () => new Set(await print('.beast-pet')).size).toBe(12);
+    await page.waitForTimeout(500);
+    const before = await print('.beast-pet');
+    await page.getByRole('button', { name: 'Habille-les tous' }).click();
+    await page.waitForTimeout(6000); // le temps de leurs tours
+    const after = await print('.beast-pet');
+    expect(after.filter((value, i) => value === before[i])).toEqual([]);
+  });
 });
 
 test('l’atelier : choisir, annuler, retrouver son avatar, le recevoir', async ({ page }) => {
@@ -284,11 +340,12 @@ test.describe('sur un téléphone', () => {
   });
 
   test('rien ne dépasse de l’écran, dans les deux langues', async ({ page }) => {
+    // Le dessin d'un animal a des marges vides, plus larges que sa case : ses tours y débordent.
     for (const path of ['', 'photo', 'personnages', 'chercher', 'categories', 'categories/foot', 'categories/cinema/fantasy', 'atelier/body=cat;skin=f29a4a', 'nom/cinema-professeur-kart', 'pret/cinema-professeur-kart/Professeur', 'confidentialite']) {
       await page.goto(`#/${path}`);
       for (let i = 0; i < 2; i++) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, .chips, .tabs, .colors, .desk > .stage, .desk .taskbar')).map((el) => el.className));
+        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, .chips, .tabs, .colors, .desk > .stage, .desk .taskbar, .beast-pet')).map((el) => el.className));
         expect(wide, path).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
         await page.locator('.lang').click();

@@ -21,7 +21,7 @@ caress() { local i x; for i in 1 2 3 4; do for x in -22 -10 0 12 22 10 0 -10; do
 # Le menu s'ouvre toujours à la même hauteur : ses lignes se comptent depuis le bas.
 menu() { click $pet_x $pet_y 3; }
 # Le nombre de compagnons assis qui portent ce nom.
-seated() { xdotool search --onlyvisible --name "^$1\$" 2>/dev/null | while read -r id; do xdotool getwindowgeometry "$id" | grep -q 122x127 && echo x; done | wc -l; }
+seated() { xdotool search --onlyvisible --name "^$1\$" 2>/dev/null | while read -r id; do xdotool getwindowgeometry "$id" | grep -q 147x148 && echo x; done | wc -l; }
 autostart() { w reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' | grep Gribouille; }
 
 w wineboot -i

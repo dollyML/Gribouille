@@ -188,7 +188,8 @@ void Ears::run() {
                     if (!soundSince || time - lastSound > 3000) soundSince = time;
                     lastSound = time;
                 }
-                const bool silent = !lastSound || time - lastSound > 4000;
+                // Pendant un appel, ce qui sort des haut-parleurs ne le regarde pas.
+                const bool silent = talking_ || ringing_ || !lastSound || time - lastSound > 4000;
                 if (silent) soundSince = 0;
                 sound_ = soundSince && time - soundSince > 15000;
                 if (!wantMusic_ || silent) {

@@ -148,12 +148,7 @@ Brain::Brain(Nature nature, std::uint32_t seed, const Memory& memory) : nature_(
     if (memory_.pet != Species::None) critter_.become(memory_.pet, memory_.petOf(memory_.pet).dress, memory_.petOf(memory_.pet).care);
 }
 
-float Brain::random() {
-    random_ ^= random_ << 13;
-    random_ ^= random_ >> 17;
-    random_ ^= random_ << 5;
-    return float(random_ >> 8) / 16777216.f;
-}
+float Brain::random() { return roll(random_); }
 
 Snack Brain::favourite() const { return Snack(seed_ / 7 % unsigned(Snack::Count)); }
 
@@ -198,7 +193,7 @@ void Brain::start(const World& world) {
     const int h = world.minute / 60;
     const Say hello = dateOf(world) == 101 ? Say::NewYear : h >= 5 && h < 11 ? Say::Morning : h >= 18 || h < 5 ? Say::Evening : Say::Hello;
     if (firstToday) memory_.sulking = false, memory_.anger = 0;  // une nuit passe, il oublie
-    if (memory_.missionDay != dateOf(world)) newMissions();
+    if (world.missions && memory_.missionDay != dateOf(world)) newMissions();
     dress();
     pose_ = standing(), speed_ = still();
     now({{Act::PopUp, 2}, {Act::Wave, 2.2f, 0, hello}});
@@ -526,7 +521,9 @@ void Brain::watchWorld() {
         return now({{Act::Ring, 40, 0, Say::Ring}});
     }
     if (a == Act::Ring) return;
-    if (!roaming_ && world_.idle > kAway && !memory_.sulking) {
+    // On étudie dans un livre, on regarde un film, on parle : sans toucher à rien, on est bien là.
+    const bool here = world_.studying || app_ == App::Film || app_ == App::Call;
+    if (!roaming_ && world_.idle > kAway && !here && !memory_.sulking) {
         roaming_ = true;
         found_ = false;
         now({{Act::Look, 3.2f}, {Act::Stretch, 2.2f}});
@@ -965,14 +962,7 @@ void Brain::dressPet(Slot slot, int what, int tint) {
 void Brain::surprisePet() {
     if (!critter_) return;
     Memory::Pet& pet = memory_.pets[int(memory_.pet) - 1];
-    for (int i = 0; i < kSlots; ++i) {
-        const Slot slot = Slot(i);
-        // Jamais tout à la fois : un ou deux accessoires, pour qu'on voie encore l'animal.
-        const bool bare = slot != Slot::Coat && !chance(slot == Slot::Pattern || slot == Slot::Hat ? 0.6f : 0.35f);
-        int what = bare ? 0 : int(random() * float(kChoices[i]));
-        while (!mayWear(slot, what)) what = int(random() * float(kChoices[i]));
-        pet.dress.what[i] = std::uint8_t(what), pet.dress.tint[i] = std::uint8_t(chance(0.5f) ? 0 : int(random() * kTints));
-    }
+    pet.dress = surprising(random_, memory_.stars);
     critter_.become(memory_.pet, pet.dress, pet.care);
     critter_.begin(Critter::Do::Love, 2.4f, now_);
     advance(Goal::PetDress);
@@ -1048,11 +1038,11 @@ void Brain::walkPet() {
 
 void Brain::ask(Ask what) {
     if (what >= Ask::PetLove) return askPet(what);
-    if (act_.act == Act::Bye || held_ || act_.act == Act::Air || climbing() || !started_) return;
+    if (act_.act == Act::Bye || busy() || !started_) return;
     roaming_ = false;
     lastTouch_ = now_;
     const bool upset = memory_.sulking;
-    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold) {
+    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold && what != Ask::Praise) {
         actStart_ = now_;
         return say(Say::Sulking);
     }
@@ -1106,7 +1096,11 @@ void Brain::ask(Ask what) {
             if (!climbNear(Say::Climb)) return now({{Act::Look, 3.2f, 0, Say::NoWindow}});
             befriend(1);
             return next();
-        case Ask::Praise: now({{Act::Cheer, 2.4f, 0, Say::StudyDone}, {Act::Stretch, 2.4f}}), feel(0.3f), befriend(2); break;
+        case Ask::Praise:
+            // Même fâché, il ne rate pas la fin du travail.
+            memory_.sulking = false;
+            now({{Act::Cheer, 2.4f, 0, Say::StudyDone}, {Act::Stretch, 2.4f}}), feel(0.3f, -0.6f), befriend(2);
+            break;
         case Ask::Bubbles: case Ask::Moonwalk: case Ask::Magic: case Ask::Spin: case Ask::Float:
             if (!unlocked(what)) return;
             now({trick(what), {Act::Happy, 1.8f}}), feel(0.2f), befriend(1), advance(Goal::Rare);
@@ -1154,7 +1148,7 @@ void Brain::update(const World& world) {
     if (memory_.sulking && now_ - sulkSince_ > 600) memory_.sulking = false;
     if (memory_.sulking && memory_.anger < 0.5f) memory_.anger = 0.5f;
 
-    if (memory_.missionDay != dateOf(world_)) newMissions();
+    if (world_.missions && memory_.missionDay != dateOf(world_)) newMissions();
     countMinutes(elapsed);
     dress();
     rideWindow();
@@ -1319,7 +1313,7 @@ void Brain::breathe(Pose& p, float t) {
     const float k = 1 - std::exp(-step_ * 9);
     float gx = 0, gy = 0, gt = 0;
     if (follows) {
-        const float dx = world_.cursorX - x_, dy = world_.cursorY - (p.hip - 58), far = std::hypot(dx, dy);
+        const float dx = world_.cursorX - x_, dy = world_.cursorY + height_ - (p.hip - 58), far = std::hypot(dx, dy);
         if (far > 20) {
             gx = dx / (far + 60), gy = dy / (far + 60);
             gt = std::clamp(dx / 700, -1.f, 1.f) * 0.5f;

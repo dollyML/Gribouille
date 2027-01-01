@@ -92,6 +92,19 @@ int starsFor(Slot slot, int what) {
     return 0;
 }
 
+Dress surprising(std::uint32_t& state, int stars) {
+    Dress dress;
+    for (int i = 0; i < kSlots; ++i) {
+        const Slot slot = Slot(i);
+        // Jamais tout à la fois : un ou deux accessoires, pour qu'on voie encore l'animal.
+        const bool bare = slot != Slot::Coat && roll(state) > (slot == Slot::Pattern || slot == Slot::Hat ? 0.6f : 0.35f);
+        int what = bare ? 0 : int(roll(state) * float(kChoices[i]));
+        while (starsFor(slot, what) > stars) what = int(roll(state) * float(kChoices[i]));
+        dress.what[i] = std::uint8_t(what), dress.tint[i] = std::uint8_t(roll(state) < 0.5f ? 0 : int(roll(state) * kTints));
+    }
+    return dress;
+}
+
 // Dans le repère de la tête : le crâne va de -14 en haut à 13 en bas.
 void drawPetHat(Pen& pen, int hat, int tint, float ink, float look, float sway, float time) {
     const auto fill = [&](Color color, float shadow = 0.16f) { return inked(color, shadow, ink); };

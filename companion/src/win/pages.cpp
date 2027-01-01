@@ -169,6 +169,7 @@ std::function<void()> Pet::asking(Ask what) {
 // Il entend du son pour la première fois : il demande avant de chercher le rythme.
 void Pet::askDance() {
     askedDance_ = true;
+    shared::countDanceQuestion();
     const auto answered = [this](bool yes) {
         shared::setDance(dance_ = yes ? shared::Dance::Yes : shared::Dance::No);
         bubble_.hide();
@@ -253,7 +254,7 @@ void Pet::openGames() {
     const auto earned = [&](const wchar_t* name, Icon icon, Ask what, int needed) { return level >= needed ? tile(name, icon, asking(what)) : tile(name, Icon::Lock, nullptr); };
     static constexpr Ask kSurprises[] = {Ask::Ball, Ask::Dance, Ask::Juggle, Ask::Draw, Ask::Music, Ask::HighFive, Ask::Flip};
     const Ask surprise = kSurprises[GetTickCount() / 16 % (level >= 4 ? 7 : level >= 2 ? 6 : 5)];
-    Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), button(say(L"Grimper", L"Climb"), Icon::Window, climbs_ ? asking(Ask::Climb) : [this] { openSenses(); }, 2),
+    Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), button(brain_.perch() ? say(L"Descendre", L"Come down") : say(L"Grimper", L"Climb"), Icon::Window, climbs_ ? asking(Ask::Climb) : [this] { openSenses(); }, 2),
                  button(L"Album", Icon::Gift, [this] { openAlbum(0); }, 2), tile(say(L"Ballon", L"Ball"), Hold::Ball, asking(Ask::Ball)),
                  tile(say(L"Danser", L"Dance"), Icon::Note, asking(Ask::Dance)), tile(say(L"Jongler", L"Juggle"), Icon::Loop, asking(Ask::Juggle)),
                  tile(say(L"Lire", L"Read"), Hold::Book, asking(Ask::Read)), tile(say(L"Dessiner", L"Draw"), Hold::Pad, asking(Ask::Draw)),
