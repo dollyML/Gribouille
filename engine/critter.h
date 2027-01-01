@@ -3,12 +3,27 @@
 #include "pose.h"
 
 // Son animal à lui. Il a sa petite vie : il le suit, grimpe sur sa tête quand ça bouge, mange, joue et dort contre lui.
-// Il grandit quand on s'en occupe, et chaque taille lui apprend un tour.
+// Il grandit quand on s'en occupe, et chaque taille lui apprend un tour. On le choisit, on le colore et on l'habille.
 namespace grib {
 
-enum class Species : std::uint8_t { None, Cat, Hamster, Dragon };
-inline constexpr int kSpecies = 3, kCoats = 4, kStages = 3;
+enum class Species : std::uint8_t { None, Cat, Dog, Rabbit, Hamster, Fox, Panda, Penguin, Owl, Turtle, Axolotl, Unicorn, Dragon };
+inline constexpr int kSpecies = 12, kStages = 3;
 inline constexpr float kGrownAt[kStages] = {0, 12, 40};  // les soins qu'il faut pour grandir
+
+// Ce qu'on choisit pour lui. Zéro : rien, ou sa première couleur.
+enum class Slot : std::uint8_t { Coat, Pattern, Hat, Glasses, Neck, Back };
+inline constexpr int kSlots = 6, kTints = 10;
+inline constexpr int kChoices[kSlots] = {12, 8, 12, 8, 8, 8};
+struct Dress {
+    std::uint8_t what[kSlots] = {}, tint[kSlots] = {};  // teinte zéro : la couleur d'origine
+    int of(Slot slot) const { return what[int(slot)]; }
+    bool operator==(const Dress&) const = default;
+};
+Dress natural(Species species);  // comme il arrive
+Color tintOf(int tint);
+const char* speciesName(Species species, bool french);
+const char* choiceName(Slot slot, int what, bool french);
+int starsFor(Slot slot, int what);  // les étoiles qu'il faut pour l'avoir ; 0 : tout le monde l'a
 
 // Ce que l'animal sait de son maître, à chaque image. Tout part des pieds du maître, y vers le haut.
 struct Around {
@@ -32,11 +47,12 @@ struct Around {
 
 class Critter {
 public:
-    enum class Do : std::uint8_t { Rest, Look, Groom, Nap, Eat, Love, Play, Trick, Grow };
+    enum class Do : std::uint8_t { Rest, Look, Groom, Nap, Eat, Love, Play, Trick, BigTrick, Grow };
 
-    void become(Species species, int coat, float care);  // « None » : il n'en a pas
+    void become(Species species, const Dress& dress, float care);  // « None » : il n'en a pas
     explicit operator bool() const { return species_ != Species::None; }
     Species species() const { return species_; }
+    const Dress& dress() const { return dress_; }
     int stage() const { return stage_; }
     Do doing() const { return do_; }
     float offset() const { return x_; }
@@ -48,7 +64,6 @@ public:
     void update(const Around& around);
     bool touches(float x, float y) const;  // y vers le haut, depuis les pieds du maître
     void begin(Do what, float seconds, double now);
-    void grown(int stage);
 
     void draw(Pen& pen, float time) const;
 
@@ -57,19 +72,31 @@ private:
     // Les nombres de sa pose ; on glisse de l'un à l'autre.
     struct Shape {
         float walk = 0, curl = 0, rear = 0;  // assis ; à quatre pattes, roulé en boule, debout sur ses pattes arrière
-        float headX = 0, headY = 0, tilt = 0, roll = 0, hop = 0;
+        float headX = 0, headY = 0, tilt = 0;
         float open = 1, joy = 0, mouth = 0, puff = 0, paw = 0;
         float lookX = 0, lookY = 0;
+        float ears = 0, tuck = 0;  // les oreilles sur les yeux ; rentré dans sa carapace
+        // Ceux-là suivent le geste à la lettre : ils font des tours entiers.
+        float roll = 0, hop = 0, slide = 0, turn = 0, face = 0;
     };
     Shape wanted(const Around& around, float t) const;
+    void play(Shape& shape, float t, float in) const;
+    void trick(Shape& shape, float t, float in) const;
     void choose(const Around& around);
     float random();
+    float ink() const;
+    void behind(Pen& pen, float time) const;  // queue, ailes, cape
     void body(Pen& pen, float time) const;
-    void face(Pen& pen, float time) const;
-    void toys(Pen& pen, float time) const;
+    void head(Pen& pen, float time) const;
+    void ears(Pen& pen, float time, bool front) const;
+    void toys(Pen& pen, float time, bool front) const;
+    Pt trunk() const;      // le milieu du tronc
+    Pt trunkSize() const;  // ses deux rayons
+    Pt headAt() const;
 
     Species species_ = Species::None;
-    int coat_ = 0, stage_ = 0;
+    Dress dress_;
+    int stage_ = 0;
     float size_ = 0;  // grandit en douceur
     Do do_ = Do::Rest;
     double start_ = 0, now_ = 0;
@@ -85,7 +112,18 @@ private:
     std::uint32_t random_ = 2463534242u;
 };
 
-// Un animal tout seul, assis, pour les boutons et les vignettes.
-void drawCritter(Pen& pen, Species species, int coat, int stage, float time = 0);
+// Un animal tout seul, assis, pour les boutons et les vignettes. Sa hauteur compte ses oreilles et son chapeau.
+void drawCritter(Pen& pen, Species species, const Dress& dress, int stage, float time = 0);
+float critterHeight(Species species, const Dress& dress, int stage);
+
+// La garde-robe, dans le repère de la tête ou du tronc.
+struct Coat {
+    Color fur, belly, dark;  // le poil, le ventre, et la troisième couleur : taches, crinière, carapace…
+};
+Coat coatOf(Species species, int coat);
+inline constexpr int kRainbow = 9, kGalaxy = 10, kGolden = 11;  // les trois pelages de l'album
+void drawPetHat(Pen& pen, int hat, int tint, float ink, float look, float sway, float time);
+void drawPetGlasses(Pen& pen, int glasses, int tint, float ink, float look, float eyes);
+void drawPetNeck(Pen& pen, int neck, int tint, float ink, float sway);
 
 }  // namespace grib

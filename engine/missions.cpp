@@ -33,6 +33,7 @@ constexpr Task kTasks[] = {
     {Goal::MakeUp, 1, "Fais-le bouder, puis console-le", "Make them sulk, then comfort them"},
     {Goal::Care, 2, "Occupe-toi de son animal", "Look after their pet"},
     {Goal::PetPlay, 1, "Joue avec son animal", "Play with their pet"},
+    {Goal::PetDress, 1, "Change le look de son animal", "Give their pet a new look"},
     {Goal::Wear, 1, "Mets-lui une tenue de l'album", "Dress them from the album"},
     {Goal::Rare, 1, "Demande-lui un geste de l'album", "Ask for a move from the album"},
     {Goal::Listen, 5, "Écoutez 5 minutes de musique", "Listen to 5 minutes of music"},
@@ -41,23 +42,34 @@ constexpr Task kTasks[] = {
 };
 static_assert(std::size(kTasks) == std::size_t(Goal::Count));
 
+constexpr int dress(Slot slot, int what) { return int(slot) * 100 + what; }
 constexpr Reward kAlbum[] = {
-    {3, Prize::Pet, 0, "Un animal", "A pet"},
+    {3, Prize::Pet, 1, "Un animal", "A pet"},
     {6, Prize::Trick, int(Ask::Bubbles), "Bulles", "Bubbles"},
     {9, Prize::Outfit, 1, "Pirate", "Pirate"},
     {12, Prize::Trick, int(Ask::Moonwalk), "Moonwalk", "Moonwalk"},
-    {15, Prize::Pet, 0, "Un 2e animal", "A 2nd pet"},
+    {15, Prize::Pet, 2, "Un 2e animal", "A 2nd pet"},
     {18, Prize::Outfit, 2, "Astronaute", "Astronaut"},
-    {21, Prize::Trick, int(Ask::Magic), "Magie", "Magic"},
-    {25, Prize::Outfit, 3, "Magicien", "Wizard"},
-    {30, Prize::Trick, int(Ask::Spin), "Toupie", "Headspin"},
-    {35, Prize::Pet, 0, "Un 3e animal", "A 3rd pet"},
-    {40, Prize::Outfit, 4, "Super-héros", "Superhero"},
-    {45, Prize::Trick, int(Ask::Float), "Lévitation", "Levitation"},
-    {50, Prize::Outfit, 5, "Chevalier", "Knight"},
-    {60, Prize::Outfit, 6, "Dragon", "Dragon"},
-    {75, Prize::Outfit, 7, "Ange", "Angel"},
-    {100, Prize::Outfit, 8, "Légende", "Legend"},
+    {21, Prize::Dress, dress(Slot::Hat, 11), "Couronne", "Crown"},
+    {25, Prize::Trick, int(Ask::Magic), "Magie", "Magic"},
+
+    {29, Prize::Outfit, 3, "Magicien", "Wizard"},
+    {33, Prize::Pet, 3, "Un 3e animal", "A 3rd pet"},
+    {37, Prize::Dress, dress(Slot::Coat, kRainbow), "Arc-en-ciel", "Rainbow"},
+    {41, Prize::Trick, int(Ask::Spin), "Toupie", "Headspin"},
+    {45, Prize::Outfit, 4, "Super-héros", "Superhero"},
+    {50, Prize::Pet, 4, "Un 4e animal", "A 4th pet"},
+    {55, Prize::Dress, dress(Slot::Back, 7), "Ailes", "Wings"},
+    {60, Prize::Trick, int(Ask::Float), "Lévitation", "Levitation"},
+
+    {65, Prize::Outfit, 5, "Chevalier", "Knight"},
+    {70, Prize::Pet, 5, "Un 5e animal", "A 5th pet"},
+    {75, Prize::Dress, dress(Slot::Coat, kGalaxy), "Galaxie", "Galaxy"},
+    {80, Prize::Outfit, 6, "Dragon", "Dragon"},
+    {85, Prize::Dress, dress(Slot::Coat, kGolden), "Pelage doré", "Golden coat"},
+    {90, Prize::Outfit, 7, "Ange", "Angel"},
+    {95, Prize::Outfit, 8, "Légende", "Legend"},
+    {100, Prize::Pet, kSpecies, "Tous les animaux", "Every pet"},
 };
 static_assert(std::size(kAlbum) == kRewards);
 
@@ -80,7 +92,9 @@ std::string missionText(Goal goal, int day, bool french) {
 const Reward& reward(int index) { return kAlbum[std::clamp(index, 0, kRewards - 1)]; }
 
 int petsAllowed(int stars) {
-    return int(std::count_if(std::begin(kAlbum), std::end(kAlbum), [&](const Reward& r) { return r.prize == Prize::Pet && stars >= r.stars; }));
+    int allowed = 0;
+    for (const Reward& r : kAlbum) if (r.prize == Prize::Pet && stars >= r.stars) allowed = r.what;
+    return allowed;
 }
 
 Wear outfit(int number) {

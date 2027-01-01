@@ -56,12 +56,19 @@ std::string Memory::write() const {
     const auto add = [&](const char* name, int value) { text += name + std::to_string(value) + ';'; };
     add("f=", int(friendship * 10)), add("s=", int(spirits * 100)), add("a=", int(anger * 100)), add("b=", int(sulking));
     add("t=", treasures), add("g=", gift), add("d=", lastDay), add("i=", instrument);
-    int goals = 0, steps = 0, coats = 0;
+    int goals = 0, steps = 0;
     for (int i = kMissions; i-- > 0;) goals = goals * 100 + int(mission[i]), steps = steps * 100 + std::min(progress[i], 99);
-    for (int i = kSpecies; i-- > 0;) coats = coats * 10 + coat[i];
-    add("n=", missionDay), add("m=", goals), add("p=", steps), add("r=", stars), add("w=", outfit);
-    add("k=", int(pet)), add("e=", adopted), add("o=", coats);
-    for (int i = 0; i < kSpecies; ++i) add(i == 0 ? "x=" : i == 1 ? "y=" : "z=", int(care[i] * 10));
+    add("n=", missionDay), add("m=", goals), add("p=", steps), add("r=", stars), add("w=", outfit), add("k=", int(pet));
+    // Un animal par « c » : son espèce, ses soins, puis ce qu'il porte, une lettre par chose.
+    const auto digit = [](int value) { return char(value < 10 ? '0' + value : 'a' + value - 10); };
+    for (int i = 0; i < kSpecies; ++i) {
+        if (!(adopted >> i & 1)) continue;
+        const int care = std::min(int(pets[i].care * 10), 36 * 36 * 36 - 1);
+        text += "c=";
+        for (const int value : {i, care / 1296, care / 36 % 36, care % 36}) text += digit(value);
+        for (int slot = 0; slot < kSlots; ++slot) text += digit(pets[i].dress.what[slot]), text += digit(pets[i].dress.tint[slot]);
+        text += ';';
+    }
     return text;
 }
 
@@ -73,6 +80,23 @@ Memory Memory::read(std::string_view text) {
         at += 2;
         bool minus = false;
         int value = 0;
+        if (name == 'c') {
+            int part[4 + 2 * kSlots] = {};
+            for (std::size_t i = 0; at < text.size() && text[at] != ';'; ++at, ++i) {
+                const char c = text[at];
+                if (i < std::size(part)) part[i] = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : 0;
+            }
+            ++at;
+            if (part[0] >= kSpecies) continue;
+            m.adopted |= 1 << part[0];
+            Pet& pet = m.pets[part[0]];
+            pet.care = float(part[1] * 1296 + part[2] * 36 + part[3]) / 10;
+            for (int slot = 0; slot < kSlots; ++slot) {
+                pet.dress.what[slot] = std::uint8_t(std::min(part[4 + 2 * slot], kChoices[slot] - 1));
+                pet.dress.tint[slot] = std::uint8_t(std::min(part[5 + 2 * slot], kTints - 1));
+            }
+            continue;
+        }
         for (; at < text.size() && text[at] != ';'; ++at) {
             if (text[at] == '-') minus = true;
             else if (text[at] >= '0' && text[at] <= '9' && value < 100000000) value = value * 10 + (text[at] - '0');
@@ -98,11 +122,6 @@ Memory Memory::read(std::string_view text) {
             case 'r': m.stars = std::clamp(value, 0, 99999); break;
             case 'w': m.outfit = std::clamp(value, 0, kOutfits); break;
             case 'k': m.pet = Species(std::clamp(value, 0, kSpecies)); break;
-            case 'e': m.adopted = std::clamp(value, 0, (1 << kSpecies) - 1); break;
-            case 'o':
-                for (int& coat : m.coat) coat = std::max(value, 0) % 10 % kCoats, value = std::max(value, 0) / 10;
-                break;
-            case 'x': case 'y': case 'z': m.care[name - 'x'] = std::clamp(float(value) / 10, 0.f, 99999.f); break;
             default: break;
         }
     }
@@ -126,7 +145,7 @@ bool Memory::mayAdopt() const {
 // ————— Début, humeur —————
 
 Brain::Brain(Nature nature, std::uint32_t seed, const Memory& memory) : nature_(nature), seed_(seed), memory_(memory), random_(seed | 1) {
-    if (memory_.pet != Species::None) critter_.become(memory_.pet, memory_.coat[int(memory_.pet) - 1], memory_.care[int(memory_.pet) - 1]);
+    if (memory_.pet != Species::None) critter_.become(memory_.pet, memory_.petOf(memory_.pet).dress, memory_.petOf(memory_.pet).care);
 }
 
 float Brain::random() {
@@ -863,7 +882,7 @@ void Brain::newMissions() {
             case Goal::Listen: return world_.listens;
             case Goal::HighFive: return level >= 2;
             case Goal::Flip: return level >= 4;
-            case Goal::Care: case Goal::PetPlay: return bool(critter_);
+            case Goal::Care: case Goal::PetPlay: case Goal::PetDress: return bool(critter_);
             case Goal::Wear: return memory_.stars >= 9;
             case Goal::Rare: return memory_.stars >= 6;
             default: return true;
@@ -921,7 +940,8 @@ void Brain::adopt(Species species) {
     const bool first = !memory_.has(species);
     memory_.adopted |= 1 << i;
     memory_.pet = species;
-    critter_.become(species, memory_.coat[i], memory_.care[i]);
+    if (first) memory_.pets[i] = {0, natural(species)};
+    critter_.become(species, memory_.pets[i].dress, memory_.pets[i].care);
     critter_.begin(Critter::Do::Grow, 2.2f, now_);
     if (!asleep() && !memory_.sulking && !held_ && !climbing() && act_.act != Act::Air && act_.act != Act::Bye) {
         now({{first ? Act::Cheer : Act::Happy, 2.4f, 1, first ? Say::NewPet : Say::None}, {Act::Cuddle, 4}});
@@ -930,17 +950,36 @@ void Brain::adopt(Species species) {
     if (first) feel(0.5f, -0.5f);
 }
 
-void Brain::recolor() {
+void Brain::dressPet(Slot slot, int what, int tint) {
+    if (!critter_ || what < 0 || what >= kChoices[int(slot)] || !mayWear(slot, what)) return;
+    Memory::Pet& pet = memory_.pets[int(memory_.pet) - 1];
+    const Dress before = pet.dress;
+    pet.dress.what[int(slot)] = std::uint8_t(what), pet.dress.tint[int(slot)] = std::uint8_t(std::clamp(tint, 0, kTints - 1));
+    if (pet.dress == before) return;
+    critter_.become(memory_.pet, pet.dress, pet.care);
+    advance(Goal::PetDress);
+}
+
+void Brain::surprisePet() {
     if (!critter_) return;
-    const int i = int(memory_.pet) - 1;
-    memory_.coat[i] = (memory_.coat[i] + 1) % kCoats;
-    critter_.become(memory_.pet, memory_.coat[i], memory_.care[i]);
+    Memory::Pet& pet = memory_.pets[int(memory_.pet) - 1];
+    for (int i = 0; i < kSlots; ++i) {
+        const Slot slot = Slot(i);
+        // Jamais tout à la fois : un ou deux accessoires, pour qu'on voie encore l'animal.
+        const bool bare = slot != Slot::Coat && !chance(slot == Slot::Pattern || slot == Slot::Hat ? 0.6f : 0.35f);
+        int what = bare ? 0 : int(random() * float(kChoices[i]));
+        while (!mayWear(slot, what)) what = int(random() * float(kChoices[i]));
+        pet.dress.what[i] = std::uint8_t(what), pet.dress.tint[i] = std::uint8_t(chance(0.5f) ? 0 : int(random() * kTints));
+    }
+    critter_.become(memory_.pet, pet.dress, pet.care);
+    critter_.begin(Critter::Do::Love, 2.4f, now_);
+    advance(Goal::PetDress);
 }
 
 void Brain::nurse(float points) {
     const int i = int(memory_.pet) - 1, before = critter_.stage();
-    memory_.care[i] += points;
-    critter_.become(memory_.pet, memory_.coat[i], memory_.care[i]);
+    memory_.pets[i].care += points;
+    critter_.become(memory_.pet, memory_.pets[i].dress, memory_.pets[i].care);
     if (critter_.stage() == before) return;
     critter_.begin(Critter::Do::Grow, 3, now_);
     say(Say::PetGrew);
@@ -972,7 +1011,8 @@ void Brain::askPet(Ask what) {
             break;
         case Ask::PetTrick:
             if (critter_.stage() == 0) return tell(Say::PetLittle, 0);
-            critter_.begin(Do::Trick, 3.2f, now_);
+            petBig_ = critter_.stage() > 1 && !petBig_;  // le grand tour d'abord, puis l'autre
+            critter_.begin(petBig_ ? Do::BigTrick : Do::Trick, 3.2f, now_);
             tell(Say::PetTrick, 0);
             break;
         default:

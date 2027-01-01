@@ -9,7 +9,7 @@ namespace grib {
 
 enum class Goal : std::uint8_t {
     Hug, Snack, Dance, Stroke, Compliment, Draw, Nap, Ball, Juggle, Read,                           // tout de suite
-    Favourite, Throw, Climb, Ride, Concert, HighFive, Flip, MakeUp, Care, PetPlay, Wear, Rare,      // il faut chercher un peu
+    Favourite, Throw, Climb, Ride, Concert, HighFive, Flip, MakeUp, Care, PetPlay, PetDress, Wear, Rare,      // il faut chercher un peu
     Listen, Study, Treasure,                                                                        // il faut du temps
     Count
 };
@@ -19,14 +19,14 @@ int stepsOf(Goal goal);  // combien de fois, ou de minutes
 // `day` choisit l'instrument demandé ce jour-là.
 std::string missionText(Goal goal, int day, bool french);
 
-enum class Prize : std::uint8_t { Pet, Outfit, Trick };
+enum class Prize : std::uint8_t { Pet, Outfit, Trick, Dress };
 struct Reward {
     int stars;
     Prize prize;
-    int what;  // numéro de la tenue, ou du geste (enum Ask) ; rien pour un animal
+    int what;  // combien d'animaux ; le numéro de la tenue, du geste (enum Ask) ; ou, pour l'animal, son endroit (enum Slot) × 100 + le numéro
     const char *fr, *en;
 };
-inline constexpr int kRewards = 16, kOutfits = 8;
+inline constexpr int kRewards = 24, kOutfits = 8;
 const Reward& reward(int index);
 int petsAllowed(int stars);
 // Les vêtements d'une tenue de l'album, de 1 à kOutfits.

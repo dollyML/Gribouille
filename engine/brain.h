@@ -83,8 +83,11 @@ struct Memory {
 
     Species pet = Species::None;
     int adopted = 0;  // un bit par espèce
-    int coat[kSpecies] = {};
-    float care[kSpecies] = {};
+    struct Pet {
+        float care = 0;
+        Dress dress;
+    } pets[kSpecies];
+    const Pet& petOf(Species species) const { return pets[species == Species::None ? 0 : int(species) - 1]; }
 
     bool done(int index) const { return progress[index] >= stepsOf(mission[index]); }
     int doneToday() const;
@@ -116,7 +119,9 @@ public:
     void wearOutfit(int number);  // 0 pour l'enlever
     bool unlocked(Ask trick) const;
     void adopt(Species species);  // ou le rappelle, s'il l'a déjà
-    void recolor();               // la couleur suivante de son animal
+    void dressPet(Slot slot, int what, int tint);
+    void surprisePet();  // un look tiré au hasard, parmi ce qui est ouvert
+    bool mayWear(Slot slot, int what) const { return memory_.stars >= starsFor(slot, what); }
     const Critter& critter() const { return critter_; }
     int takeNews();  // la surprise de l'album qui vient de s'ouvrir, une seule fois ; -1 : aucune
     void leave();
@@ -252,6 +257,7 @@ private:
     double petLove_ = -99, petFed_ = -999, petTalk_ = -99;
     double petPlayed_ = -99;
     int petMeals_ = 0, news_ = -1;
+    bool petBig_ = false;
     float listened_ = 0, studied_ = 0;  // en secondes, pour les missions
     bool rang_ = false, thrownOnce_ = false;
 

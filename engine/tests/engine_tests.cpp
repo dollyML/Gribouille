@@ -74,11 +74,19 @@ static void memoryTests() {
     CHECK(Memory::read("f=10;g=5").gift == 0);  // un cadeau pas encore gagné
     Memory album;
     album.missionDay = 1231, album.mission[0] = Goal::Hug, album.mission[1] = Goal::Rare, album.mission[2] = Goal::Treasure, album.progress[2] = 1, album.progress[1] = 0, album.stars = 104;
-    album.outfit = 8, album.pet = Species::Dragon, album.adopted = 5, album.coat[0] = 3, album.coat[2] = 1, album.care[2] = 40.5f;
+    const int cat = int(Species::Cat) - 1, dragon = int(Species::Dragon) - 1;
+    album.outfit = 8, album.pet = Species::Dragon, album.adopted = 1 << cat | 1 << dragon, album.pets[cat].dress.what[0] = 11, album.pets[dragon].care = 40.5f;
+    album.pets[dragon].dress.what[int(Slot::Hat)] = 11, album.pets[dragon].dress.tint[int(Slot::Hat)] = 9, album.pets[dragon].dress.what[int(Slot::Back)] = 7;
     const Memory kept = Memory::read(album.write());
     CHECK(kept.missionDay == 1231 && kept.mission[0] == Goal::Hug && kept.mission[1] == Goal::Rare && kept.mission[2] == Goal::Treasure && kept.doneToday() == 1 && kept.stars == 104);
-    CHECK(kept.outfit == 8 && kept.pet == Species::Dragon && kept.has(Species::Cat) && !kept.has(Species::Hamster) && kept.coat[0] == 3 && kept.coat[2] == 1 && std::fabs(kept.care[2] - 40.5f) < 0.11f);
-    CHECK(kept.write().size() < 240 && Memory::read("k=2").pet == Species::None && Memory::read("m=999999;o=999;p=-5;w=88;k=7;e=99").outfit == kOutfits);
+    CHECK(kept.outfit == 8 && kept.pet == Species::Dragon && kept.has(Species::Cat) && !kept.has(Species::Hamster) && std::fabs(kept.petOf(Species::Dragon).care - 40.5f) < 0.11f);
+    CHECK(kept.petOf(Species::Cat).dress == album.petOf(Species::Cat).dress && kept.petOf(Species::Dragon).dress == album.petOf(Species::Dragon).dress);
+    album.adopted = (1 << kSpecies) - 1;
+    CHECK(album.write().size() < 500 && Memory::read(album.write()).adopted == album.adopted);
+    // Un texte abîmé ne casse rien : ni animal inconnu, ni chapeau qui n'existe pas.
+    const Memory torn = Memory::read("m=999999;p=-5;w=88;k=7;c=zzzzzzzzzzzz;c=3000zzzzzzzzzzzzzzzzzz;c=5;c=");
+    CHECK(torn.outfit == kOutfits && torn.pet == Species::None && torn.has(Species::Hamster) && !torn.has(Species::Dragon) && torn.pets[3].dress.what[2] < kChoices[2] && torn.pets[3].dress.tint[5] < kTints);
+    CHECK(Memory::read("k=2").pet == Species::None);
 }
 
 static void moodTests() {
@@ -328,7 +336,7 @@ static void homeTests() {
 static void smoothTests() {
     for (const Nature nature : {Nature::Shy, Nature::Lively, Nature::Lazy, Nature::Drama}) {
         Memory rich;
-        rich.stars = 100, rich.adopted = 7, rich.pet = Species(1 + int(nature) % 3), rich.care[int(rich.pet) - 1] = 50;
+        rich.stars = 100, rich.pet = Species(3 + int(nature) % 4 * 3), rich.adopted = 1 << (int(rich.pet) - 1), rich.pets[int(rich.pet) - 1].care = 50;
         Life life(nature, rich);
         life.world.seasonal = true, life.world.month = 12, life.world.minute = 22 * 60;
         life.pass(4, true, 1 / 60.f);
@@ -591,7 +599,7 @@ static void missionTests() {
         for (int i = 0; i < kMissions; ++i) {
             const Goal goal = m.mission[i];
             met.insert(goal);
-            CHECK(goal != Goal::Climb && goal != Goal::Ride && goal != Goal::Care && goal != Goal::Rare && goal != Goal::Flip && (day > 15 || goal != Goal::Listen));
+            CHECK(goal != Goal::Climb && goal != Goal::Ride && goal != Goal::Care && goal != Goal::PetDress && goal != Goal::Rare && goal != Goal::Flip && (day > 15 || goal != Goal::Listen));
             CHECK(!missionText(goal, m.missionDay, true).empty() && !missionText(goal, m.missionDay, false).empty() && !m.done(i));
         }
         CHECK(m.mission[0] != m.mission[1] && m.mission[1] != m.mission[2] && m.mission[0] != m.mission[2]);
@@ -599,7 +607,15 @@ static void missionTests() {
     CHECK(met.size() >= 12);
     // L'album se remplit dans l'ordre, et on ne porte que ce qu'on a gagné.
     for (int i = 1; i < kRewards; ++i) CHECK(reward(i).stars > reward(i - 1).stars);
-    CHECK(petsAllowed(2) == 0 && petsAllowed(3) == 1 && petsAllowed(200) == kSpecies);
+    CHECK(petsAllowed(2) == 0 && petsAllowed(3) == 1 && petsAllowed(15) == 2 && petsAllowed(99) == 5 && petsAllowed(200) == kSpecies);
+    // Ce qui est à gagner pour l'animal est bien fermé, et tout le reste ouvert.
+    int locked = 0;
+    for (int slot = 0; slot < kSlots; ++slot)
+        for (int i = 0; i < kChoices[slot]; ++i) {
+            locked += starsFor(Slot(slot), i) > 0;
+            CHECK(choiceName(Slot(slot), i, true)[0] && choiceName(Slot(slot), i, false)[0]);
+        }
+    CHECK(locked == 5 && starsFor(Slot::Hat, 11) == 21 && starsFor(Slot::Coat, 0) == 0);
     life.brain.wearOutfit(1), life.pass(1);
     CHECK(life.brain.memory().outfit == 0);
     life.brain.ask(Ask::Spin), life.pass(1);
@@ -633,7 +649,8 @@ static void critterTests() {
     Life life;
     life.brain.adopt(Species::Cat);
     CHECK(!life.brain.critter());  // pas encore gagné
-    for (const Species species : {Species::Cat, Species::Hamster, Species::Dragon}) {
+    for (int number = 1; number <= kSpecies; ++number) {
+        const Species species = Species(number);
         Memory m;
         m.stars = 40;
         Life home(Nature::Lively, m);
@@ -668,14 +685,32 @@ static void critterTests() {
         for (int i = 0; i < 40; ++i) home.brain.ask(i % 2 ? Ask::PetFeed : Ask::PetPlay), home.pass(100);
         CHECK(pet.stage() == 2 && home.said.count(Say::PetGrew) && home.said.count(Say::PetFull) == 0);
         home.brain.ask(Ask::PetTrick), home.pass(0.5f);
+        CHECK(pet.doing() == Critter::Do::BigTrick);  // le grand tour d'abord
+        home.pass(5), home.brain.ask(Ask::PetTrick), home.pass(0.5f);
         CHECK(pet.doing() == Critter::Do::Trick);
         for (int i = 0; i < 4; ++i) home.brain.ask(Ask::PetFeed), home.pass(6);
         CHECK(home.said.count(Say::PetFull));
-        const int coat = home.brain.memory().coat[int(species) - 1];
-        home.brain.recolor();
-        CHECK(home.brain.memory().coat[int(species) - 1] == (coat + 1) % kCoats);
+        // On l'habille avec ce qui est ouvert ; le reste attend l'album.
+        home.brain.dressPet(Slot::Hat, 4, 3), home.brain.dressPet(Slot::Neck, 1, 0), home.brain.dressPet(Slot::Back, 7, 0), home.brain.dressPet(Slot::Coat, 99, 0);
+        const Dress worn = home.brain.memory().petOf(species).dress;
+        CHECK(worn.of(Slot::Hat) == 4 && worn.tint[int(Slot::Hat)] == 3 && worn.of(Slot::Neck) == 1 && worn.of(Slot::Back) == 0 && worn.of(Slot::Coat) == 0 && pet.dress() == worn);
+        for (int i = 0; i < 40; ++i) {
+            home.brain.surprisePet();
+            for (int slot = 0; slot < kSlots; ++slot) CHECK(starsFor(Slot(slot), pet.dress().what[slot]) <= 40);
+        }
+        CHECK(critterHeight(species, worn, 2) > critterHeight(species, worn, 0) && critterHeight(species, worn, 2) < 100 && speciesName(species, true)[0]);
     }
-    // Trois places dans l'album : avec une seule, il garde son premier animal.
+    // Chacun arrive avec son pelage à lui, et s'habiller compte pour la mission.
+    Memory task;
+    task.stars = 3, task.missionDay = 515, task.mission[0] = Goal::PetDress, task.mission[1] = Goal::Read, task.mission[2] = Goal::Treasure;
+    Life look(Nature::Lively, task);
+    look.brain.adopt(Species::Cat), look.pass(1);
+    CHECK(look.brain.critter().dress() == natural(Species::Cat) && !look.brain.memory().done(0));
+    look.brain.dressPet(Slot::Pattern, 1, 0), look.pass(1);
+    CHECK(!look.brain.memory().done(0));  // rien n'a changé
+    look.brain.dressPet(Slot::Hat, 1, 0), look.pass(1);
+    CHECK(look.brain.memory().done(0) && look.brain.memory().stars == 4);
+    // Les places viennent avec l'album : avec une seule, il garde son premier animal.
     Memory one;
     one.stars = 5;
     Life small(Nature::Lively, one);
