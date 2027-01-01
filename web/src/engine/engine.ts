@@ -4,7 +4,7 @@ import wasmUrl from './engine.wasm?url';
 
 // Dans l'ordre de engine/brain.h.
 const ASKS = ['hug', 'compliment', 'console', 'scold', 'ball', 'dance', 'juggle', 'read', 'draw', 'highfive', 'flip', 'nap', 'wake', 'blanket', 'hello', 'music', 'climb', 'praise',
-  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'petlove', 'petfeed', 'petplay', 'pettrick'] as const;
+  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'study', 'petlove', 'petfeed', 'petplay', 'pettrick'] as const;
 const SNACKS = ['cookie', 'coffee', 'apple', 'melon', 'icecream', 'candy'] as const;
 export const NATURES = ['shy', 'lively', 'lazy', 'drama'] as const;
 const SKIES = ['unknown', 'clear', 'cloudy', 'rain', 'snow'] as const;

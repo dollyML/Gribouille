@@ -622,7 +622,7 @@ void Pet::openStudy() {
     const auto lasting = [this](int minutes) {
         return button(std::to_wstring(minutes) + L" min", Icon::None, [this, minutes] {
             studyEnd_ = now() + std::int64_t(minutes) * 60000;
-            speak(text::widen(grib::words(grib::Say::Study, manifest_.french, 0)), kTalkMs);
+            asking(Ask::Study)();
         }, 3);
     };
     open({{title(say(L"Étudier ensemble", L"Study together")),

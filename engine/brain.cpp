@@ -236,7 +236,8 @@ void Brain::begin(const Step& step) {
     blend_ = 0;
     from_ = x_;
     hop_ = wasSeated != seated(step.act) && !sharp && act_.act != Act::Held && act_.act != Act::Air;
-    blendFor_ = step.act == Act::Startle || sharp ? 0.1f : hop_ ? 0.42f : asleep() || step.act == Act::Nap || step.act == Act::Bed ? 0.6f : 0.24f;
+    // Un sursaut est vif ; couché, sa tête a plus de chemin à faire.
+    blendFor_ = step.act == Act::Startle && pose_.lie > 0.1f ? 0.26f : step.act == Act::Startle || sharp ? 0.1f : hop_ ? 0.42f : asleep() || step.act == Act::Nap || step.act == Act::Bed ? 0.6f : 0.24f;
     act_ = step;
     actStart_ = now_;
     if (step.act == Act::Climb || step.act == Act::Leap) {
@@ -368,9 +369,12 @@ Brain::Song Brain::song() const {
     return {Instrument(int(act_.to) % kInstruments), int(act_.to) / kInstruments, songTime_};
 }
 
+// On étudie ensemble : il travaille sur son ordinateur, ou dans un livre.
+Brain::Step Brain::study(Say say) { return chance(0.7f) ? Step{Act::Work, between(25, 50), float(App::Code), say} : Step{Act::Read, between(25, 45), 0, say}; }
+
 // Ce que l'ordinateur lui inspire. Une durée nulle : rien de spécial.
 Brain::Step Brain::pastime() {
-    if (world_.studying) return chance(0.7f) ? Step{Act::Work, between(25, 50), float(App::Code)} : Step{Act::Read, between(25, 45)};
+    if (world_.studying) return study(Say::None);
     if (app_ == App::Call) return chance(0.3f) ? Step{Act::Work, 8, float(App::Call)} : Step{Act::Sit, between(10, 20)};
     if (world_.music && mood() != Mood::Sad && chance(0.65f)) {
         const float dice = random();
@@ -541,6 +545,7 @@ void Brain::watchWorld() {
         grooving_ = false;
         if (a == Act::Groove) act_.seconds = std::min(act_.seconds, float(now_ - actStart_) + 0.4f);
     }
+    if (a == Act::Work && App(int(act_.to)) == App::Code && !world_.studying && app_ != App::Code) act_.seconds = std::min(act_.seconds, float(now_ - actStart_) + 0.4f);
     if (!world_.ringing) {
         rang_ = false;
         if (a == Act::Ring) act_.seconds = std::min(act_.seconds, float(now_ - actStart_) + 0.3f);
@@ -1081,7 +1086,7 @@ void Brain::ask(Ask what) {
     roaming_ = false;
     lastTouch_ = now_;
     const bool upset = memory_.sulking;
-    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold && what != Ask::Praise) {
+    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold && what != Ask::Praise && what != Ask::Study) {
         actStart_ = now_;
         return say(Say::Sulking);
     }
@@ -1135,6 +1140,11 @@ void Brain::ask(Ask what) {
             if (!climbNear(Say::Climb) && !climbScreen(Say::Climb)) return now({{Act::Look, 3.2f, 0, Say::NoWindow}});
             befriend(1);
             return next();
+        case Ask::Study:
+            // Même fâché, il s'y met avec nous.
+            memory_.sulking = false;
+            now({study(Say::Study)});
+            break;
         case Ask::Praise:
             // Même fâché, il ne rate pas la fin du travail.
             memory_.sulking = false;
