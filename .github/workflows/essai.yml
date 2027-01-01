@@ -1,0 +1,68 @@
+name: Essai Windows (temporaire)
+on:
+  push:
+    branches: [essai-windows]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  film:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: gribouille-microsoft-store
+          path: build/store
+          run-id: 53084091656
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: contenu-application
+          path: build/store
+          run-id: 53084091656
+          github-token: ${{ github.token }}
+      - shell: pwsh
+        continue-on-error: true
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch {}
+          Start-Process python -ArgumentList '-m','http.server','8123','--directory',"$pwd/build/store/site" -WindowStyle Hidden
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $start = Get-Date; $clock = [Diagnostics.Stopwatch]::StartNew()
+          try { store/film.ps1 } catch { Write-Host "::error title=film::$_ $($_.InvocationInfo.ScriptLineNumber)" }
+          Set-Date ($start + $clock.Elapsed) | Out-Null
+          Get-Process Kiro,msedge -ErrorAction Ignore | Stop-Process -Force
+      - shell: bash
+        run: |
+          mkdir -p out && cp build/store/captures/* out/ || true
+          cp -r build/film build/film2 build/store/fiche out/ || true
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7 && git switch -f essai-windows
+      - shell: pwsh
+        run: |
+          try {
+          $id = Get-Content store/identity.json | ConvertFrom-Json
+          $msix = (Resolve-Path build/store/Gribouille.msix).Path
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\LocalMachine\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}'
+          Export-Certificate $cert -FilePath c.cer | Out-Null
+          Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $sdk = Get-ChildItem 'C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/signtool.exe' | Select-Object -Last 1
+          & $sdk sign /fd SHA256 /sm /sha1 $cert.Thumbprint $msix
+          Add-AppxPackage $msix
+          Write-Host "::notice title=famille::$((Get-AppxPackage $id.name).PackageFamilyName)"
+          Get-AppxPackage $id.name | Remove-AppxPackage
+          $kit = 'C:/Program Files (x86)/Windows Kits/10/App Certification Kit/appcert.exe'
+          Write-Host "::notice title=kit::présent $(Test-Path $kit)"
+          & $kit reset
+          $report = "$pwd\rapport.xml"
+          & $kit test -appxpackagepath $msix -reportoutputpath $report
+          [xml]$r = Get-Content $report
+          Write-Host "::notice title=resultat::$($r.REPORT.OVERALL_RESULT)"
+          foreach ($t in $r.SelectNodes('//TEST')) {
+            $res = $t.RESULT.InnerText
+            if ($res -ne 'PASS') { $msgs = ($t.SelectNodes('.//MESSAGE') | ForEach-Object { $_.TEXT }) -join ' | '; Write-Host "::warning title=$res $($t.NAME)::$($t.OPTIONAL) $msgs" }
+          }
+          Write-Host "::notice title=nombre::$($r.SelectNodes('//TEST').Count) tests"
+          } catch { Write-Host "::error title=arret::$($_.InvocationInfo.ScriptLineNumber) $($_.InvocationInfo.Line.Trim()) => $("$_" -replace "`n",' ')"; exit 1 }
