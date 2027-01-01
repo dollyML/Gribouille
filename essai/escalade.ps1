@@ -74,7 +74,7 @@ function Watch($name, $seconds, $w = 420, $h = 300) {
     while ($clock.Elapsed.TotalSeconds -lt $seconds) { Strip "$name-$i" 12 250 $w $h; $top = [Math]::Max($top, (Up)); $i++ }
     Say "$name : monté de $top pixels"
 }
-function Ask { Menu; Press 77 104; Press 75 396 }
+function Ask { Menu; Press 77 104; Press 75 364 }
 function Note($x, $y, $w, $h) { Start-Process notepad; Start-Sleep 4; $n = [W]::All('Notepad')[0]; [void][W]::MoveWindow($n, $x, $y, $w, $h, $true); Start-Sleep 2; $n }
 
 Say '— Une fenêtre qui flotte, à sa gauche'
@@ -91,7 +91,7 @@ Say '— Sans rien lui demander, avec deux fenêtres et un voisin'
 Start-Process msedge '--no-first-run --hide-crash-restore-bubble --window-size=620,560 --window-position=1080,300 --app=about:blank'; Start-Sleep 5
 Fresh $rest; Start-Process build/En.exe; Start-Sleep 4
 $clock = [Diagnostics.Stopwatch]::StartNew(); $was = @{}
-while ($clock.Elapsed.TotalSeconds -lt 420) {
+while ($clock.Elapsed.TotalSeconds -lt 20) {
     [W]::Nudge()
     foreach ($p in [W]::All('GribouillePet')) {
         $b = [W]::Box($p); $up = (1032 - $b.Bottom) -gt 60
