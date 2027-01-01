@@ -524,7 +524,7 @@ void Brain::watchWorld() {
     const bool busy = held_ || a == Act::Air || a == Act::Dizzy || a == Act::PopUp || a == Act::Bye || a == Act::Faint || a == Act::Cling || climbing();
     // Un coup d'œil sur une autre fenêtre ne compte pas.
     if (world_.app != seenApp_) seenApp_ = world_.app, appAt_ = now_;
-    const bool settled = app_ != seenApp_ && now_ - appAt_ > (seenApp_ == App::None ? 45 : 6);
+    const bool settled = app_ != seenApp_ && now_ - appAt_ > (seenApp_ == App::None ? 45 : seenApp_ == App::Call ? 0.3f : 6);
     if (settled) app_ = seenApp_;
     if (!world_.music) {
         grooving_ = false;
@@ -541,6 +541,12 @@ void Brain::watchWorld() {
         lastTouch_ = now_;
         if (asleep()) return now({{Act::Startle, 0.5f}, {Act::Ring, 40, 0, Say::Ring}});
         return now({{Act::Ring, 40, 0, Say::Ring}});
+    }
+    if (settled && app_ == App::Call && !asleep() && !roaming_ && !memory_.sulking) {
+        // On décroche : quoi qu'il fasse, il s'arrête et se tait.
+        const bool told = now_ - lastHush_ < 900;
+        lastHush_ = now_;
+        return now({{Act::Work, 5, float(App::Call), told ? Say::None : Say::Call}});
     }
     if (a == Act::Ring) return;
     if (world_.talking && a == Act::Walk && !roaming_) return now({{Act::Sit, 1.5f}});
@@ -569,10 +575,10 @@ void Brain::watchWorld() {
     const bool calm = a == Act::Sit || a == Act::Swing || a == Act::Hum || a == Act::Look || a == Act::Stand;
     if (!calm) return;
     if (settled && app_ != App::None && !world_.studying) {
-        constexpr Say kWords[] = {Say::None, Say::Code, Say::Film, Say::Game, Say::Paint, Say::Write, Say::Call};
+        constexpr Say kWords[] = {Say::None, Say::Code, Say::Film, Say::Game, Say::Paint, Say::Write};
         const bool told = now_ - lastApp_ < 900;
         lastApp_ = now_;
-        return now({{Act::Work, app_ == App::Call ? 5 : between(14, 24), float(app_), told ? Say::None : kWords[int(app_)]}});
+        return now({{Act::Work, between(14, 24), float(app_), told ? Say::None : kWords[int(app_)]}});
     }
     if (world_.music && !grooving_ && !world_.studying && app_ != App::Call) {
         grooving_ = true;

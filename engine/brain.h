@@ -258,7 +258,7 @@ private:
     float windSpeed_ = 0, slip_ = 0;  // vitesse de la fenêtre, et la sienne par rapport à elle
     float drift_ = 0;                 // de combien elle l'a emporté à cette image
     float startY_ = 0, mantle_ = 0;   // d'où part un saut ; son rétablissement en haut du mur
-    double nextClimb_ = 0, nextEdge_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
+    double nextClimb_ = 0, nextEdge_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastHush_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
     App app_ = App::None, seenApp_ = App::None;
     bool grooving_ = false, fell_ = false;
     float songTime_ = 0;
