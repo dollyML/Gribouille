@@ -38,6 +38,10 @@ int size();  // 0 petit, 1 moyen, 2 grand
 void setSize(int size);
 bool seasonal();  // « vêtements du jour »
 void setSeasonal(bool on);
+bool concerts();  // il joue de la musique de temps en temps
+void setConcerts(bool on);
+bool sound();  // on l'entend ; non, tant qu'on ne l'a pas demandé
+void setSound(bool on);
 
 // La ville écrite par l'utilisateur ; vide : pas de météo, et rien ne part sur Internet.
 core::City city();

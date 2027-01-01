@@ -131,7 +131,7 @@ const fr = {
   safeText: 'Le programme ne lit pas tes fichiers. Il n’utilise Internet que si tu lui donnes ta ville, pour connaître la météo. Son code est public, tout le monde peut le vérifier.',
   another: 'En faire un autre',
   playTitle: 'Pour jouer avec lui',
-  playText: 'Clique dessus et il râle ; insiste et il boude. Caresse-le avec la souris, lance-le, enlève-lui sa couverture. Avec le bouton droit de la souris, tu peux lui donner une collation, jouer avec lui ou le consoler. Plus vous êtes amis, plus il connaît de tours.',
+  playText: 'Clique dessus et il râle ; insiste et il boude. Caresse-le avec la souris, lance-le, enlève-lui sa couverture. Avec le bouton droit de la souris, tu peux lui donner une collation, jouer avec lui, lui donner un instrument de musique ou le consoler. Plus vous êtes amis, plus il connaît de tours.',
   weatherTitle: 'Et la météo ?',
   weatherText: 'Il s’habille déjà selon l’heure et la saison. Si tu veux qu’il suive la vraie météo, clique dessus avec le bouton droit, puis sur « Plus » et « Réglages », et écris ta ville. Sans ville, il n’utilise pas Internet.',
 
@@ -305,7 +305,7 @@ const en: typeof fr = {
   safeText: 'The program doesn’t read your files. It only uses the internet if you give it your city, to know the weather. Its code is public, so anyone can check it.',
   another: 'Make another one',
   playTitle: 'To play with them',
-  playText: 'Click on them and they grumble; keep going and they sulk. Pet them with the mouse, throw them, pull off their blanket. With the right mouse button, you can give them a snack, play with them or cheer them up. The closer you are, the more tricks they know.',
+  playText: 'Click on them and they grumble; keep going and they sulk. Pet them with the mouse, throw them, pull off their blanket. With the right mouse button, you can give them a snack, play with them, give them a musical instrument or cheer them up. The closer you are, the more tricks they know.',
   weatherTitle: 'What about the weather?',
   weatherText: 'They already dress for the time of day and the season. To make them follow the real weather, right-click them, open “More”, then “Settings”, and type your city. Without a city, they don’t use the internet.',
 

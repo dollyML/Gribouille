@@ -112,6 +112,10 @@ int size() {
 void setSize(int size) { writeInt(kRoot, L"Size", size); }
 bool seasonal() { return readInt(kRoot, L"Seasonal", 1) != 0; }
 void setSeasonal(bool on) { writeInt(kRoot, L"Seasonal", on); }
+bool concerts() { return readInt(kRoot, L"Concerts", 1) != 0; }
+void setConcerts(bool on) { writeInt(kRoot, L"Concerts", on); }
+bool sound() { return readInt(kRoot, L"Sound", 0) != 0; }
+void setSound(bool on) { writeInt(kRoot, L"Sound", on); }
 
 core::City city() {
     return {text::narrow(readText(kRoot, L"City")), {}, text::narrow(readText(kRoot, L"Latitude")), text::narrow(readText(kRoot, L"Longitude"))};

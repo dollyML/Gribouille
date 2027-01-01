@@ -103,6 +103,13 @@ void drawIcon(Pen& pen, const Entry& item) {
             for (const float x : {-7.5f, 0.f, 7.5f}) pen.draw(circle(x, 0, 3.1f), inked(blue, 0, 1.8f));
             break;
         case Icon::Thing: {
+            if (item.thing >= Hold::Guitar) {
+                constexpr struct { float size, rot, x, y; } kFits[] = {{0.38f, 0, -5, 2.5f}, {0.36f, 0, 0, 0}, {0.44f, 0, 0, 0}, {0.48f, -0.6f, -6.5f, 4.5f}, {0.48f, -0.6f, -3, 2}, {0.48f, -0.15f, -8, 1.5f}};
+                const auto& fit = kFits[int(item.thing) - int(Hold::Guitar)];
+                const float more = item.kind == Entry::Kind::Tile ? 1.25f : 1;
+                pen.at(fit.x * more, fit.y * more, fit.rot, fit.size * more, fit.size * more, [&] { drawThing(pen, item.thing); });
+                break;
+            }
             const bool tall = item.thing == Hold::IceCream || item.thing == Hold::Gem || item.thing == Hold::Apple || item.thing == Hold::Candy;
             const bool wide = item.thing == Hold::Book || item.thing == Hold::Pad;
             const float size = wide ? 0.66f : tall || item.thing == Hold::Melon ? 0.8f : 0.95f;

@@ -17,7 +17,7 @@ interface Mood {
   sky: Scenery;
   world: Partial<World>;
 }
-const GAMES = ['ball', 'dance', 'juggle', 'flip'] as const;
+const GAMES = ['music', 'ball', 'dance', 'juggle', 'flip'] as const;
 const at = (month: number, hour: number, minute = 0): Date => new Date(new Date().getFullYear(), month - 1, 12, hour, minute);
 
 /** Un bout de bureau Windows dessiné, avec un compagnon qui y vit pour de vrai. */

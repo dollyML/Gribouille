@@ -462,6 +462,57 @@ void arm(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, int side) {
     pen.draw(circle(hand.x, hand.y, look.gloves ? 6.6f : 5.3f), inked(handColor(look), 0.12f, 2.1f));
 }
 
+// Ses instruments, dessinés autour de leur milieu.
+void guitar(Pen& pen, Color main) {
+    pen.draw(limb({2, -1}, {22, -12}, {42, -23}, 5, 4.4f), inked(kWood, 0));
+    pen.draw(blob({{-21, 5}, {-18, -7}, {-8, -7}, {0, -13}, {10, -7}, {8, 4}, {-2, 8}, {-10, 16}, {-20, 14}}), inked(main, 0.2f));
+    pen.draw(circle(-4, 0, 3.8f), {kInk, kInk, 1});
+    pen.draw(poly({{40, -28}, {48, -30}, {49, -24}, {42, -20}}), inked(rgb(0x5e3c22), 0, 2));
+    pen.line({{-14, 6}, {42, -23}}, rgb(0xf4f0e6), 1);
+}
+
+void instrument(Pen& pen, Hold what) {
+    switch (what) {
+        case Hold::Guitar: guitar(pen, rgb(0xf0913a)); break;
+        case Hold::Piano:
+            pen.draw(roundRect(-35, -8, 70, 17, 4), inked(rgb(0x3f7de0), 0.16f));
+            pen.draw(roundRect(-31, -4, 62, 11, 1.5f), inked(kPaper, 0.08f, 1.8f));
+            for (int i = 1; i < 10; ++i) pen.line({{-31 + float(i) * 6.2f, -3}, {-31 + float(i) * 6.2f, 6.5f}}, kInk, 1);
+            for (const int i : {1, 2, 4, 5, 6, 8, 9}) pen.line({{-31 + float(i) * 6.2f, -3}, {-31 + float(i) * 6.2f, 2}}, kInk, 3.2f);
+            break;
+        case Hold::Drum:
+            for (const float side : {-1.f, 1.f}) {
+                const float x = side * 14.5f, w = side < 0 ? 14.f : 12.5f;
+                pen.draw(poly({{x - w, -6}, {x + w, -6}, {x + w * 0.8f, 12}, {x - w * 0.8f, 12}}), inked(side < 0 ? rgb(0xe0533d) : rgb(0xf0913a), 0.2f));
+                pen.line({{x - w * 0.88f, 5}, {x + w * 0.88f, 5}}, kGold, 2.6f);
+                pen.draw(ellipse(x, -6, w, 4.6f), inked(rgb(0xfff3dc), 0.06f));
+            }
+            break;
+        case Hold::Flute:
+            pen.draw(limb({-10, -1}, {17, 0}, {44, 1}, 5.6f, 5.2f), inked(kSteel, 0.14f));
+            for (int i = 0; i < 5; ++i) pen.draw(circle(13 + float(i) * 6, 0, 1.5f), flat(kInk));
+            break;
+        case Hold::Violin:
+            pen.draw(limb({10, 0}, {22, 0}, {34, 0}, 4, 3.4f), inked(kInk, 0));
+            pen.draw(blob({{-20, 0}, {-18, -10}, {-9, -11}, {-3, -6}, {5, -10}, {12, -7}, {14, 0}, {12, 7}, {5, 10}, {-3, 6}, {-9, 11}, {-18, 10}}), inked(rgb(0xb5622a), 0.2f));
+            pen.line({{-12, 0}, {33, 0}}, rgb(0xf4f0e6), 1.3f);
+            pen.line({{-1, -3}, {-1, 3}}, kInk, 1.8f);
+            break;
+        default:  // la trompette
+            pen.draw(ellipse(10, 2, 10, 5.5f), line(shade(kGold, -0.25f), 3));
+            pen.draw(limb({-9, 0}, {12, -1}, {30, -2}, 4.4f, 5), inked(kGold, 0.1f, 2));
+            pen.draw(poly({{27, -4}, {41, -14}, {44, -2}, {42, 10}, {27, 1}}), inked(kGold, 0.2f));
+            for (int i = 0; i < 3; ++i) pen.line({{6 + float(i) * 5, -2}, {6 + float(i) * 5, -8}}, shade(kGold, -0.35f), 2.6f);
+            break;
+    }
+}
+
+// Un archet, vers le haut et la droite depuis la main.
+void bow(Pen& pen, Pt hand) {
+    pen.line({{hand.x - 3, hand.y + 2}, {hand.x + 42, hand.y - 31.5f}}, kWood, 2.8f);
+    pen.line({{hand.x, hand.y + 3}, {hand.x + 42, hand.y - 28}}, kPaper, 1.5f);
+}
+
 // `front` : devant les bras ; sinon juste derrière.
 void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front) {
     const Pt r{shoulder.x + pose.hands[1].x, shoulder.y + pose.hands[1].y}, l{shoulder.x + pose.hands[0].x, shoulder.y + pose.hands[0].y};
@@ -555,6 +606,14 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
                     pen.draw(roundRect(-15, -11, 7, 14, 2), flat(kRed));
                 });
                 break;
+            case Hold::Guitar: case Hold::Piano: case Hold::Drum: case Hold::Flute: case Hold::Violin: case Hold::Trumpet: {
+                if (front) break;
+                constexpr struct { Pt at; float rot; } kPlaces[] = {{{-3, 20}, 0}, {{0, 25}, 0}, {{0, 25}, 0}, {{10, -10}, 0.06f}, {{22, -3}, -0.1f}, {{11, -9}, -0.08f}};
+                const auto& place = kPlaces[int(pose.hold) - int(Hold::Guitar)];
+                hold({shoulder.x + place.at.x, shoulder.y + place.at.y}, place.rot, [&] { instrument(pen, pose.hold); });
+                if (pose.hold == Hold::Violin) pen.at(l.x, l.y, 0, size, size, [&] { bow(pen, {}); });
+                break;
+            }
             default: break;
         }
         return;
@@ -570,11 +629,7 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
             break;
         case key("guitar"):
             if (!front) hold({mid.x - 2, mid.y + 1}, 0, [&] {
-                pen.draw(limb({2, -1}, {22, -12}, {42, -23}, 5, 4.4f), inked(kWood, 0));
-                pen.draw(blob({{-21, 5}, {-18, -7}, {-8, -7}, {0, -13}, {10, -7}, {8, 4}, {-2, 8}, {-10, 16}, {-20, 14}}), inked(main, 0.2f));
-                pen.draw(circle(-4, 0, 3.8f), {kInk, kInk, 1});
-                pen.draw(poly({{40, -28}, {48, -30}, {49, -24}, {42, -20}}), inked(rgb(0x5e3c22), 0, 2));
-                pen.line({{-14, 6}, {42, -23}}, rgb(0xf4f0e6), 1);
+                guitar(pen, main);
             });
             break;
         case key("violin"):

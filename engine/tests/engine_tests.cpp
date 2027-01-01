@@ -1,6 +1,7 @@
 // Petits tests sans dépendance : chaque CHECK raté est affiché et fait échouer le programme.
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <set>
 #include <string>
@@ -62,10 +63,11 @@ struct Life {
 
 static void memoryTests() {
     Memory m;
-    m.friendship = 46.5f, m.spirits = -0.4f, m.anger = 0.2f, m.sulking = true, m.treasures = 3, m.gift = 3, m.lastDay = 1231;
+    m.friendship = 46.5f, m.spirits = -0.4f, m.anger = 0.2f, m.sulking = true, m.treasures = 3, m.gift = 3, m.lastDay = 1231, m.instrument = 4;
     const Memory back = Memory::read(m.write());
     CHECK(std::fabs(back.friendship - 46.5f) < 0.11f && std::fabs(back.spirits + 0.4f) < 0.02f && back.sulking && back.treasures == 3);
-    CHECK(back.gift == 3 && back.lastDay == 1231 && back.level() == 3);
+    CHECK(back.gift == 3 && back.lastDay == 1231 && back.level() == 3 && back.instrument == 4);
+    CHECK(Memory::read("f=10").instrument == -1 && Memory::read("i=99").instrument == -1);
     CHECK(Memory::read("").level() == 1);
     CHECK(Memory::read("f=99999999999999999999;s=;g=9;;;x").spirits == 0);
     CHECK(Memory::read("f=10;g=5").gift == 0);  // un cadeau pas encore gagné
@@ -326,14 +328,15 @@ static void smoothTests() {
         life.each = [&] {
             const Pose& p = life.brain.pose();
             for (int i = 0; i < 2; ++i) hand = std::max(hand, std::hypot(p.hands[i].x - last.hands[i].x, p.hands[i].y - last.hands[i].y));
-            head = std::max(head, std::fabs(p.headY - last.headY) + std::fabs(p.headX - last.headX));
+            // Réveillé couché, sa tête a plus de chemin à faire.
+            head = std::max(head, (std::fabs(p.headY - last.headY) + std::fabs(p.headX - last.headX)) * (last.lie > 0.02f ? 0.75f : 1.f));
             hips = std::max(hips, std::fabs(p.hip - last.hip));
             const float moved = life.brain.x() - x;
             if (life.brain.act() != Act::Run && life.brain.act() != Act::PopUp) brake = std::max(brake, std::fabs(moved - slide));
             x = life.brain.x(), slide = life.brain.act() == Act::PopUp ? 0 : moved, last = p;
         };
         for (int i = 0; i < 400; ++i) {
-            if (i % 3 == 0) life.brain.ask(Ask(i % 15));
+            if (i % 3 == 0) life.brain.ask(Ask(i % 16));
             if (i % 7 == 0) life.brain.feed(Snack(i % 6));
             if (i % 11 == 0) life.tap();
             life.pass(i % 20 == 5 ? 4.f : 1.3f, true, 1 / 60.f);
@@ -343,7 +346,66 @@ static void smoothTests() {
     }
 }
 
+static void musicTests() {
+    for (int i = 0; i < kInstruments; ++i)
+        for (int tune = 0; tune < kTunes; ++tune) {
+            // Chaque case d'un air est une vraie note, et le son dure aussi longtemps que les gestes.
+            const Instrument instrument = Instrument(i);
+            const float length = lengthOf(instrument, tune);
+            int notes = 0;
+            for (float t = 0.01f; t < length; t += 0.02f) {
+                const Beat beat = beatAt(instrument, tune, t);
+                CHECK(beat.index >= 0 && beat.since >= -0.001f && beat.since <= beat.length + 0.001f && beat.height >= 0 && beat.height <= 1);
+                notes = std::max(notes, beat.index + 1);
+            }
+            CHECK(notes >= 15 && beatAt(instrument, tune, length + 0.1f).index == -1 && beatAt(instrument, tune, -0.1f).index == -1);
+            const auto sound = recorded(instrument, tune);
+            const float seconds = float(sound.size()) / kSampleRate;
+            CHECK(seconds > length && seconds < length + 1);
+            int loudest = 0;
+            double energy = 0;
+            for (const int x : sound) loudest = std::max(loudest, std::abs(x)), energy += double(x) * x;
+            CHECK(loudest <= 9001 && std::sqrt(energy / double(sound.size())) > 900 && std::abs(int(sound.back())) < 50);
+        }
+
+    // On lui donne un violon : il en joue tout de suite, puis toujours de celui-là.
+    Life life;
+    life.brain.perform(Instrument::Violin);
+    life.pass(3);
+    CHECK(life.brain.act() == Act::Music && life.brain.pose().hold == Hold::Violin && life.brain.song().tune >= 0 && life.said.count(Say::Concert));
+    life.pass(14);
+    CHECK(life.did(Act::Happy) && life.brain.song().tune < 0);
+    const auto concerts = [](Life& l, float minutes) {
+        int count = 0;
+        bool playing = false;
+        l.each = [&] {
+            const bool now = l.brain.act() == Act::Music;
+            count += now && !playing;
+            if (now && l.brain.memory().instrument >= 0) CHECK(int(l.brain.song().instrument) == l.brain.memory().instrument);
+            playing = now;
+        };
+        l.pass(minutes * 60);
+        l.each = [] {};
+        return count;
+    };
+    life.said.clear();
+    const int often = concerts(life, 120);
+    CHECK(often >= 10 && often <= 40 && !life.said.count(Say::Concert));  // de temps en temps, et sans rien dire
+    for (const Nature nature : {Nature::Shy, Nature::Lazy, Nature::Drama}) {
+        Life other(nature);
+        const int count = concerts(other, 120);
+        CHECK(count >= 5 && count <= 30);
+    }
+    Life silent;
+    silent.world.concerts = false;
+    CHECK(concerts(silent, 120) == 0);
+    // Un clic l'interrompt.
+    life.brain.ask(Ask::Music), life.pass(3), life.tap();
+    CHECK(life.brain.song().tune < 0);
+}
+
 int main() {
+    musicTests();
     homeTests();
     smoothTests();
     memoryTests(), moodTests(), awayTests(), napTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();

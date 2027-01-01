@@ -197,7 +197,7 @@ void Pet::lookAtDesktop() {
     nextLook_ = now() + kLookEveryMs;
     desktop_ = Desktop::read();
     size_ = shared::size();
-    seasonal_ = shared::seasonal();
+    seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), sound_ = shared::sound();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
     if (canvas_.width() == 0 || scale != scale_) {
         brain_.zoomed(scale_ / scale);
@@ -212,7 +212,7 @@ void Pet::lookAtDesktop() {
     const bool hide = fullScreenAppRunning(desktop_.screen);
     if (hide != hidden_) {
         hidden_ = hide;
-        if (hide) bubble_.hide();
+        if (hide) bubble_.hide(), speaker_.stop(), heard_ = {};
         ShowWindow(window_, hide ? SW_HIDE : SW_SHOWNOACTIVATE);
     }
     // La barre des tâches se remet parfois devant : on reprend sa place, sans voler le clavier.
@@ -270,7 +270,7 @@ grib::World Pet::world() const {
     }
     w.sky = skyOf(report_.weather.sky);
     w.celsius = report_.weather.celsius;
-    w.seasonal = seasonal_;
+    w.seasonal = seasonal_, w.concerts = concerts_;
     return w;
 }
 
@@ -303,6 +303,7 @@ int Pet::tick() {
         if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking()))
             speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         if (!hidden_) render();
+        playSong();
         if (bubble_.visible()) bubble_.follow(aboveHead(), desktop_.screen);
         // 60 images par seconde dès qu'il bouge. Assis tranquille, 30 suffisent, et ton ordinateur se repose.
         using Act = grib::Brain::Act;
@@ -312,6 +313,31 @@ int Pet::tick() {
     }
     if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
     return pace;
+}
+
+// Le son suit ses gestes : il commence avec la première note, et s'arrête dès qu'il fait autre chose.
+void Pet::playSong() {
+    const grib::Brain::Song song = brain_.song();
+    if (!sound_ || hidden_ || song.tune < 0) {
+        if (speaker_.playing()) speaker_.stop(), RemovePropW(window_, L"Playing");
+        heard_ = {};
+        return;
+    }
+    const bool started = song == heard_ && song.since >= heard_.since;
+    if (!started && speaker_.playing()) speaker_.stop();
+    if (song.since < 0) return;
+    if (!started) {
+        // Un seul musicien à la fois : les voisins jouent en silence.
+        bool quiet = true;
+        for (HWND other = nullptr; (other = nextPet(other));) quiet = quiet && (other == window_ || !prop(other, L"Playing"));
+        if (quiet) {
+            std::vector<std::int16_t> samples = grib::recorded(song.instrument, song.tune);
+            samples.erase(samples.begin(), samples.begin() + std::ptrdiff_t(std::min(samples.size(), std::size_t(song.since * grib::kSampleRate))));
+            speaker_.play(samples, grib::kSampleRate);
+            SetPropW(window_, L"Playing", LongToHandle(1));
+        }
+    }
+    heard_ = song;
 }
 
 void Pet::render() {
@@ -444,8 +470,8 @@ void Pet::openGames() {
     const int level = brain_.memory().level();
     // Les gestes qui viennent avec l'amitié restent visibles, avec un cadenas.
     const auto earned = [&](const wchar_t* name, Icon icon, Ask what, int needed) { return level >= needed ? tile(name, icon, asking(what)) : tile(name, Icon::Lock, nullptr); };
-    static constexpr Ask kSurprises[] = {Ask::Ball, Ask::Dance, Ask::Juggle, Ask::Draw, Ask::HighFive, Ask::Flip};
-    const Ask surprise = kSurprises[GetTickCount() / 16 % (level >= 4 ? 6 : level >= 2 ? 5 : 4)];
+    static constexpr Ask kSurprises[] = {Ask::Ball, Ask::Dance, Ask::Juggle, Ask::Draw, Ask::Music, Ask::HighFive, Ask::Flip};
+    const Ask surprise = kSurprises[GetTickCount() / 16 % (level >= 4 ? 7 : level >= 2 ? 6 : 5)];
     Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), tile(say(L"Ballon", L"Ball"), Hold::Ball, asking(Ask::Ball)),
                  tile(say(L"Danser", L"Dance"), Icon::Note, asking(Ask::Dance)), tile(say(L"Jongler", L"Juggle"), Icon::Loop, asking(Ask::Juggle)),
                  tile(say(L"Lire", L"Read"), Hold::Book, asking(Ask::Read)), tile(say(L"Dessiner", L"Draw"), Hold::Pad, asking(Ask::Draw)),
@@ -453,7 +479,35 @@ void Pet::openGames() {
                  earned(say(L"Tope là", L"High five"), Icon::Hand, Ask::HighFive, 2), earned(say(L"Salto", L"Backflip"), Icon::Star, Ask::Flip, 4)},
                 kPageWidth};
     if (level < 4) sheet.items.push_back(words(say(L"L’amitié ouvre les cadenas.", L"Friendship opens the locks."), true));
+    Entry music = button(say(L"Musique", L"Music"), Icon::Thing, [this] { openMusic(); });
+    music.thing = Hold::Guitar;
+    sheet.items.push_back(music);
     sheet.items.push_back(backTo(&Pet::openMenu));
+    open(std::move(sheet));
+}
+
+void Pet::openMusic() {
+    static constexpr const wchar_t* kNames[][2] = {{L"Guitare", L"Guitar"}, {L"Piano", L"Piano"}, {L"Tambours", L"Drums"}, {L"Flûte", L"Flute"}, {L"Violon", L"Violin"}, {L"Trompette", L"Trumpet"}};
+    Sheet sheet{{title(say(L"Son instrument", L"Their instrument"))}, kPageWidth};
+    for (int i = 0; i < grib::kInstruments; ++i) {
+        Entry item = tile(say(kNames[i][0], kNames[i][1]), Hold(int(Hold::Guitar) + i), [this, i] {
+            bubble_.hide();
+            brain_.perform(grib::Instrument(i));
+            remember();
+        });
+        item.on = brain_.memory().instrument == i;
+        sheet.items.push_back(item);
+    }
+    sheet.items.push_back(check(say(L"En jouer de temps en temps", L"Play now and then"), concerts_, [this] {
+        shared::setConcerts(concerts_ = !concerts_);
+        openMusic();
+    }));
+    sheet.items.push_back(check(say(L"Avec le son, tout doux", L"With sound, softly"), sound_, [this] {
+        shared::setSound(sound_ = !sound_);
+        if (sound_) brain_.ask(Ask::Music);  // on l'entend tout de suite
+        openMusic();
+    }));
+    sheet.items.push_back(backTo(&Pet::openGames));
     open(std::move(sheet));
 }
 

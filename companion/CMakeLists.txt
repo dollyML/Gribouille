@@ -14,7 +14,7 @@ target_compile_options(core PRIVATE -Wall -Wextra)
 # Le dessin et le cerveau, partagés avec le site (voir engine/build_wasm.sh).
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/../engine)
 add_library(engine STATIC ${ENGINE}/raster.cpp ${ENGINE}/pen.cpp ${ENGINE}/look.cpp ${ENGINE}/pose.cpp ${ENGINE}/figure.cpp
-  ${ENGINE}/head.cpp ${ENGINE}/clothes.cpp ${ENGINE}/words.cpp ${ENGINE}/brain.cpp)
+  ${ENGINE}/head.cpp ${ENGINE}/clothes.cpp ${ENGINE}/words.cpp ${ENGINE}/music.cpp ${ENGINE}/brain.cpp)
 target_compile_options(engine PRIVATE -Wall -Wextra)
 # Il redessine le compagnon des dizaines de fois par seconde : la vitesse compte plus que la taille.
 set_source_files_properties(${ENGINE}/raster.cpp TARGET_DIRECTORY engine PROPERTIES COMPILE_OPTIONS -O3)
@@ -30,12 +30,12 @@ if(WIN32)
 
   add_executable(gribouille WIN32
     src/win/main.cpp src/win/pet.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
-    src/win/settings.cpp src/win/shelf.cpp src/win/startup.cpp src/win/weather.cpp
+    src/win/settings.cpp src/win/shelf.cpp src/win/speaker.cpp src/win/startup.cpp src/win/weather.cpp
     res/gribouille.rc ${ICON})
   target_include_directories(gribouille PRIVATE ${CMAKE_CURRENT_BINARY_DIR} res)
   target_compile_definitions(gribouille PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
   target_compile_options(gribouille PRIVATE -Wall -Wextra)
-  target_link_libraries(gribouille PRIVATE core engine gdi32 ole32 windowscodecs shcore uuid runtimeobject winhttp dwmapi)
+  target_link_libraries(gribouille PRIVATE core engine gdi32 ole32 windowscodecs shcore uuid runtimeobject winhttp dwmapi winmm)
   # Un seul fichier, sans DLL à installer, et identique d'une compilation à l'autre.
   target_link_options(gribouille PRIVATE -static -municode -s -Wl,--no-insert-timestamp)
 else()

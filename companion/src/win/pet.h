@@ -10,6 +10,7 @@
 #include "desktop.h"
 #include "photo.h"
 #include "settings.h"
+#include "speaker.h"
 
 inline constexpr wchar_t kPetClass[] = L"GribouillePet";
 
@@ -38,6 +39,7 @@ private:
     void findSeat();
     void followWeather();
     void render();
+    void playSong();
     void remember(bool force = false);
     grib::World world() const;
     grib::Pt toUnits(LPARAM position) const;  // depuis le bord gauche de l'écran et celui de la barre
@@ -54,6 +56,7 @@ private:
     void openMore();
     void openSnacks();
     void openGames();
+    void openMusic();
     void openFriendship();
     void openSettings();
     void openCity(const std::wstring& note);
@@ -82,7 +85,9 @@ private:
     bool hidden_ = false, searching_ = false, held_ = false, settingsOpen_ = false;
     shared::Report report_;
     int size_ = 1;
-    bool seasonal_ = true;
+    bool seasonal_ = true, concerts_ = true, sound_ = false;
+    Speaker speaker_;
+    grib::Brain::Song heard_;  // l'air qu'on entend
     std::int64_t nextLook_ = 0, nextAsk_ = 0, nextSave_ = 0, bubbleUntil_ = 0;
     std::string saved_;
     unsigned turn_ = 0;

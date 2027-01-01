@@ -79,6 +79,10 @@ constexpr Line kLines[] = {
     {Say::Reading, "Bon livre !", "Good book!"},
     {Say::Drawing, "C'est toi !", "It's you!"},
     {Say::Gift, "Ça me va bien ?", "Does it suit me?"},
+    {Say::Concert, "Un petit concert !", "A little concert!"},
+    {Say::Concert, "Celle-là est pour toi.", "This one is for you."},
+    {Say::Applause, "Merci, merci !", "Thank you, thank you!"},
+    {Say::Applause, "Ça t'a plu ?", "Did you like it?"},
     {Say::Bye, "Au revoir !", "Goodbye!"},
     {Say::Bye, "À bientôt !", "See you soon!"},
 };

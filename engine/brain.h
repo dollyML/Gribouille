@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "figure.h"
+#include "music.h"
 #include "words.h"
 
 // La vie du compagnon : ses envies, son humeur, ses souvenirs. Aucun appel au système : l'heure, la souris et la météo
@@ -16,7 +17,7 @@ Nature natureNamed(std::string_view name, std::uint32_t seed);  // « surprise �
 
 enum class Sky : std::uint8_t { Unknown, Clear, Cloudy, Rain, Snow };
 enum class Snack : std::uint8_t { Cookie, Coffee, Apple, Melon, IceCream, Candy, Count };
-enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello };
+enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music };
 enum class Mood : std::uint8_t { Fine, Happy, Sad, Angry, Shy };
 
 inline constexpr int kLevels = 5;
@@ -35,6 +36,7 @@ struct World {
     Sky sky = Sky::Unknown;
     float celsius = 1000;  // plus de 900 : inconnue
     bool seasonal = true;  // « vêtements du jour »
+    bool concerts = true;  // il sort son instrument de temps en temps
 };
 
 // Ce dont il se souvient d'une fois à l'autre.
@@ -46,6 +48,7 @@ struct Memory {
     int treasures = 0;
     int gift = 0;     // accessoire d'amitié porté, 0 : aucun
     int lastDay = 0;  // mois × 100 + jour du dernier bonjour
+    int instrument = -1;  // celui qu'on lui a choisi ; -1 : un peu de tout
 
     int level() const;  // 1 à 5
     std::string write() const;
@@ -67,6 +70,7 @@ public:
 
     void ask(Ask what);
     void feed(Snack snack);
+    void perform(Instrument instrument);  // le lui donne, et il en joue
     void wearGift(int level);  // 0 pour l'enlever
     void leave();
     void zoomed(float ratio);  // l'unité a changé de taille à l'écran : il reste où il est
@@ -87,11 +91,19 @@ public:
     // Vrai une fois quand on l'a déposé ailleurs : x() devient sa place.
     bool takeMoved();
     Snack favourite() const;
+    // Son concert du moment. `tune` est négatif quand il ne joue pas.
+    struct Song {
+        Instrument instrument = Instrument::Guitar;
+        int tune = -1;
+        float since = 0;  // secondes depuis la première note, négatif : il s'installe
+        bool operator==(const Song& other) const { return instrument == other.instrument && tune == other.tune; }
+    };
+    Song song() const;
 
     enum class Act : std::uint8_t {
         Sit, Swing, Look, Yawn, Hum, Wave, Annoyed, Sulk, Petted, Hug, Shy, Sad, Scolded, Happy, Cheer, Eat, Drink, Refuse, Read, Draw, Juggle,
         Ball, Battery, Relief, Shiver, Hot, Startle, Blanket, Nap, Bed, WakeUp, Stand, Stretch, Dance, HighFive, Flip, Walk, Run, Show, Find,
-        PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye
+        PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye, Music
     };
     Act act() const { return act_.act; }
 
@@ -99,7 +111,7 @@ private:
     struct Step {
         Act act = Act::Sit;
         float seconds = 1;
-        float to = 0;  // destination, ou numéro de ce qu'il mange
+        float to = 0;  // destination, numéro de ce qu'il mange, ou de l'air et de l'instrument
         Say say = Say::None;
     };
     void now(std::initializer_list<Step> steps);  // laisse tomber le reste
@@ -108,6 +120,7 @@ private:
     void next();
     void choose();
     void chooseRoaming();
+    Step concert(Say say);
     void watchWorld();
     void hover(float x);
     void tap();
@@ -153,7 +166,7 @@ private:
     float pull_ = 0;
 
     double lastTouch_ = 0, firstTap_ = 0, lastPet_ = -99, lastSnack_ = -999, lastTalk_ = -99, lastBattery_ = -9999, lastStand_ = 0, lastSky_ = -9999;
-    double coffeeUntil_ = -1, blanketOff_ = -1, hoverAt_ = -9, nextBlink_ = 2, sulkSince_ = 0, calmAt_ = 0, lastBug_ = 0, petAt_ = -99;
+    double coffeeUntil_ = -1, blanketOff_ = -1, hoverAt_ = -9, nextBlink_ = 2, sulkSince_ = 0, calmAt_ = 0, lastBug_ = 0, petAt_ = -99, nextSong_ = 0;
     int taps_ = 0, snacks_ = 0, blanketPulls_ = 0;
     float hoverTurn_ = 0;
     int hoverWay_ = 0, hoverTurns_ = 0;
