@@ -307,7 +307,7 @@ int Pet::tick() {
         if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking())) {
             if (said == grib::Say::Unlocked && news_ >= 0) {
                 const grib::Reward& won = grib::reward(news_);
-                speak(std::wstring(say(L"Surprise débloquée : ", L"Surprise unlocked: ")) + text::widen(manifest_.french ? won.fr : won.en) + L" !", 2 * kTalkMs);
+                speak(std::wstring(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n")) + text::widen(manifest_.french ? won.fr : won.en) + L" !", 2 * kTalkMs);
             } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         }
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();

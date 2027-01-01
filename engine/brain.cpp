@@ -375,8 +375,16 @@ Brain::Step Brain::pastime() {
         if (dice < 0.5f && world_.concerts) return concert(Say::None);
         return {Act::Groove, between(12, 24)};
     }
-    if (app_ != App::None && chance(0.45f)) return {Act::Work, between(16, 34), float(app_)};
+    if (app_ != App::None && (!joined_ || chance(0.45f))) return imitate();
     return {Act::Sit, 0};
+}
+
+// Il fait comme nous. Il le dit en s'y mettant, et pas à chaque fois.
+Brain::Step Brain::imitate() {
+    constexpr Say kWords[] = {Say::None, Say::Code, Say::Film, Say::Game, Say::Paint, Say::Write};
+    const bool told = joined_ || now_ - lastApp_ < 900;
+    if (!joined_) joined_ = true, lastApp_ = now_;
+    return {Act::Work, between(16, 32), float(app_), told ? Say::None : kWords[int(app_)]};
 }
 
 void Brain::goHome() {
@@ -525,7 +533,7 @@ void Brain::watchWorld() {
     // Un coup d'œil sur une autre fenêtre ne compte pas.
     if (world_.app != seenApp_) seenApp_ = world_.app, appAt_ = now_;
     const bool settled = app_ != seenApp_ && now_ - appAt_ > (seenApp_ == App::None ? 45 : seenApp_ == App::Call ? 0.3f : 6);
-    if (settled) app_ = seenApp_;
+    if (settled) app_ = seenApp_, joined_ = false;
     if (!world_.music) {
         grooving_ = false;
         if (a == Act::Groove) act_.seconds = std::min(act_.seconds, float(now_ - actStart_) + 0.4f);
@@ -574,12 +582,7 @@ void Brain::watchWorld() {
     if (roaming_ || asleep() || memory_.sulking) return;
     const bool calm = a == Act::Sit || a == Act::Swing || a == Act::Hum || a == Act::Look || a == Act::Stand;
     if (!calm) return;
-    if (settled && app_ != App::None && !world_.studying) {
-        constexpr Say kWords[] = {Say::None, Say::Code, Say::Film, Say::Game, Say::Paint, Say::Write};
-        const bool told = now_ - lastApp_ < 900;
-        lastApp_ = now_;
-        return now({{Act::Work, between(14, 24), float(app_), told ? Say::None : kWords[int(app_)]}});
-    }
+    if (!joined_ && app_ != App::None && app_ != App::Call && !world_.studying) return now({imitate()});
     if (world_.music && !grooving_ && !world_.studying && app_ != App::Call) {
         grooving_ = true;
         const bool told = now_ - lastGroove_ < 1200;

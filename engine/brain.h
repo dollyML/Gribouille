@@ -181,6 +181,7 @@ private:
     void chooseRoaming();
     void chooseAloft();
     Step pastime();
+    Step imitate();
     void goHome();
     bool climbNear(Say say);
     bool climbScreen(Say say);
@@ -260,7 +261,7 @@ private:
     float startY_ = 0, mantle_ = 0;   // d'où part un saut ; son rétablissement en haut du mur
     double nextClimb_ = 0, nextEdge_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastHush_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
     App app_ = App::None, seenApp_ = App::None;
-    bool grooving_ = false, fell_ = false;
+    bool grooving_ = false, joined_ = false, fell_ = false;
     float songTime_ = 0;
 
     Critter critter_;

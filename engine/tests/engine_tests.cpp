@@ -636,6 +636,13 @@ static void likeYouTests() {
         work.pass(60);
         CHECK(work.did(Act::Work) && work.said.count(one.say));
     }
+    // Occupé à jongler quand on ouvre l'application, il finit, puis il s'y met : il ne l'oublie pas.
+    Life late;
+    late.brain.ask(Ask::Juggle), late.world.app = App::Write, late.pass(7);
+    CHECK(late.brain.act() == Act::Juggle);
+    while (late.brain.act() == Act::Juggle) late.pass(0.04f);
+    late.pass(1);
+    CHECK(late.brain.act() == Act::Work && late.said.count(Say::Write));
     // Un appel : il saute sur place, même s'il dormait, puis se tait tant qu'on parle.
     Life call;
     call.brain.ask(Ask::Nap);

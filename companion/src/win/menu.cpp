@@ -146,6 +146,18 @@ void drawIcon(Pen& pen, const Entry& item) {
 
 }  // namespace
 
+// La plus petite largeur qui garde autant de lignes : elles se ressemblent, et aucun mot ne reste seul à la fin.
+static int snug(Letters& letters, const Entry& item, const Letters::Hand& hand, int most) {
+    const LONG tall = letters.measure(item.text, hand, most).cy;
+    int low = 0, high = most;
+    while (high - low > 1) {
+        const int middle = (low + high) / 2;
+        const SIZE size = letters.measure(item.text, hand, middle);
+        (size.cy <= tall && size.cx <= middle ? high : low) = middle;
+    }
+    return high;
+}
+
 Layout::Layout(Sheet sheet, Letters& letters, int dpi) : sheet_(std::move(sheet)), dpi_(dpi) {
     const float scale = float(dpi) / 96;
     const int pad = px(kPad + kEdge), gap = px(kGap);
@@ -154,7 +166,7 @@ Layout::Layout(Sheet sheet, Letters& letters, int dpi) : sheet_(std::move(sheet)
         width_ = px(float(sheet_.width));
     } else {
         for (const Entry& item : sheet_.items)
-            widest = std::max<int>(widest, letters.measure(item.text, handOf(item, sheet_.isSpeech, scale), px(kSpeechWidth)).cx);
+            widest = std::max<int>(widest, snug(letters, item, handOf(item, sheet_.isSpeech, scale), px(kSpeechWidth)));
         widest += px(2);
         width_ = std::max(widest, px(44)) + 2 * pad - px(6);
     }
@@ -167,7 +179,11 @@ Layout::Layout(Sheet sheet, Letters& letters, int dpi) : sheet_(std::move(sheet)
                                : px(heightOf(item.kind));
         if (x != pad && x + width > pad + inside + px(1)) x = pad, y += lineHeight + gap, lineHeight = 0;
         // Sans largeur imposée, exactement celle de la mesure : les lignes se coupent aux mêmes endroits.
-        const int from = sheet_.width ? x : (width_ - widest) / 2, to = from + (sheet_.width ? width : widest);
+        int from = sheet_.width ? x : (width_ - widest) / 2, to = from + (sheet_.width ? width : widest);
+        if (const Letters::Hand hand = handOf(item, sheet_.isSpeech, scale); sheet_.width && item.kind == Entry::Kind::Text && hand.centered && !hand.oneLine) {
+            const int spare = (width - snug(letters, item, hand, width)) / 2;
+            from += spare, to -= spare;
+        }
         boxes_.push_back({from, y, to, y + height});
         x += width + gap;
         lineHeight = std::max(lineHeight, height);

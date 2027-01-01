@@ -336,7 +336,7 @@ void Pet::openMissions() {
     }
     int next = 0;
     while (next < grib::kRewards && grib::reward(next).stars <= memory.stars) ++next;
-    std::wstring line = (memory.stars == 1 ? std::wstring(say(L"1 étoile. ", L"1 star. ")) : std::to_wstring(memory.stars) + say(L" étoiles. ", L" stars. "));
+    std::wstring line = (memory.stars == 1 ? std::wstring(say(L"1 étoile.\n", L"1 star.\n")) : std::to_wstring(memory.stars) + say(L" étoiles.\n", L" stars.\n"));
     if (next < grib::kRewards) line += say(L"Prochaine surprise dans ", L"Next surprise in ") + std::to_wstring(grib::reward(next).stars - memory.stars) + L".";
     else line += say(L"L’album est complet !", L"The album is complete!");
     sheet.items.push_back(words(line, true));
