@@ -6,4 +6,4 @@ out="${1:-../web/src/engine/engine.wasm}"
 mkdir -p "$(dirname "$out")"
 clang++-18 --target=wasm32-wasi -std=c++20 -O3 -msimd128 -flto -fno-exceptions -fno-rtti -Wall -Wextra \
   -mexec-model=reactor -Wl,--strip-all -Wl,--lto-O3 \
-  raster.cpp pen.cpp look.cpp pose.cpp figure.cpp head.cpp clothes.cpp props.cpp habits.cpp words.cpp music.cpp critter.cpp critter_draw.cpp critter_wear.cpp missions.cpp brain.cpp wasm.cpp -o "$out"
+  raster.cpp pen.cpp look.cpp pose.cpp figure.cpp head.cpp clothes.cpp props.cpp habits.cpp duo.cpp words.cpp music.cpp critter.cpp critter_draw.cpp critter_wear.cpp missions.cpp together.cpp brain.cpp wasm.cpp -o "$out"

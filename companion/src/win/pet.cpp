@@ -47,11 +47,34 @@ double seconds() {
     return double(count.QuadPart) / double(each.QuadPart);
 }
 
+int prop(HWND window, const wchar_t* name) { return int(HandleToLong(GetPropW(window, name))); }
+
+// Ce que les compagnons se disent, écrit sur leurs fenêtres. Le dernier mot tient tout ce qui change d'un coup :
+// écrit après les autres et lu avant eux, il ne peut pas parler d'un vieux rendez-vous.
+constexpr const wchar_t *kWho = L"Who", *kWith = L"With", *kAt = L"At", *kPlace = L"Place", *kWord = L"Word";
+int wordOf(const grib::Note& n) { return n.duo | int(n.stage) << 8 | int(n.free) << 16 | int(n.sad) << 17; }
+grib::Note noteOn(HWND pet) {
+    grib::Note n;
+    const int word = prop(pet, kWord);
+    n.who = prop(pet, kWho), n.with = prop(pet, kWith), n.at = prop(pet, kAt), n.place = prop(pet, kPlace);
+    n.duo = word & 0xFF, n.stage = grib::Note::Stage(std::min(word >> 8 & 0xFF, int(grib::Note::Playing))), n.free = word >> 16 & 1, n.sad = word >> 17 & 1;
+    return n;
+}
+// Son numéro pour ses voisins : le même d'un jour à l'autre, puisqu'ils se souviennent de leur amitié.
+int numberOf(const std::string& id) { return int(core::crc32({reinterpret_cast<const std::uint8_t*>(id.data()), id.size()}) & 0x7FFFFFFF) | 1; }
+
 std::wstring badgeOf(const std::string& id) { return L"Gribouille-" + text::widen(id); }
 
-HWND nextPet(HWND after) { return FindWindowExW(nullptr, after, kPetClass, nullptr); }
-
-int prop(HWND window, const wchar_t* name) { return int(HandleToLong(GetPropW(window, name))); }
+// Tous les compagnons assis. La liste est prise d'un coup : chercher de fenêtre en fenêtre en oublie quand l'une d'elles passe devant entre-temps.
+std::vector<HWND> pets() {
+    std::vector<HWND> found;
+    EnumWindows([](HWND window, LPARAM list) -> BOOL {
+        wchar_t kind[32] = {};
+        if (GetClassNameW(window, kind, 32) && !wcscmp(kind, kPetClass)) reinterpret_cast<std::vector<HWND>*>(list)->push_back(window);
+        return TRUE;
+    }, LPARAM(&found));
+    return found;
+}
 
 // Qui était là le premier. Windows en réveille parfois plusieurs au même instant : le numéro de leur fenêtre les départage.
 bool cameBefore(HWND one, HWND other) {
@@ -121,7 +144,7 @@ Pet::~Pet() {
 }
 
 void Pet::greet(const std::string& id) {
-    for (HWND other = nullptr; (other = nextPet(other));)
+    for (const HWND other : pets())
         if (GetPropW(other, badgeOf(id).c_str())) PostMessageW(other, kGreet, 0, 0);
 }
 
@@ -129,7 +152,7 @@ void Pet::sendGuestsAway() {
     // On attend qu'elle soit partie : le nouveau venu s'assoit exactement à sa place.
     for (int i = 0; i < 100; ++i, Sleep(50)) {
         bool gone = true;
-        for (HWND other = nullptr; (other = nextPet(other));) {
+        for (const HWND other : pets()) {
             if (!GetPropW(other, kGuest)) continue;
             if (i == 0) PostMessageW(other, WM_CLOSE, 0, 0);
             gone = false;
@@ -139,7 +162,7 @@ void Pet::sendGuestsAway() {
 }
 
 bool Pet::seated(const std::string& id) {
-    for (HWND other = nullptr; (other = nextPet(other));)
+    for (const HWND other : pets())
         if (GetPropW(other, badgeOf(id).c_str())) return true;
     return false;
 }
@@ -195,7 +218,7 @@ void Pet::lookAtDesktop() {
     nextLook_ = now() + kLookEveryMs;
     desktop_ = Desktop::read();
     size_ = shared::size();
-    seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), sound_ = shared::sound();
+    seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), mingles_ = shared::mingles(), sound_ = shared::sound();
     climbs_ = shared::climbs(), likeYou_ = shared::likeYou(), calls_ = shared::calls(), dance_ = shared::dance();
     busy_ = load_.heavy();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
@@ -219,13 +242,14 @@ void Pet::lookAtDesktop() {
     const bool curious = dance_ == shared::Dance::Unasked && !askedDance_ && !guest_;
     ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, !hidden_ && calls_);
     // La barre des tâches se remet parfois devant : on reprend sa place, sans voler le clavier.
-    if (!hidden_) SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    // À deux, celui qui suit reste derrière celui qui mène : sinon ils se passeraient devant sans arrêt.
+    if (!hidden_) SetWindowPos(window_, mate_ && !brain_.leads() ? mate_ : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 // Chacun écrit sur sa fenêtre où il habite : les voisins ne s'assoient pas au même endroit, même quand il se promène.
 void Pet::findSeat() {
     std::vector<core::Span> taken;
-    for (HWND other = nullptr; (other = nextPet(other));) {
+    for (const HWND other : pets()) {
         // Seul le plus ancien garde sa place, sinon deux voisins se fuiraient sans fin.
         const int left = prop(other, L"HomeLeft"), width = prop(other, L"HomeWidth");
         if (width > 0 && cameBefore(other, window_)) taken.push_back({left - 1, left - 1 + width});
@@ -266,14 +290,14 @@ void Pet::lookAround() {
         if (moved) ridingUntil_ = time + 400, seat_ = box;
     }
     if (moved || time >= nextScan_) {
-        edges_.clear(), neighbours_.clear();
+        edges_.clear();
         if (climbs_) edges_ = core::edgesOf(senses::openWindows(), {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.screen.bottom)}, desktop_.ground, float(desktop_.dpi) / 96);
         nextScan_ = time + (perch || act == Act::Held || act == Act::Air ? 150 : 1000);
-        RECT r{};
-        for (HWND other = nullptr; (other = nextPet(other));)
-            if (other != window_ && IsWindowVisible(other) && GetWindowRect(other, &r))
-                neighbours_.push_back({(float(r.left + r.right) / 2 - float(desktop_.screen.left)) / scale_, float(desktop_.ground - r.bottom) / scale_ + kBelow});
     }
+    // Cinq fois par seconde ; à deux, il suit l'autre à chaque image.
+    const bool search = time >= nextMates_;
+    if (search) nextMates_ = time + 200, around_ = pets();
+    if (search || brain_.mate()) lookAtMates();
 
     if (time < nextApp_) return;
     nextApp_ = time + 1000;
@@ -287,6 +311,35 @@ void Pet::lookAround() {
         case core::Program::Write: app_ = grib::App::Write; break;
         default: app_ = grib::App::None; break;
     }
+}
+
+void Pet::lookAtMates() {
+    neighbours_.clear();
+    HWND mate = nullptr;
+    RECT r{};
+    for (const HWND other : around_) {
+        if (other == window_ || !IsWindowVisible(other) || !GetWindowRect(other, &r)) continue;
+        const grib::Note note = noteOn(other);
+        neighbours_.push_back({(float(r.left + r.right) / 2 - float(desktop_.screen.left)) / scale_, float(desktop_.ground - r.bottom) / scale_ + kBelow, note});
+        if (note.who && note.who == brain_.mate()) mate = other;
+    }
+    if (mate == mate_) return;
+    mate_ = mate;
+    if (mate_ && !brain_.leads() && !hidden_) SetWindowPos(window_, mate_, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void Pet::tellMates() {
+    const grib::Note note = brain_.note();
+    const auto write = [&](const wchar_t* name, int now, int before) { if (now != before) SetPropW(window_, name, LongToHandle(now)); };
+    write(kWho, note.who, told_.who), write(kWith, note.with, told_.with), write(kAt, note.at, told_.at), write(kPlace, note.place, told_.place);
+    write(kWord, wordOf(note), wordOf(told_));
+    told_ = note;
+}
+
+HWND Pet::windowOf(int who) const {
+    for (const HWND other : pets())
+        if (who && prop(other, kWho) == who) return other;
+    return nullptr;
 }
 
 // Il compte les temps sans à-coups, et se recale doucement sur la musique.
@@ -333,6 +386,7 @@ grib::World Pet::world() const {
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable, edge.climbRight, float(desktop_.ground - edge.bottom) / scale_, edge.roof});
     }
     w.neighbours = neighbours_;
+    w.me = guest_ ? 0 : numberOf(manifest_.id), w.mingles = mingles_;
     // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
     w.music = ears_.music() && !ears_.ringing() && !ears_.talking(), w.tempo = ears_.tempo(), w.beat = beat_;
     w.app = ears_.talking() ? grib::App::Call : app_;
@@ -363,6 +417,7 @@ int Pet::tick() {
         const grib::World around = world();
         if (around.talking && around.idle > kForgotten) bubble_.hide();  // un menu oublié ne part pas en promenade avec lui
         brain_.update(around);
+        tellMates();
         if (brain_.gone()) {
             PostQuitMessage(0);
             return pace;
@@ -410,7 +465,7 @@ void Pet::playSong() {
     if (!started) {
         // Un seul musicien à la fois : les voisins jouent en silence.
         bool quiet = true;
-        for (HWND other = nullptr; (other = nextPet(other));) quiet = quiet && (other == window_ || !prop(other, L"Playing"));
+        for (const HWND other : pets()) quiet = quiet && (other == window_ || !prop(other, L"Playing"));
         if (quiet) {
             std::vector<std::int16_t> samples = grib::recorded(song.instrument, song.tune);
             samples.erase(samples.begin(), samples.begin() + std::ptrdiff_t(std::min(samples.size(), std::size_t(song.since * grib::kSampleRate))));
@@ -524,7 +579,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             brain_.leave();
             return 0;
         case WM_NCDESTROY:
-            for (const wchar_t* name : {L"Seat", L"HomeLeft", L"HomeWidth", L"Playing", kGuest, badge_.c_str()}) RemovePropW(window_, name);
+            for (const wchar_t* name : {L"Seat", L"HomeLeft", L"HomeWidth", L"Playing", kWho, kWith, kAt, kPlace, kWord, kGuest, badge_.c_str()}) RemovePropW(window_, name);
             window_ = nullptr;
             return 0;
     }

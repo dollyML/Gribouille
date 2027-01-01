@@ -149,7 +149,9 @@ void drawEffects(Pen& pen, const Pose& pose, float time, Pt head) {
         for (int i = 0; i < 4; ++i) {
             const float t = cycle(0.5f, float(i) * 0.25f), dir = pose.turn > 0 ? -1.f : 1.f;
             show(on, t);
-            pen.draw(blob({{dir * (18 + t * 46) - 5, -4}, {dir * (18 + t * 46), -10 - t * 7}, {dir * (18 + t * 46) + 6, -5}, {dir * (18 + t * 46), 0}}), {rgb(0xf0ead8), rgb(0x9a937f), 1.5f});
+            const float x = dir * (18 + t * 46), size = 3.2f * (1 - t * 0.5f);
+            pen.draw(circle(x, -4 - t * 6, size), {rgb(0xf0ead8), rgb(0x9a937f), 1.4f});
+            pen.draw(circle(x - dir * 5, -2.5f - t * 3, size * 0.65f), {rgb(0xf0ead8), rgb(0x9a937f), 1.3f});
         }
     if (const float on = pose.fx[FxSnow]; on > 0.02f)
         for (int i = 0; i < 7; ++i) {

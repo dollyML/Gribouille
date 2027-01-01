@@ -42,6 +42,8 @@ int size();  // 0 petit, 1 moyen, 2 grand
 void setSize(int size);
 bool seasonal();  // « vêtements du jour »
 void setSeasonal(bool on);
+bool mingles();  // il va jouer avec ses voisins de lui-même
+void setMingles(bool on);
 bool concerts();  // il joue de la musique de temps en temps
 void setConcerts(bool on);
 bool sound();  // on l'entend ; non, tant qu'on ne l'a pas demandé

@@ -14,7 +14,7 @@ struct Entry {
     // Tile : un gros dessin, un mot dessous ; Cell : un dessin seul ; Dot : une couleur ; Picture : une grande image.
     enum class Kind { Title, Text, Tile, Button, Check, Field, Hearts, Cell, Dot, Picture };
     // Petits dessins des boutons. Les objets viennent du moteur (grib::Hold).
-    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Dots, Window, Clock, Bubbles, Thing };
+    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Dots, Window, Clock, Bubbles, Pair, Thing };
 
     Kind kind = Kind::Text;
     std::wstring text;

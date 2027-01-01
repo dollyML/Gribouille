@@ -217,6 +217,44 @@ void inHands(Pen& pen, const Pose& pose, Pt r, Pt l, Pt shoulder, bool front) {
                 });
             }
             break;
+        case Hold::Sign:
+            // Ce qu'il montre, dans une bulle au-dessus de sa main.
+            if (front && pose.propY > 0.05f) pen.at(r.x + 4, r.y - 34, 0, pose.propY, pose.propY, [&] {
+                pen.draw(blob({{-16, 0}, {-12, -13}, {0, -17}, {12, -13}, {16, 0}, {11, 12}, {3, 14}, {-3, 21}, {-4, 14}, {-12, 11}}), inked(kPaper, 0.04f, 2));
+                const int sign = int(at + 0.5f);
+                if (sign == 0) pen.draw(blob({{-9, 4}, {-8, -5}, {0, -8}, {8, -5}, {9, 4}, {0, 7}}), inked(rgb(0xa9a7b4), 0.2f, 2));
+                else if (sign == 1) pen.draw(poly({{-8, -9}, {5, -9}, {8, -6}, {8, 8}, {-8, 8}}), inked(rgb(0xcdeeff), 0.06f, 2)), pen.line({{-4, -3}, {4, -3}}, kBlue, 1.5f), pen.line({{-4, 2}, {4, 2}}, kBlue, 1.5f);
+                else {
+                    pen.line({{-5, -9}, {3, 4}}, kInk, 4.4f), pen.line({{5, -9}, {-3, 4}}, kInk, 4.4f), pen.line({{-5, -9}, {3, 4}}, kSteel, 2), pen.line({{5, -9}, {-3, 4}}, kSteel, 2);
+                    for (const float s : {-1.f, 1.f}) pen.draw(circle(s * 4.6f, 6.6f, 3.2f), line(kRed, 2.6f));
+                }
+            });
+            break;
+        case Hold::Biscuit:
+            if (front) hold(r, 0, [&] {
+                const Color dough = rgb(0xd99a55), chip = rgb(0x5b3a29);
+                if (at < 1.5f) {
+                    const float gap = clamp01(at) * 3;
+                    for (const float s : {-1.f, 1.f})
+                        if (s > 0 || at < 1.4f) pen.at(-8 + s * gap, -6, 0, s, 1, [&] {
+                            pen.draw(blob({{0, -11}, {7, -9}, {11, 0}, {7, 9}, {0, 11}, {2, 4}, {-1, 0}, {2, -4}}), inked(dough, 0.16f, 2));
+                            pen.draw(circle(5, -4, 1.7f), flat(chip)), pen.draw(circle(5.5f, 3.5f, 1.7f), flat(chip));
+                        });
+                } else pen.at(-2, -6, 0.3f, 1, 1, [&] {
+                    pen.draw(blob({{0, -11}, {7, -9}, {11, 0}, {7, 9}, {0, 11}, {2, 4}, {-1, 0}, {2, -4}}), inked(dough, 0.16f, 2));
+                    pen.draw(circle(5, -4, 1.7f), flat(chip)), pen.draw(circle(5.5f, 3.5f, 1.7f), flat(chip));
+                });
+            });
+            break;
+        case Hold::BigUmbrella:
+            if (!front) hold(r, 0, [&] {
+                const Color red = rgb(0xff6a5c);
+                pen.line({{0, 6}, {0, -76}}, kWood, 3.4f);
+                pen.draw(blob({{-72, -64}, {-54, -86}, {0, -98}, {54, -86}, {72, -64}, {49, -70}, {25, -63}, {0, -70}, {-25, -63}, {-49, -70}}), inked(red, 0.18f));
+                for (const float x : {-25.f, 25.f}) pen.line({{0, -97}, {x * 0.9f, -82}, {x, -64}}, shade(red, -0.3f), 1.9f);
+                pen.line({{0, -98}, {0, -104}}, kInk, 3);
+            });
+            break;
         case Hold::Parcel:
             // La boîte qu'il déballe : le couvercle saute, et ce qu'il y a dedans monte.
             if (!front) hold({mid.x, mid.y + 2}, 0, [&] {
@@ -242,7 +280,8 @@ void around(Pen& pen, const Pose& pose, float time, Pt head) {
             // Ce qui s'échappe de son téléphone : des cœurs et des pouces, ou des petits mots.
             if (at > 0.02f)
                 for (int i = 0; i < 3; ++i) {
-                    const float t = cycle(2.6f, float(i) / 3), x = head.x + 33 + t * 16 + std::sin(t * 6 + float(i) * 2) * 4, y = head.y + 42 - t * 74;
+                    const float t = cycle(2.6f, float(i) / 3), shared = pose.propX;  // à deux, tout monte au-dessus d'eux
+                    const float x = (shared > 1 ? shared + (float(i) - 1) * 14 : head.x + 33 + t * 16) + std::sin(t * 6 + float(i) * 2) * 4, y = shared > 1 ? head.y - 36 - t * 34 : head.y + 42 - t * 74;
                     fade(at, t);
                     if (pose.hold == Hold::Chat)
                         pen.at(x, y, 0.08f, 1, 1, [&] {
@@ -393,6 +432,38 @@ void around(Pen& pen, const Pose& pose, float time, Pt head) {
             });
             break;
         }
+        case Hold::DuoBall:
+            // Chacun ne la dessine que de son côté : elle passe d'une fenêtre à l'autre.
+            if (pose.propX <= at / 2 + 0.5f)
+                pen.at(pose.propX, pose.propY, time * 5, size, size, [&] {
+                    pen.draw(circle(0, 0, 9.5f), inked(rgb(0xff8a3d), 0.2f));
+                    pen.line({{-9, 0}, {0, 2}, {9, 0}}, kInk, 1.5f), pen.line({{0, -9}, {2, 0}, {0, 9}}, kInk, 1.5f);
+                });
+            break;
+        case Hold::Chess:
+            pen.at(pose.propX, 0, 0, size, size, [&] {
+                pen.draw(poly({{-20, -7}, {20, -7}, {25, 0}, {-25, 0}}), inked(rgb(0xe3b778), 0.1f, 2));
+                for (int i = 0; i < 4; ++i) pen.draw(poly({{-17 + float(i) * 9.4f, -6}, {-12.3f + float(i) * 9.4f, -6}, {-13 + float(i) * 10, -3.4f}, {-18 + float(i) * 10, -3.4f}}), flat(rgb(0x8a5a35)));
+                // Les pièces avancent, et le roi tombe à la fin.
+                const auto piece = [&](float x, Color color, float tall) {
+                    pen.draw(poly({{x - 3.4f, -5}, {x + 3.4f, -5}, {x + 1.6f, -5 - tall * 0.6f}, {x - 1.6f, -5 - tall * 0.6f}}), inked(color, 0.1f, 1.5f));
+                    pen.draw(circle(x, -6 - tall * 0.8f, 2.9f), inked(color, 0.1f, 1.5f));
+                };
+                piece(-18, kPaper, 15), piece(18, rgb(0x6b5b95), 15);
+                piece(-10 + 4 * clamp01(at) + 4 * clamp01(at - 2), kPaper, 9), piece(10 - 4 * clamp01(at - 1) - 2 * clamp01(at - 3), rgb(0x6b5b95), 9);
+            });
+            break;
+        case Hold::Clap:
+            if (at > 0.05f) pen.draw(star(pose.propX, pose.propY, 17 * at, 8, 0.42f), inked(kGold, 0, 2));
+            break;
+        case Hold::Whisper:
+            if (at > 0.3f)
+                for (int i = 0; i < 2; ++i) {
+                    const float t = cycle(1.1f, float(i) / 2), x = pose.propX - 4 + t * 8, y = head.y - 20 - t * 16;
+                    fade(at, t);
+                    pen.line({{x - 4, y}, {x - 1, y - 3}, {x + 2, y}, {x + 5, y - 3}}, kInk, 2.2f);
+                }
+            break;
         case Hold::Egg: {
             // 0 : un œuf ; 1 : il bouge ; 2 : il se fend ; 3 : un petit dinosaure ; 4 : il file.
             const float away = clamp01(at - 3), out = clamp01(at - 2), shake = pulse(at, 0.2f, 1, 1.8f, 2);

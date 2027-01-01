@@ -138,6 +138,12 @@ Entry hearts(const grib::Memory& memory) {
     return item;
 }
 
+std::wstring titleOf(HWND window) {
+    wchar_t name[64] = {};
+    if (window) GetWindowTextW(window, name, 64);
+    return name;
+}
+
 }  // namespace
 
 // La mascotte qui garde la place, tant qu'on n'a pas choisi de compagnon.
@@ -216,6 +222,12 @@ void Pet::openMenu() {
     if (mood == grib::Mood::Sad) items.push_back(words(say(L"Un peu triste… Un câlin ?", L"A bit sad… How about a hug?"), true));
     Entry missions = button(std::wstring(say(L"Missions du jour : ", L"Today’s missions: ")) + std::to_wstring(brain_.memory().doneToday()) + L"/" + std::to_wstring(grib::kMissions), Icon::Star, [this] { openMissions(); });
     missions.on = brain_.memory().doneToday() == grib::kMissions;
+    // Un voisin est assis à côté : ils peuvent faire quelque chose ensemble.
+    if (const grib::Neighbour* mate = brain_.company(false)) {
+        Entry both = button(say(L"Avec ", L"With ") + titleOf(windowOf(mate->note.who)), Icon::Pair, [this] { openMate(); });
+        both.fill = kYellow;
+        items.push_back(both);
+    }
     items.push_back(missions);
     items.push_back(tile(say(L"Câlin", L"Hug"), Icon::Heart, asking(Ask::Hug), 2));
     items.push_back(tile(say(L"Manger", L"Eat"), Hold::Cookie, [this] { openSnacks(); }, 2));
@@ -266,7 +278,7 @@ void Pet::openGames() {
     static constexpr Ask kSurprises[] = {Ask::Ball, Ask::Dance, Ask::Juggle, Ask::Draw, Ask::Music, Ask::HighFive, Ask::Flip};
     const Ask surprise = kSurprises[GetTickCount() / 16 % (level >= 4 ? 7 : level >= 2 ? 6 : 5)];
     Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), button(brain_.perch() ? say(L"Descendre", L"Come down") : say(L"Grimper", L"Climb"), Icon::Window, climbs_ ? asking(Ask::Climb) : [this] { openSenses(); }, 2),
-                 button(L"Album", Icon::Gift, [this] { openAlbum(0); }, 2), tile(say(L"Ballon", L"Ball"), Hold::Ball, asking(Ask::Ball)),
+                 button(L"Album", Icon::Gift, [this] { openAlbum(0); }, 2), button(say(L"Avec un copain", L"With a friend"), Icon::Pair, [this] { openMate(); }), tile(say(L"Ballon", L"Ball"), Hold::Ball, asking(Ask::Ball)),
                  tile(say(L"Danser", L"Dance"), Icon::Note, asking(Ask::Dance)), tile(say(L"Jongler", L"Juggle"), Icon::Loop, asking(Ask::Juggle)),
                  tile(say(L"Lire", L"Read"), Hold::Book, asking(Ask::Read)), tile(say(L"Dessiner", L"Draw"), Hold::Pad, asking(Ask::Draw)),
                  tile(say(L"Surprise", L"Surprise"), Icon::Gift, asking(surprise)), tile(say(L"Saluer", L"Wave"), Icon::Wave, asking(Ask::Hello)),
@@ -276,6 +288,39 @@ void Pet::openGames() {
     Entry music = button(say(L"Musique", L"Music"), Icon::Thing, [this] { openMusic(); });
     music.thing = Hold::Guitar;
     sheet.items.push_back(music);
+    sheet.items.push_back(backTo(&Pet::openMenu));
+    open(std::move(sheet));
+}
+
+// Ce qu'ils peuvent faire à deux. Tout seul, il aimerait bien un copain.
+void Pet::openMate() {
+    const grib::Neighbour* mate = brain_.company(false);
+    if (!mate) {
+        Entry make = button(say(L"Lui faire un copain", L"Make them a friend"), Icon::Plus, [this] { openAtelier(); });
+        make.fill = kYellow;
+        return open({{title(say(L"Un copain ?", L"A friend?")),
+                      words(say(L"Avec un deuxième compagnon à côté, on joue, on danse et on rigole à deux !", L"With a second companion next to me, we play, dance and laugh together!")), make,
+                      backTo(&Pet::openMenu)},
+                     kPageWidth});
+    }
+    static constexpr const wchar_t* kBonds[][2] = {{L"Encore un peu timides", L"Still a little shy"}, {L"Bons copains", L"Good friends"}, {L"Meilleurs amis", L"Best friends"}};
+    const int who = mate->note.who, bond = brain_.memory().bondWith(who);
+    const auto together = [this](grib::Family family) {
+        return [this, family] {
+            bubble_.hide();
+            brain_.invite(family);
+        };
+    };
+    Sheet sheet{{title(say(L"Avec ", L"With ") + titleOf(windowOf(who))), words(kBonds[bond][manifest_.french ? 0 : 1], true),
+                 tile(say(L"Jouer", L"Play"), Hold::Ball, together(grib::Family::Play)), tile(say(L"Musique", L"Music"), Hold::Guitar, together(grib::Family::Music)),
+                 tile(say(L"Complices", L"Buddies"), Icon::Hand, together(grib::Family::Close)), tile(say(L"Gentils", L"Kind"), Icon::Heart, together(grib::Family::Kind)),
+                 tile(say(L"Bêtises", L"Mischief"), Icon::Bolt, together(grib::Family::Silly)), tile(say(L"Surprise", L"Surprise"), Icon::Gift, together(grib::Family::Count)),
+                 check(say(L"Jouer ensemble d’eux-mêmes", L"Play together by themselves"), mingles_, [this] {
+                     shared::setMingles(mingles_ = !mingles_);
+                     openMate();
+                 })},
+                kPageWidth};
+    if (bond < grib::kBonds - 1) sheet.items.push_back(words(say(L"Plus ils jouent ensemble, plus ils ont d’idées.", L"The more they play, the more ideas they get."), true));
     sheet.items.push_back(backTo(&Pet::openMenu));
     open(std::move(sheet));
 }

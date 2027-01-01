@@ -115,6 +115,8 @@ int size() {
 void setSize(int size) { writeInt(kRoot, L"Size", size); }
 bool seasonal() { return readInt(kRoot, L"Seasonal", 1) != 0; }
 void setSeasonal(bool on) { writeInt(kRoot, L"Seasonal", on); }
+bool mingles() { return readInt(kRoot, L"Mingles", 1) != 0; }
+void setMingles(bool on) { writeInt(kRoot, L"Mingles", on); }
 bool concerts() { return readInt(kRoot, L"Concerts", 1) != 0; }
 void setConcerts(bool on) { writeInt(kRoot, L"Concerts", on); }
 bool sound() { return readInt(kRoot, L"Sound", 0) != 0; }

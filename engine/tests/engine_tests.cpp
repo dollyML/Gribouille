@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 
@@ -1207,7 +1208,150 @@ static void habitTests() {
     CHECK(int(met.size()) >= kCommonHabits && twice == 0 && mine > all * 0.5 && mine < all * 0.85 && wonders <= 9 && busy < total * 0.45);
 }
 
+// Deux compagnons, chacun chez lui, qui ne se parlent que par leurs notes, comme sous Windows.
+struct Couple {
+    Life one, two;
+    double hear[2] = {0, 0};
+    std::uint32_t blink = 1;
+    std::map<Duo, int> played;
+    int together = 0, apart = 0;  // images où ils font la même chose, et où un seul des deux le fait
+    std::function<void()> each = [] {};
+    explicit Couple(Memory a = {}, Memory b = {}, std::uint32_t seed = 7) : one(Nature::Lively, a, seed), two(Nature::Shy, b, seed + 11) {
+        one.world.me = 1111, two.world.me = 2222;
+        two.world.home = 1400;
+        for (int i = 0; i < 100; ++i) step(0.04f);  // le temps de se voir
+        played.clear(), together = apart = 0;
+    }
+    void listen(Life& me, const Life& other, double& next) {
+        // Au repos, il regarde autour de lui cinq fois par seconde ; occupé avec l'autre, à chaque image.
+        if (me.world.now < next && !me.brain.mate()) return;
+        next = me.world.now + 0.2;
+        me.world.neighbours = {{other.brain.x(), other.brain.height(), other.brain.note()}};
+        // Windows l'oublie parfois, le temps d'une image.
+        if (blink = blink * 1103515245 + 12345; (blink >> 16) % 50 == 0) me.world.neighbours.clear();
+    }
+    void step(float dt, bool present = true) {
+        std::optional<Duo> before = one.brain.duo();
+        two.world.now = one.world.now;
+        if (present) one.world.idle = two.world.idle = 0;
+        listen(one, two, hear[0]), one.step(dt);
+        listen(two, one, hear[1]), two.step(dt);
+        const auto a = one.brain.duo(), b = two.brain.duo();
+        if (a && a == b) {
+            ++together;
+            const float gap = std::fabs(one.brain.x() - two.brain.x());
+            CHECK(travels(*a) || std::fabs(gap - pairOf(*a).gap) < 1.5f);
+        } else if (a || b) ++apart;
+        if (a && a != before) ++played[*a];
+        each();
+    }
+    void pass(float seconds, bool present = true, float dt = 0.04f) { for (float t = 0; t < seconds; t += dt) step(dt, present); }
+};
+
+static Memory friends(int who, float points) {
+    Memory m;
+    m.closer(who, points);
+    return m;
+}
+
+static void duoTests() {
+    Memory m = friends(2147483647, 46);
+    m.closer(12, 13);
+    const Memory back = Memory::read(m.write());
+    CHECK(back.pals.size() == 2 && back.bondWith(2147483647) == 2 && back.bondWith(12) == 1 && back.bondWith(13) == 0);
+    for (int i = 20; i < 50; ++i) m.closer(i, 1);
+    CHECK(m.pals.size() == 12 && m.bondWith(2147483647) == 2);
+    CHECK(Memory::read("j=,;j=5;j=;j=99999999999999,3;f=10").friendship == 1);
+
+    // Seul, il ne demande rien à personne, et le dit si on insiste.
+    Life alone;
+    alone.world.me = 5;
+    alone.brain.invite(), alone.pass(1);
+    CHECK(alone.said.count(Say::MateBusy) && !alone.brain.mate());
+
+    // Chaque famille, à la demande.
+    for (int family = 0; family <= int(Family::Count); ++family) {
+        Couple couple(friends(2222, 50), friends(1111, 50), 7 + family);
+        if (family == int(Family::Count)) couple.one.brain.invite();
+        else couple.one.brain.invite(Family(family));
+        for (int i = 0; i < 500 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        CHECK(couple.one.brain.duo() && (family == int(Family::Count) || pairOf(*couple.one.brain.duo()).family == Family(family)));
+        couple.pass(40);
+        CHECK(couple.together > 60 && couple.apart < 12 && couple.one.brain.memory().pointsWith(2222) > 50 && couple.two.brain.memory().pointsWith(1111) > 50);
+        CHECK(!couple.one.brain.mate() && !couple.two.brain.mate());
+    }
+
+    // On attrape l'un au milieu : l'autre s'arrête, réagit, et tous les deux rentrent chez eux.
+    for (int way = 0; way < 6; ++way) {
+        Couple couple(friends(2222, 50), friends(1111, 50), 40 + way);
+        couple.one.brain.invite();
+        for (int i = 0; i < 600 && !couple.two.brain.duo(); ++i) couple.step(0.04f);
+        CHECK(couple.two.brain.duo().has_value());
+        couple.pass(1);
+        Life &cut = way % 2 ? couple.one : couple.two, &left = way % 2 ? couple.two : couple.one;
+        left.said.clear();
+        if (way < 2) cut.brain.press(cut.brain.x(), -40), cut.brain.move(cut.brain.x() + 40, -150), couple.pass(0.3f), cut.brain.release();
+        else if (way < 4) cut.tap();
+        else cut.world.app = App::Call;
+        couple.pass(1);
+        CHECK(!left.brain.duo() && !cut.brain.duo() && left.said.count(Say::MateGone));
+        couple.pass(40);
+        if (way >= 2) CHECK(std::fabs(left.brain.x() - left.world.home) < 31 || left.brain.mate() || left.brain.habit() || left.brain.act() != Act::Beckon);
+    }
+    // L'autre ferme son programme : plus personne en face.
+    {
+        Couple couple;
+        couple.one.brain.invite();
+        for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        couple.one.world.neighbours.clear();
+        couple.one.pass(1);
+        CHECK(!couple.one.brain.duo() && !couple.one.brain.mate());
+        couple.one.pass(60);
+        CHECK(std::fabs(couple.one.brain.x() - couple.one.world.home) < 31);
+    }
+    // Ils se proposent quelque chose au même instant : un seul l'emporte, et ils jouent quand même.
+    {
+        Couple couple;
+        couple.one.brain.invite(), couple.two.brain.invite();
+        for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        couple.pass(0.5f);
+        CHECK(couple.one.brain.duo() && couple.one.brain.duo() == couple.two.brain.duo() && couple.one.brain.leads() != couple.two.brain.leads());
+    }
+    // L'un est triste : l'autre vient le consoler.
+    {
+        Memory blue;
+        blue.spirits = -0.9f;
+        Couple couple({}, blue);
+        for (int i = 0; i < 12 && !couple.played.count(Duo::Console); ++i) couple.one.brain.invite(Family::Kind), couple.pass(20);
+        CHECK(couple.played.count(Duo::Console));
+    }
+    // La courte échelle : le premier part des mains de l'autre et arrive en haut.
+    {
+        Couple couple;
+        for (Life* life : {&couple.one, &couple.two}) life->world.ledges = {{1, 1200, 1700, 420, 1200, 1700, false, false, 0}};
+        for (int i = 0; i < 40 && !couple.played.count(Duo::Boost); ++i) couple.one.brain.invite(Family::Silly), couple.pass(12);
+        CHECK(couple.played.count(Duo::Boost));
+        CHECK(couple.one.brain.height() == 420 || couple.one.did(Act::Leap));
+    }
+    // Deux jours de huit heures : ils deviennent meilleurs amis, et tout finit par se voir.
+    Couple couple;
+    for (Life* life : {&couple.one, &couple.two}) life->world.ledges = {{1, 300, 900, 420, 300, 900, true, true, 0}};
+    const auto both = [&](auto&& change) { change(couple.one.world), change(couple.two.world); };
+    int level[3] = {};
+    for (int hour = 0; hour < 48; ++hour) {
+        both([&](World& w) { w.minute = (8 + hour % 16) * 60, w.sky = hour % 7 == 3 ? Sky::Rain : Sky::Clear, w.celsius = hour % 5 == 2 ? 2.f : 18.f, w.music = hour % 9 == 4; });
+        couple.pass(1200, hour % 6 != 5, 0.05f);
+        ++level[couple.one.brain.memory().bondWith(2222)];
+    }
+    int total = 0;
+    for (const auto& [duo, times] : couple.played) total += times;
+    std::printf("à deux : %d activités en seize heures, %zu différentes, timides %d, copains %d, meilleurs amis %d ; ensemble %d, décalés %d\n", total, couple.played.size(), level[0], level[1], level[2], couple.together, couple.apart);
+    for (int i = 0; i < kDuos; ++i) if (!couple.played.count(Duo(i)) && Duo(i) != Duo::Console) std::printf("  jamais vu : %d\n", i);
+    CHECK(total > 60 && couple.played.size() >= 20 && level[1] > 0 && level[2] > 0 && couple.apart < couple.together / 50);
+}
+
 int main() {
+    duoTests();
     habitTests();
     windowTests(), likeYouTests(), missionTests(), critterTests(), beatTests();
     musicTests();

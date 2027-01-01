@@ -50,6 +50,8 @@ private:
     void findSeat();
     void followWeather();
     void lookAround();
+    void lookAtMates();
+    void tellMates();
     void listen();
     void askDance();
     void render();
@@ -57,6 +59,7 @@ private:
     void remember(bool force = false);
     grib::World world() const;
     grib::Pt toUnits(LPARAM position) const;  // depuis le bord gauche de l'écran et celui de la barre
+    HWND windowOf(int who) const;
     core::Him him() const;
     core::Box area() const;
     int sway() const;  // la moitié de la place qu'il prend, en pixels
@@ -73,6 +76,7 @@ private:
     void openSnacks();
     void openGames();
     void openMusic();
+    void openMate();
     void openFriendship();
     void openMissions();
     void openAlbum(int page);
@@ -116,7 +120,7 @@ private:
     bool hidden_ = false, searching_ = false, held_ = false, settingsOpen_ = false;
     shared::Report report_;
     int size_ = 1;
-    bool seasonal_ = true, concerts_ = true, sound_ = false;
+    bool seasonal_ = true, concerts_ = true, mingles_ = true, sound_ = false;
     Speaker speaker_;
     Ears ears_;
     senses::Load load_;
@@ -125,6 +129,10 @@ private:
     int questions_ = 0;  // combien de fois on a déjà demandé à danser, quand il est arrivé
     std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
     std::vector<grib::Neighbour> neighbours_;
+    std::vector<HWND> around_;       // les fenêtres des compagnons, la sienne comprise
+    HWND mate_ = nullptr;            // la fenêtre de celui avec qui il fait quelque chose
+    grib::Note told_;
+    std::int64_t nextMates_ = 0;
     core::Box seat_;                 // la fenêtre où il est
     grib::App app_ = grib::App::None;
     std::int64_t nextScan_ = 0, nextApp_ = 0, ridingUntil_ = 0, studyEnd_ = 0;
