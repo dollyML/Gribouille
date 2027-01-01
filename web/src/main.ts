@@ -1,12 +1,14 @@
 import '@fontsource-variable/shantell-sans/full.css';
 import './style.css';
+import { startEngine } from './engine/engine';
 import { lang, setLang, t } from './i18n';
 import { categories, chooseHow, genre, genres, searchPage } from './pages/characters';
 import { home } from './pages/home';
 import { namePage, readyPage } from './pages/make';
-import { cameraPage, choosePhoto, clothesPage, framePage } from './pages/photo';
+import { cameraPage, choosePhoto, framePage } from './pages/photo';
 import { REPOSITORY } from './pages/parts';
 import { privacyPage } from './pages/privacy';
+import { workshop } from './pages/workshop';
 import { type Page, type PageMaker, currentPath, link } from './router';
 import { h } from './ui/dom';
 import { icon } from './ui/icons';
@@ -17,7 +19,7 @@ const ROUTES: Record<string, PageMaker> = {
   photo: choosePhoto,
   camera: cameraPage,
   cadrer: framePage,
-  habits: clothesPage,
+  atelier: workshop,
   personnages: chooseHow,
   chercher: searchPage,
   categories: (args) => (args[1] ? genre(args) : args[0] ? genres(args) : categories(args)),
@@ -61,5 +63,11 @@ function render(moveFocus: boolean): void {
   }
 }
 
-addEventListener('hashchange', () => render(true));
-void document.fonts.load('750 20px "Shantell Sans Variable"').finally(() => render(false));
+try {
+  await Promise.all([startEngine(), document.fonts.load('750 20px "Shantell Sans Variable"').catch(() => {})]);
+  render(false);
+  addEventListener('hashchange', () => render(true));
+} catch (error) {
+  console.error(error);
+  app.replaceChildren(h('main', {}, h('h1', {}, t.noEngine), h('p', { class: 'lead' }, t.noEngineText), h('button', { class: 'button main', type: 'button', onclick: () => location.reload() }, t.tryAgain)));
+}

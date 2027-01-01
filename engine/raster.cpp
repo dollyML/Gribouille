@@ -116,39 +116,42 @@ Raster::Area Raster::cover(const std::vector<Pt>& shape, std::vector<float>& out
     return area;
 }
 
-// Un trait : chaque pixel prend la couverture du segment le plus proche. Les coudes restent ronds et réguliers.
-Raster::Area Raster::coverLine(const std::vector<Pt>& line, bool closed, const std::vector<float>& widths, float grow,
-                               std::vector<float>& out) {
+// Un trait : chaque pixel retient sa distance au bord du segment le plus proche (négative à l'intérieur).
+// Une seule passe donne ainsi le trait et le blanc autour. Les coudes restent ronds et réguliers.
+Raster::Area Raster::distance(const std::vector<Pt>& line, bool closed, const std::vector<float>& widths, float grow,
+                              std::vector<float>& out) {
     float widest = 0;
     for (float w : widths) widest = std::max(widest, w);
     const Area area = bounds(line, widest / 2 + grow + 1);
     if (area.empty()) return {};
     for (int y = area.top; y < area.bottom; ++y)
-        std::fill_n(out.begin() + y * width_ + area.left, area.right - area.left, 0.f);
+        std::fill_n(out.begin() + y * width_ + area.left, area.right - area.left, 1e6f);
     const std::size_t n = line.size();
-    for (std::size_t i = 0; i < (closed ? n : std::max<std::size_t>(1, n - 1)); ++i) {
-        const Pt a = line[i], b = line[(i + 1) % n];
-        const float wa = widths[i % widths.size()] / 2 + grow, wb = widths[(i + 1) % n % widths.size()] / 2 + grow;
-        const float reach = std::max(wa, wb) + 1;
+    const auto widthAt = [&](std::size_t i) { return widths[i % widths.size()] / 2; };
+    std::size_t from = 0;
+    for (std::size_t i = 1; i <= (closed ? n : std::max<std::size_t>(1, n - 1)); ++i) {
+        const Pt a = line[from % n], b = line[i % n];
+        const float dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
+        // Des points plus serrés qu'un pixel n'ajoutent rien.
+        if (len2 < 1.2f && i < (closed ? n : n - 1)) continue;
+        const float wa = widthAt(from % n), wb = widthAt(i % n);
+        from = i;
+        const float reach = std::max(wa, wb) + grow + 1, inverse = len2 > 0 ? 1 / len2 : 0;
         const int x0 = std::max(area.left, int(std::floor(std::min(a.x, b.x) - reach)));
         const int x1 = std::min(area.right, int(std::ceil(std::max(a.x, b.x) + reach)));
         const int y0 = std::max(area.top, int(std::floor(std::min(a.y, b.y) - reach)));
         const int y1 = std::min(area.bottom, int(std::ceil(std::max(a.y, b.y) + reach)));
-        const float dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
         for (int y = y0; y < y1; ++y) {
             float* row = &out[std::size_t(y) * width_];
+            const float py = float(y) + 0.5f - a.y;
             for (int x = x0; x < x1; ++x) {
-                const float px = float(x) + 0.5f - a.x, py = float(y) + 0.5f - a.y;
-                const float t = len2 > 0 ? std::clamp((px * dx + py * dy) / len2, 0.f, 1.f) : 0.f;
+                const float px = float(x) + 0.5f - a.x;
+                const float t = std::min(1.f, std::max(0.f, (px * dx + py * dy) * inverse));
                 const float ex = px - dx * t, ey = py - dy * t;
                 const float half = wa + (wb - wa) * t;
-                const float far = half + 0.5f;
-                const float d2 = ex * ex + ey * ey;
-                if (d2 >= far * far) continue;
                 // Un trait plus fin qu'un pixel pâlit au lieu de disparaître.
-                const float c = half >= 0.5f ? std::min(1.f, far - std::sqrt(d2))
-                                             : std::max(0.f, 1 - std::sqrt(d2)) * half * 2;
-                row[x] = std::max(row[x], c);
+                const float away = std::sqrt(ex * ex + ey * ey) - half + std::max(0.f, 0.5f - half);
+                row[x] = std::min(row[x], away);
             }
         }
     }
@@ -189,14 +192,17 @@ void Raster::fillOutside(const std::vector<Pt>& shape, const std::vector<Pt>& li
 
 void Raster::stroke(const std::vector<Pt>& line, bool closed, const std::vector<float>& widths, Color color) {
     if (line.empty() || !color.visible()) return;
-    blend(coverLine(line, closed, widths, 0, scratch_), scratch_, color);
-    if (halo_ <= 0 || !haloOn_ || !clips_.empty()) return;
-    const Area area = coverLine(line, closed, widths, halo_, scratch_);
-    for (int y = area.top; y < area.bottom; ++y)
-        for (int x = area.left; x < area.right; ++x) {
-            const std::size_t at = std::size_t(y) * width_ + x;
-            haloMask_[at] = std::max(haloMask_[at], scratch_[at] * color.a);
+    const bool white = halo_ > 0 && haloOn_ && clips_.empty();
+    const Area area = distance(line, closed, widths, white ? halo_ : 0, scratch_);
+    for (int y = area.top; y < area.bottom; ++y) {
+        float* row = &scratch_[std::size_t(y) * width_];
+        if (white) {
+            float* mask = &haloMask_[std::size_t(y) * width_];
+            for (int x = area.left; x < area.right; ++x) mask[x] = std::max(mask[x], std::min(1.f, std::max(0.f, 0.5f + halo_ - row[x])) * color.a);
         }
+        for (int x = area.left; x < area.right; ++x) row[x] = std::min(1.f, std::max(0.f, 0.5f - row[x]));
+    }
+    blend(area, scratch_, color);
 }
 
 void Raster::pushClip(const std::vector<Pt>& shape) {
@@ -248,8 +254,24 @@ void Raster::picture(const Picture& picture, const Matrix& m, float alpha) {
             if (sum[3] * k <= 0.002f) continue;
             float* p = &pixels_[at * 4];
             for (int i = 0; i < 4; ++i) p[i] = p[i] * (1 - sum[3] * k) + sum[i] * k;
+            edge_.push_back({x, y, sum[3] * k});
         }
     }
+    // Le blanc autour d'une photo suit son contour : chaque point du bord en dépose un petit rond.
+    const int reach = halo_ > 0 && haloOn_ && !clip ? int(std::ceil(halo_ + 1)) : 0;
+    for (const Dot& dot : edge_) {
+        if (!reach) break;
+        const auto solid = [&](int x, int y) { return x >= 0 && y >= 0 && x < width_ && y < height_ && pixels_[(std::size_t(y) * width_ + x) * 4 + 3] > 0.9f; };
+        if (dot.a < 0.5f || (solid(dot.x - 1, dot.y) && solid(dot.x + 1, dot.y) && solid(dot.x, dot.y - 1) && solid(dot.x, dot.y + 1))) continue;
+        for (int dy = -reach; dy <= reach; ++dy)
+            for (int dx = -reach; dx <= reach; ++dx) {
+                const int x = dot.x + dx, y = dot.y + dy;
+                if (x < 0 || y < 0 || x >= width_ || y >= height_) continue;
+                float& mask = haloMask_[std::size_t(y) * width_ + x];
+                mask = std::max(mask, std::clamp(halo_ + 0.5f - std::hypot(float(dx), float(dy)), 0.f, 1.f) * alpha);
+            }
+    }
+    edge_.clear();
 }
 
 void Raster::write(std::uint8_t* out, bool bgra, bool premultiplied) const {

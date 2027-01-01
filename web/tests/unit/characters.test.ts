@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, CHARACTERS, inGenre } from '../../src/data/characters';
-import { CLOTHES, COLORS, dress } from '../../src/data/clothes';
 import { search } from '../../src/data/search';
+import { OUTFITS, PALETTES, TABS, outfitIn, randomParts } from '../../src/data/wardrobe';
+import { engineText, readParts, writeParts } from '../../src/look';
 
 describe('personnages', () => {
   it('ont tous une adresse différente', () => {
@@ -45,11 +46,40 @@ describe('recherche', () => {
   });
 });
 
-describe('vêtements', () => {
-  it('gardent toujours deux couleurs distinctes', () => {
-    for (const clothes of CLOTHES) for (const { value } of COLORS) {
-      const [, main, second] = dress(clothes, value).outfit;
-      expect(main).not.toBe(second);
+describe('apparence', () => {
+  it('se relit comme elle a été écrite', () => {
+    const text = 'skin=fbdcc4;hair=spiky,3f3566;hat=band,e5243b,ffffff;mark=freckles;mark=star,ffd23e;top=jersey,ffffff,e5243b;number=7';
+    expect(writeParts(readParts(text))).toBe(text);
+  });
+  it('ignore ce qui ne veut rien dire', () => {
+    expect(writeParts(readParts('skin=fbdcc4;hair=<b>;bidule=1;hat=cap,rouge;;=;top'))).toBe('skin=fbdcc4');
+  });
+  it('garde trois petits détails au plus', () => expect(readParts('mark=a;mark=b;mark=c;mark=d').mark).toHaveLength(3));
+  it('des personnages est bien écrite', () => {
+    for (const { id, look } of CHARACTERS) expect(writeParts(readParts(look.text)).split(';').sort(), id).toEqual(look.text.split(';').sort());
+  });
+  it('donne la place des yeux sur une photo', () => {
+    const photo = { image: null as never, skin: '#fbdcc4', eyes: [{ x: 0.25, y: 0.5 }, { x: 1.2, y: -1 }] };
+    expect(engineText({ text: 'skin=fbdcc4', photo })).toBe('skin=fbdcc4;photo=2500,5000,9999,0000');
+  });
+});
+
+describe('atelier', () => {
+  it('les tenues gardent toujours deux couleurs distinctes', () => {
+    for (const outfit of OUTFITS) for (const { value } of PALETTES.cloth) {
+      const { top } = readParts(outfitIn(outfit, value));
+      expect(top, outfit.id).toBeDefined();
+      expect(top![1], `${outfit.id} ${value}`).not.toBe(top![2]);
+    }
+  });
+  it('les options ont chacune un style différent', () => {
+    for (const group of TABS.flatMap((tab) => tab.groups)) expect(new Set(group.options.map((o) => o.style)).size).toBe(group.options.length);
+  });
+  it('le hasard donne toujours quelqu’un d’habillé', () => {
+    for (let i = 0; i < 300; i++) {
+      const parts = randomParts();
+      expect(readParts(writeParts(parts))).toEqual(parts);
+      expect(parts.body ?? (parts.top && parts.shoes)).toBeTruthy();
     }
   });
 });

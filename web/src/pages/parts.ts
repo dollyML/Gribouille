@@ -1,8 +1,8 @@
 import type { Character } from '../data/characters';
-import type { Look } from '../draw/look';
+import type { Look } from '../look';
 import { tr } from '../i18n';
 import { link } from '../router';
-import { Actor } from '../ui/actor';
+import { Thumb } from '../ui/actor';
 import { h } from '../ui/dom';
 import { sketch } from '../ui/sketch';
 
@@ -20,12 +20,12 @@ export function choice(props: { href?: string; onclick?: () => void; color: stri
 
 /** Carte dont le compagnon salue quand on s'approche. */
 export function petChoice(props: { href: string; color: string; look: Look; title: string; text?: string; big?: boolean }): HTMLElement {
-  const actor = new Actor({ look: props.look, still: true });
-  const card = choice({ ...props, picture: actor.canvas });
+  const thumb = new Thumb(props.look);
+  const card = choice({ ...props, picture: thumb.canvas });
   card.classList.add('pet-choice');
   for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']] as const) {
-    card.addEventListener(on, () => actor.wake(true));
-    card.addEventListener(off, () => actor.wake(false));
+    card.addEventListener(on, () => thumb.wake(true));
+    card.addEventListener(off, () => thumb.wake(false));
   }
   return card;
 }

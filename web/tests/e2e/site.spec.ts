@@ -25,19 +25,19 @@ async function picture(page: Page): Promise<{ name: string; mimeType: string; bu
   return { name: 'carre.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
 }
 
-async function checkFile(page: Page, click: () => Promise<void>, name: string, file: string): Promise<Buffer> {
+async function checkFile(page: Page, click: () => Promise<void>, name: string, file: string, nature = 'surprise', photo = false): Promise<Buffer> {
   const [download] = await Promise.all([page.waitForEvent('download'), click()]);
   expect(download.suggestedFilename()).toBe(file);
   const path = await download.path();
   const reader = resolve(import.meta.dirname, '../../../build/tests/read_payload');
-  if (existsSync(reader)) expect(execFileSync(reader, [path], { encoding: 'utf8' })).toMatch(new RegExp(`^${name} 12 \\d{4,}\n$`));
+  if (existsSync(reader)) expect(execFileSync(reader, [path], { encoding: 'utf8' })).toMatch(new RegExp(`^${name} fr ${nature} \\S*skin=\\S+ ${photo ? '\\d{3,}' : '0'}\n$`));
   const bytes = readFileSync(path);
   expect(bytes.subarray(-8).toString()).toBe('GRIBOUI1');
   return bytes;
 }
 
-async function checkExe(page: Page, click: () => Promise<void>, name: string, file: string): Promise<void> {
-  expect((await checkFile(page, click, name, file)).subarray(0, 2).toString()).toBe('MZ');
+async function checkExe(page: Page, click: () => Promise<void>, name: string, file: string, nature?: string, photo?: boolean): Promise<void> {
+  expect((await checkFile(page, click, name, file, nature, photo)).subarray(0, 2).toString()).toBe('MZ');
 }
 
 test('un personnage : catégories, genre, nom, téléchargement', async ({ page }) => {
@@ -49,10 +49,12 @@ test('un personnage : catégories, genre, nom, téléchargement', async ({ page 
   await page.getByRole('link', { name: 'Zacharie' }).click();
   await expect(page.getByLabel('Son nom')).toHaveValue('Zacharie');
   await page.getByLabel('Son nom').fill('Zoé');
-  await checkExe(page, () => page.getByRole('button', { name: 'Fabriquer' }).click(), 'Zoé', 'Zoe.exe');
+  await page.getByRole('radio', { name: 'Timide' }).check();
+  await checkExe(page, () => page.getByRole('button', { name: 'Fabriquer' }).click(), 'Zoé', 'Zoe.exe', 'shy');
   await expect(page.getByRole('heading', { name: 'Zoé est prêt !' })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel('Son nom')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Timide' })).toBeChecked();
 });
 
 test('avec l’application du Store : l’installer, puis recevoir son fichier', async ({ page, context }) => {
@@ -98,20 +100,87 @@ test('le navigateur empêche tout envoi ailleurs que vers le site', async ({ pag
   expect(sent).toBe(false);
 });
 
-test('une caresse le réjouit', async ({ page }) => {
+/** Où il est dans la page, au milieu de son visage. */
+async function face(page: Page): Promise<{ x: number; y: number }> {
+  const box = (await page.locator('.stage').boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height - 125 };
+}
+
+test('une caresse le réjouit, des clics le fâchent', async ({ page }) => {
   await page.goto('#/nom/anime-kiro');
-  const pet = page.locator('.big-pet');
-  await page.waitForTimeout(4000); // il se dessine, puis salue
-  const box = (await pet.boundingBox())!;
-  const pink = () => pet.evaluate((c: HTMLCanvasElement) => {
-    const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
-    let n = 0;
-    for (let i = 0; i < data.length; i += 4) if (data[i] === 0xff && data[i + 1] === 0x6f && data[i + 2] === 0x91) n++;
-    return n;
-  });
-  expect(await pink()).toBe(0);
-  for (let i = 0; i < 5; i++) for (const part of [0.35, 0.5, 0.65, 0.5]) await page.mouse.move(box.x + box.width * part, box.y + box.height / 2);
-  await expect.poll(pink).toBeGreaterThan(20);
+  const says = page.locator('.says');
+  await expect(says).toHaveClass(/on/, { timeout: 10_000 }); // il se dessine, puis salue
+  await expect(says).not.toHaveClass(/on/, { timeout: 10_000 });
+  const { x, y } = await face(page);
+  for (let i = 0; i < 8; i++) for (const dx of [-25, 0, 25, 0]) await page.mouse.move(x + dx, y);
+  await expect(says).toHaveText(/Hihi|Encore|doux/, { timeout: 10_000 });
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(250);
+  }
+  await expect(says).toHaveText(/Hé|Aïe|chatouille|Arrête|Encore \?|boude|Hmpf/, { timeout: 10_000 });
+});
+
+test('sur l’accueil, il réagit à la météo et à la batterie', async ({ page }) => {
+  await page.goto('');
+  const night = page.getByRole('button', { name: 'Nuit glaciale' });
+  await night.click();
+  await expect(night).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'night');
+  await expect(page.locator('.clock')).toHaveText(/23/);
+  await page.getByRole('button', { name: 'Batterie faible' }).click();
+  await expect(page.locator('.battery')).toBeVisible();
+  await expect(page.locator('.says')).toHaveText(/chargeur|batterie/, { timeout: 15_000 });
+  await night.click();
+  await expect(page.locator('.desk')).toHaveAttribute('data-sky', 'plain');
+});
+
+test('l’atelier : choisir, annuler, retrouver son avatar, le recevoir', async ({ page }) => {
+  await page.goto('#/atelier/skin=fbdcc4;hair=short,5b3a29;top=tee,ff7a3d,fff3c9;bottom=jeans,4a63a8;shoes=sneakers,ffffff');
+  await page.getByRole('tab', { name: 'Cheveux' }).click();
+  await page.getByRole('radio', { name: 'Afro' }).check();
+  await page.getByRole('radiogroup', { name: 'Couleur 1' }).getByRole('radio', { name: 'Violet' }).check();
+  await expect(page).toHaveURL(/hair=afro,9a7af0/);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page).toHaveURL(/hair=afro,5b3a29/);
+  await expect(page.getByRole('radio', { name: 'Afro' })).toBeChecked();
+  await page.getByRole('tab', { name: 'Chapeaux' }).click();
+  await page.getByRole('radio', { name: 'Bandana' }).check();
+  await page.getByRole('tab', { name: 'Hauts' }).click();
+  await page.getByRole('radio', { name: 'Maillot' }).check();
+  await page.getByLabel('Numéro du maillot').fill('27');
+  await expect(page).toHaveURL(/number=27/);
+  await page.reload();
+  await expect(page.getByLabel('Numéro du maillot')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Hauts' }).click();
+  await expect(page.getByLabel('Numéro du maillot')).toHaveValue('27');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByLabel('Son nom')).toHaveValue('Gribouille');
+  await checkExe(page, () => page.getByRole('button', { name: 'Fabriquer' }).click(), 'Gribouille', 'Gribouille.exe');
+});
+
+test('dans l’atelier, un robot n’a ni cheveux ni chemise', async ({ page }) => {
+  await page.goto('#/atelier');
+  await page.getByRole('tab', { name: 'Qui ?' }).click();
+  await page.getByRole('radio', { name: 'Robot' }).check();
+  await expect(page.getByRole('tab', { name: 'Cheveux' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Hauts' })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Humain' }).check();
+  await expect(page.getByRole('tab', { name: 'Cheveux' })).toBeVisible();
+});
+
+test('un personnage peut changer de style', async ({ page }) => {
+  await page.goto('#/nom/anime-kiro');
+  await page.getByRole('button', { name: 'Changer son style' }).click();
+  await expect(page).toHaveURL(/atelier\/skin=f3c9a5.*hair=spiky/);
+  await expect(page.getByRole('heading', { name: 'Crée ton compagnon' })).toBeVisible();
+});
+
+test('si le moteur ne charge pas, on propose de réessayer', async ({ page }) => {
+  await page.route('**/*.wasm', (route) => route.abort());
+  await page.goto('');
+  await expect(page.getByRole('heading', { name: 'Gribouille n’a pas pu sortir ses crayons' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Réessayer' })).toBeVisible();
 });
 
 test('tout se fait au clavier', async ({ page }) => {
@@ -150,8 +219,10 @@ test('une photo sans visage se cadre à la main', async ({ page }) => {
   await page.getByRole('button', { name: 'C’est bon' }).click();
   await page.getByRole('radio', { name: 'Astronaute' }).check();
   await page.getByRole('radio', { name: 'Violet' }).check();
+  await expect(page.getByRole('radio', { name: 'Astronaute' })).toBeChecked();
+  await expect(page.getByRole('tab', { name: 'Cheveux' })).toHaveCount(0); // ce sont ceux de la photo
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await checkExe(page, () => page.getByRole('button', { name: 'Fabriquer' }).click(), 'Mini-moi', 'Mini-moi.exe');
+  await checkExe(page, () => page.getByRole('button', { name: 'Fabriquer' }).click(), 'Mini-moi', 'Mini-moi.exe', 'surprise', true);
 });
 
 test('un fichier qui n’est pas une image est refusé gentiment', async ({ page }) => {
@@ -187,7 +258,7 @@ test('une coupure pendant la fabrication se répare en réessayant', async ({ pa
 
 for (const [from, to] of [
   ['pret/photo/Moi', 'photo'],
-  ['habits', 'photo'],
+  ['atelier/photo', 'photo'],
   ['cadrer', 'photo'],
   ['nom/personne', 'personnages'],
   ['categories/foot/atlantide', 'categories/foot'],
@@ -207,15 +278,15 @@ test.describe('sur un téléphone', () => {
     await page.goto('#/nom/anime-kiro');
     await page.getByRole('button', { name: 'Fabriquer' }).tap();
     await expect(page.getByRole('heading', { name: 'Kiro t’attend sur ton PC' })).toBeVisible();
-    await expect(page.getByLabel('Copier le lien').first()).toHaveValue(/#\/nom\/anime-kiro\/Kiro$/);
+    await expect(page.getByLabel('Copier le lien').first()).toHaveValue(/#\/nom\/anime-kiro\/Kiro\/surprise$/);
   });
 
   test('rien ne dépasse de l’écran, dans les deux langues', async ({ page }) => {
-    for (const path of ['', 'photo', 'personnages', 'chercher', 'categories', 'categories/foot', 'categories/cinema/fantasy', 'nom/cinema-professeur-kart', 'pret/cinema-professeur-kart/Professeur', 'confidentialite']) {
+    for (const path of ['', 'photo', 'personnages', 'chercher', 'categories', 'categories/foot', 'categories/cinema/fantasy', 'atelier/body=cat;skin=f29a4a', 'nom/cinema-professeur-kart', 'pret/cinema-professeur-kart/Professeur', 'confidentialite']) {
       await page.goto(`#/${path}`);
       for (let i = 0; i < 2; i++) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg')).map((el) => el.className));
+        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, .chips, .tabs')).map((el) => el.className));
         expect(wide, path).toEqual([]);
         await page.locator('.lang').click();
       }

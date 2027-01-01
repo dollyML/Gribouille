@@ -1,9 +1,7 @@
-import { t, tr } from '../i18n';
-import { CLOTHES, COLORS, dress } from '../data/clothes';
+import { t } from '../i18n';
 import { type Face, type Framing, OVAL, cutHead, cutOval, findFace, loadVision, openPhoto } from '../photo/vision';
 import { type PageMaker, go, link } from '../router';
-import { photoLook, state } from '../state';
-import { Actor } from '../ui/actor';
+import { FIRST_CLOTHES, state } from '../state';
 import { h } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { sketch } from '../ui/sketch';
@@ -39,8 +37,8 @@ async function receive(source: Blob | HTMLCanvasElement, host: HTMLElement, retr
     console.warn(error);
   }
   if (stale()) return;
-  state.photo = { canvas, face, head, framing: null, clothes: state.photo?.clothes ?? 0, color: state.photo?.color ?? 4 };
-  go(head ? 'habits' : 'cadrer');
+  state.photo = { canvas, face, head, framing: null, clothes: state.photo?.clothes ?? FIRST_CLOTHES };
+  go(head ? 'atelier/photo' : 'cadrer');
 }
 
 export const choosePhoto: PageMaker = () => {
@@ -211,48 +209,7 @@ export const framePage: PageMaker = () => {
       h('div', { class: 'actions' }, button(t.smaller, () => change(0, 0, 1.15)), button(t.bigger, () => change(0, 0, 1 / 1.15)), button(t.done, () => {
         photo.framing = { ...framing };
         photo.head = cutOval(canvas, framing, face);
-        go('habits');
+        go('atelier/photo');
       }, 'main'))),
-  };
-};
-
-export const clothesPage: PageMaker = () => {
-  const { photo } = state;
-  if (!photo?.head) return photo ? 'cadrer' : 'photo';
-  const pet = new Actor({ look: photoLook()!, reveal: true, clickable: true });
-  pet.canvas.classList.add('big-pet');
-  const thumbs = CLOTHES.map(() => new Actor({ look: photoLook()!, still: true }));
-  const headless = photo.head;
-  const refresh = () => {
-    pet.setLook(photoLook()!);
-    thumbs.forEach((thumb, i) => thumb.setLook({ skin: headless.skin, photo: headless, ...dress(CLOTHES[i]!, COLORS[photo.color]!.value) }));
-  };
-  const radio = (group: string, checked: boolean, label: string, onchange: () => void, content: Node, kind: string) => {
-    const input = h('input', { type: 'radio', name: group, checked, 'aria-label': label, onchange });
-    return h('label', { class: kind }, input, content);
-  };
-  const clothes = CLOTHES.map((c, i) =>
-    radio('clothes', i === photo.clothes, tr(c.name), () => {
-      photo.clothes = i;
-      refresh();
-      pet.play('hello');
-    }, sketch(h('span', { class: 'cloth-card' }, thumbs[i]!.canvas, h('span', {}, tr(c.name)))), 'cloth'),
-  );
-  const colors = COLORS.map((c, i) =>
-    radio('color', i === photo.color, tr(c.name), () => {
-      photo.color = i;
-      refresh();
-    }, sketch(h('span', { class: 'swatch', style: `--marker:${c.value}` }), { radius: 14 }), 'color'),
-  );
-  refresh();
-  return {
-    back: 'photo',
-    el: h('div', { class: 'studio' },
-      h('div', { class: 'studio-pet' }, pet.canvas, button(t.reframe, () => go('cadrer'))),
-      h('div', { class: 'studio-form' }, heading(t.chooseClothes),
-        h('div', { class: 'clothes', role: 'radiogroup', 'aria-label': t.chooseClothes }, ...clothes),
-        h('h2', {}, t.chooseColor),
-        h('div', { class: 'colors', role: 'radiogroup', 'aria-label': t.chooseColor }, ...colors),
-        h('div', { class: 'actions end' }, button(t.next, () => go('nom/photo'), 'main')))),
   };
 };

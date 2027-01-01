@@ -38,6 +38,19 @@ const icons = {
     const boxes: [number, number, string][] = [[12, 12, c], [54, 12, '#ffffff'], [12, 52, '#ffffff'], [54, 52, c]];
     for (const [x, y, fill] of boxes) p.draw(roundRect(x, y, 34, 32, 6), { fill });
   },
+  brush(p: Pen, c: string) {
+    // Un bonhomme en patron, à découper et à habiller.
+    p.draw(roundRect(16, 54, 34, 34, 6), { fill: c });
+    p.draw(ellipse(33, 32, 17), { fill: '#ffffff' });
+    p.draw(ellipse(27, 32, 2.4), { fill: INK });
+    p.draw(ellipse(39, 32, 2.4), { fill: INK });
+    p.draw(curve([[27, 39], [33, 43], [39, 39]]), { width: 3 });
+    p.at(70, 46, 0.5, 1, 1, () => {
+      p.draw(roundRect(-6, -40, 12, 48, 5), { fill: '#ffd95c' });
+      p.draw(roundRect(-8, 6, 16, 11, 2), { fill: '#c9ced9' });
+      p.draw(blob([[-8, 17], [8, 17], [9, 28], [0, 42], [-9, 28]]), { fill: '#ff9db5' });
+    });
+  },
   back(p: Pen) {
     p.draw(curve([[84, 50], [20, 50]]), { width: 9 });
     p.draw(curve([[44, 22], [17, 50], [44, 78]]), { width: 9 });

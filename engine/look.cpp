@@ -34,11 +34,26 @@ int readNumber(std::string_view text) {
     return value;
 }
 
+// La couleur que chaque chose a d'habitude, quand le texte n'en donne pas.
+Color natural(std::uint32_t kind) {
+    switch (kind) {
+        case key("medal"): case key("bell"): case key("chain"): case key("trophy"): case key("trumpet"): case key("crown"): case key("halo"): case key("wand"): return rgb(0xffd23e);
+        case key("necklace"): case key("coffee"): case key("wings"): case key("chef"): return rgb(0xffffff);
+        case key("guitar"): case key("violin"): return rgb(0xb5622a);
+        case key("teddy"): return rgb(0xc98a54);
+        case key("flower"): case key("flowers"): case key("flowercrown"): return rgb(0xff8fc0);
+        case key("book"): case key("popcorn"): case key("brush"): case key("balloon"): case key("record"): case key("scarf"): case key("bowtie"): case key("tie"): case key("bandana"): return rgb(0xe5243b);
+        case key("mic"): case key("pad"): case key("camera"): case key("phone"): case key("lamp"): case key("mask"): case key("batwings"): return rgb(0x4b4f5c);
+        default: return Item::kDefaultMain;
+    }
+}
+
 Item readItem(std::string_view text) {
     Item item;
     const std::string_view name = cut(text, ',');
     if (name.empty() || name == "none") return item;
     item.kind = key(name);
+    item.main = natural(item.kind);
     readColor(cut(text, ','), item.main);
     item.second = shade(item.main, 0.6f);
     readColor(cut(text, ','), item.second);

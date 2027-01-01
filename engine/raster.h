@@ -64,8 +64,7 @@ private:
         bool empty() const { return left >= right || top >= bottom; }
     };
     Area cover(const std::vector<Pt>& shape, std::vector<float>& out);
-    Area coverLine(const std::vector<Pt>& line, bool closed, const std::vector<float>& widths, float grow,
-                   std::vector<float>& out);
+    Area distance(const std::vector<Pt>& line, bool closed, const std::vector<float>& widths, float grow, std::vector<float>& out);
     void blend(const Area& area, std::vector<float>& coverage, Color color);
     Area bounds(const std::vector<Pt>& shape, float margin) const;
 
@@ -76,6 +75,11 @@ private:
     std::vector<float> haloMask_;
     std::vector<float> scratch_, scratch2_;
     std::vector<std::vector<float>> clips_;
+    struct Dot {
+        int x, y;
+        float a;
+    };
+    std::vector<Dot> edge_;
 };
 
 }  // namespace grib

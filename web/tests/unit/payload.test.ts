@@ -3,10 +3,9 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fileName } from '../../src/exe/build';
+import { fileName, manifest } from '../../src/exe/build';
 import { ICON_SIZES, findIcon, writeIcon } from '../../src/exe/icon';
 import { appendPayload, crc32 } from '../../src/exe/payload';
-import { Caress } from '../../src/ui/caress';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -25,12 +24,13 @@ describe('données ajoutées au .exe', () => {
   const reader = resolve(import.meta.dirname, '../../../build/tests/read_payload');
   it.skipIf(!existsSync(reader))('se relit en C++', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'gribouille-')), 'essai.exe');
-    const manifest = 'id=abc\nname=Zoé\ncell=140,150,2\nsleep=300000,30000\nanim=idle,24,8,12,10,20,200,280\n';
-    writeFileSync(file, appendPayload(bytes('MZ'), new Map([['manifest', bytes(manifest)], ['anim:idle', bytes('png')]])));
-    expect(execFileSync(reader, [file], { encoding: 'utf8' })).toBe('Zoé 1 3\n');
+    const text = manifest({ look: { text: 'skin=fbdcc4;hat=cap,e5243b' }, name: 'Zoé', nature: 'shy', lang: 'fr' }, 'abc');
+    const entries = new Map([['manifest', bytes(text)], ['photo', bytes('png')]]);
+    writeFileSync(file, appendPayload(bytes('MZ'), entries));
+    expect(execFileSync(reader, [file], { encoding: 'utf8' })).toBe('Zoé fr shy skin=fbdcc4;hat=cap,e5243b 3\n');
     // Sans programme devant, c'est le fichier que l'application du Store ouvre.
-    writeFileSync(file, appendPayload(new Uint8Array(), new Map([['manifest', bytes(manifest)], ['anim:idle', bytes('png')]])));
-    expect(execFileSync(reader, [file], { encoding: 'utf8' })).toBe('Zoé 1 3\n');
+    writeFileSync(file, appendPayload(new Uint8Array(), entries));
+    expect(execFileSync(reader, [file], { encoding: 'utf8' })).toBe('Zoé fr shy skin=fbdcc4;hat=cap,e5243b 3\n');
   });
 });
 
@@ -47,19 +47,6 @@ describe('icône', () => {
     expect(findIcon(exe, size)).toBe(-1);
   });
   it('connaît toutes les tailles du .exe', () => expect(ICON_SIZES).toEqual([256, 64, 48, 32, 16]));
-});
-
-describe('caresse', () => {
-  const caresses = (xs: number[], step: number) => {
-    const caress = new Caress();
-    return xs.filter((x, i) => caress.move(x, i * step)).length;
-  };
-  it('un va-et-vient compte', () => expect(caresses([40, 60, 80, 60, 40, 60, 80, 60, 40], 40)).toBe(1));
-  it('traverser, trembler ou traîner ne compte pas', () => {
-    expect(caresses([0, 20, 40, 60, 80, 100, 120, 140], 20)).toBe(0);
-    expect(caresses([40, 44, 40, 44, 40, 44, 40, 44, 40, 44], 20)).toBe(0);
-    expect(caresses([40, 80, 40, 80, 40, 80], 600)).toBe(0);
-  });
 });
 
 describe('nom du fichier', () => {

@@ -156,7 +156,14 @@ void drawPattern(Pen& pen, const Look& look, const Pose& pose) {
             for (Pt p : Pts{{-9, -22}, {3, -24}, {10, -15}, {-3, -14}, {-11, -7}, {5, -6}, {-2, 1}}) pen.draw(w(star(p.x, p.y, 3)), flat(second));
             seam({{0, -28}, {0, 6}}, shade(main, -0.3f), 1.3f);
             break;
-        case key("overalls"): case key("apron"):
+        case key("apron"):
+            seam({{-7, -19}, {-6, -31}}, main, 3), seam({{7, -19}, {6, -31}}, main, 3);
+            pen.draw(w(blob({{-9, -21}, {9, -21}, {12, -9}, {19, -3}, {21, 12}, {0, 14}, {-21, 12}, {-19, -3}, {-12, -9}})), inked(main, 0.12f, 1.8f));
+            seam({{-18, -4}, {0, -2}, {18, -4}}, shade(main, -0.35f), 2);
+            seam({{-19, 9}, {-9, 11}, {0, 10}, {9, 11}, {19, 9}}, second, 2.2f);
+            pen.draw(w(roundRect(-8, 0, 16, 7, 2.5f)), line(shade(main, -0.35f), 1.4f));
+            break;
+        case key("overalls"):
             pen.draw(band(-34, 8), flat(second));
             pen.draw(w(poly({{-8, -19}, {8, -19}, {10, -7}, {17, -5}, {17, 9}, {-17, 9}, {-17, -5}, {-10, -7}})), inked(main, 0.12f, 1.8f));
             seam({{-7, -19}, {-9, -31}}, main, 3.8f), seam({{7, -19}, {9, -31}}, main, 3.8f);

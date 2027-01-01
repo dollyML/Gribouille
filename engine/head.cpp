@@ -285,6 +285,9 @@ bool covering(const Item& hat) {
     return false;
 }
 
+// Sous un chapeau ou derrière des lunettes, les yeux de la grenouille descendent sur son visage.
+bool lowEyes(const Look& look) { return covering(look.hat) || look.glasses; }
+
 void hairBehind(const Face& f) {
     const Item& h = f.look.hair;
     Pen& pen = f.pen;
@@ -347,7 +350,10 @@ void hairBehind(const Face& f) {
                 pen.draw(swung(circle(s * 39.5f, 54, 4.2f), sway * 1.8f, 5), inked(tips, 0, 1.6f));
             }
             break;
-        case key("wild"): case key("saiyan"):
+        case key("saiyan"):  // tout pointe vers le ciel
+            pen.draw(poly({{2, -74}, {13, -50}, {29, -64}, {29, -42}, {46, -44}, {39, -24}, {51, -12}, {37, -6}, {36, 12}, {0, 12}, {-36, 12}, {-37, -6}, {-51, -12}, {-39, -24}, {-46, -44}, {-28, -42}, {-24, -62}, {-11, -50}}), fill);
+            break;
+        case key("wild"):
             pen.draw(poly({{0, -48}, {14, -37}, {30, -45}, {31, -29}, {49, -28}, {39, -11}, {53, 2}, {39, 8}, {46, 26}, {30, 23}, {0, 25}, {-30, 23}, {-46, 26}, {-39, 8}, {-53, 2}, {-39, -11}, {-49, -28}, {-31, -29}, {-30, -45}, {-14, -37}}), fill);
             break;
         case key("mullet"): pen.draw(swung(blob({{-30, 0}, {30, 0}, {36, 26}, {26, 42}, {12, 36}, {0, 43}, {-12, 36}, {-26, 42}, {-36, 26}}), sway, 0), fill); break;
@@ -419,11 +425,17 @@ void hairFront(const Face& f) {
             shine();
             streak({{10, -33}, {19, -20}, {27, -6}});
             return;
-        case key("bob"): case key("long"): case key("straight"):
+        case key("bob"): case key("straight"):
             front(cap({{25, -6}, {14, -10}, {0, -8}, {-14, -10}, {-25, -6}}, 1));
             for (float x : {-15.f, -3.f, 9.f}) strand({{x, -10}, {x * 1.02f, -19}}, dark, 1.8f);
             shine();
             streak({{16, -34}, {19, -22}, {18, -10}});
+            return;
+        case key("long"):  // la raie au milieu
+            front(cap({{28, 2}, {17, -14}, {0, -27}, {-17, -14}, {-28, 2}}, 1));
+            strand({{0, -27}, {0, -36}}, dark, 1.8f);
+            shine();
+            streak({{3, -35}, {16, -24}, {27, -5}});
             return;
         case key("princess"): case key("wavy"): front(cap({{27, 0}, {18, -14}, {4, -25}, {-12, -15}, {-27, -2}}, 1)); shine(); streak({{6, -36}, {18, -22}, {28, -4}}); return;
         case key("braids"): case key("braid"): case key("ponytail"): case key("highpony"): case key("lowbun"):
@@ -442,7 +454,13 @@ void hairFront(const Face& f) {
             front(cap({{20, -16}, {0, -21}, {-20, -16}}));
             for (float x : {-24.f, -14.f, -5.f, 5.f, 14.f, 24.f}) strand({{x, -13 - (24 - std::fabs(x)) * 0.25f}, {x * 0.7f, -35}}, light, 2);
             return;
-        case key("wild"): case key("saiyan"):
+        case key("saiyan"):
+            front(poly({{-36, 2}, {-37, -20}, {-27, -40}, {-12, -47}, {2, -55}, {14, -46}, {28, -39}, {37, -20}, {36, 2}, {27, -16}, {15, -12}, {7, -24}, {-2, -7}, {-9, -21}, {-19, -11}, {-28, -15}}));
+            strand({{-18, -26}, {-12, -38}, {-4, -45}}, light, 3);
+            strand({{16, -26}, {18, -34}, {24, -38}}, dark, 2);
+            streak({{8, -46}, {7, -34}, {4, -18}});
+            return;
+        case key("wild"):
             front(poly({{-36, 2}, {-35, -16}, {-25, -31}, {0, -39}, {25, -31}, {35, -16}, {36, 2}, {27, -14}, {20, -2}, {11, -15}, {3, -3}, {-6, -15}, {-14, -2}, {-21, -14}, {-28, 0}}));
             strand({{-20, -25}, {-9, -32}, {3, -34}}, light, 3);
             streak({{6, -38}, {5, -22}, {3, -6}});
@@ -605,7 +623,14 @@ void hatFront(const Face& f, float lift = 0) {
             case key("sunhat"): case key("straw"):
                 d(blob({{-27, -18}, {-24, -41}, {0, -47}, {24, -41}, {27, -18}}), fill);
                 d(poly({{-26, -27}, {26, -27}, {27, -18}, {-27, -18}}), inked(second, 0, 1.7f));
-                for (float y : {-34.f, -40.f}) seam({{-22, y}, {0, y - 3}, {22, y}}, shade(main, -0.22f), 1.4f);
+                if (hat.is("straw")) for (float y : {-34.f, -40.f}) seam({{-22, y}, {0, y - 3}, {22, y}}, shade(main, -0.22f), 1.4f);
+                else {
+                    // Une capeline : un grand bord qui ondule, et un nœud sur le ruban.
+                    pen.draw(f.hat(blob({{-56, -8}, {-44, -18}, {-24, -21}, {0, -22}, {24, -21}, {44, -18}, {56, -8}, {46, -3}, {32, -8}, {16, -3}, {0, -8}, {-16, -3}, {-32, -8}, {-46, -3}})), fill);
+                    for (float s : {-1.f, 1.f}) d(blob({{20, -24}, {20 + s * 10, -31}, {20 + s * 11, -18}}), inked(second, 0.14f, 1.8f));
+                    d(circle(20, -24, 2.6f), inked(shade(second, -0.15f), 0, 1.4f));
+                    break;
+                }
                 pen.draw(f.hat(blob({{-52, -15}, {-27, -20}, {0, -21}, {27, -20}, {52, -15}, {30, -9}, {0, -7}, {-30, -9}})), fill);
                 break;
             case key("beret"):
@@ -761,7 +786,7 @@ void animal(const Face& f) {
             round(25, -24, 8.5f, fur, true);
             break;
         }
-        case key("frog"): ears([](float s) { return circle(s * 17, -26, 12); }, none, fur, fur); break;
+        case key("frog"): if (!lowEyes(look)) ears([](float s) { return circle(s * 17, -26, 12); }, none, fur, fur); break;
         case key("unicorn"):
             pointed(0);
             pen.draw(f.hat(poly({{-7, -27}, {0, -62}, {7, -27}})), inked(kGold, 0.2f));
@@ -792,15 +817,16 @@ void animal(const Face& f) {
     if (kind == key("deer")) for (Pt q : Pts{{-9, -20}, {0, -24}, {9, -20}}) f.draw(circle(q.x, q.y, 2.2f), flat(light));
 
     if (kind == key("frog")) {
+        const float top = lowEyes(look) ? -4 : -26;
         for (float s : {-1.f, 1.f}) {
-            const float x = s * 17 + f.turn * 7;
-            pen.draw(circle(x, -26, 8.6f), {kPaper, kInk, 1.7f});
+            const float x = s * (top < -20 ? 17 : 13) + f.turn * 7;
+            pen.draw(circle(x, top, 8.6f), {kPaper, kInk, 1.7f});
             if (p.open * (1 - p.joy) < 0.25f) {
-                pen.draw(circle(x, -26, 9), inked(fur, 0.1f, 2));
-                pen.line({{x - 6, -25}, {x, p.joy > 0.3f ? -29.f : -22.f}, {x + 6, -25}}, kInk, 2.2f);
+                pen.draw(circle(x, top, 9), inked(fur, 0.1f, 2));
+                pen.line({{x - 6, top + 1}, {x, p.joy > 0.3f ? top - 3 : top + 4}, {x + 6, top + 1}}, kInk, 2.2f);
             } else {
-                pen.draw(circle(x + p.lookX * 3, -26 + p.lookY * 2.4f, 4.8f), flat(kInk));
-                pen.draw(circle(x + p.lookX * 3 + 1.5f, -28 + p.lookY * 2.4f, 1.6f), flat(kPaper));
+                pen.draw(circle(x + p.lookX * 3, top + p.lookY * 2.4f, 4.8f), flat(kInk));
+                pen.draw(circle(x + p.lookX * 3 + 1.5f, top - 2 + p.lookY * 2.4f, 1.6f), flat(kPaper));
             }
         }
         cheeks(f);
@@ -810,7 +836,7 @@ void animal(const Face& f) {
             else f.seam(m == Mouth::Grump || m == Mouth::Sad ? Pts{{-15, 12}, {0, 6}, {15, 12}} : m == Mouth::Sleep ? Pts{{-8, 8}, {8, 8}} : Pts{{-18, 4}, {0, 14}, {18, 4}}, kInk, 2.8f, 0.2f);
         });
         Face raised = f;
-        brows(raised, -30, 17);
+        brows(raised, lowEyes(look) ? -8 : -30, 17);
         return;
     }
     cheeks(f);
