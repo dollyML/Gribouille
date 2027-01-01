@@ -5,8 +5,7 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <audiopolicy.h>
-#include <ks.h>
-#include <ksmedia.h>
+#include <mmreg.h>
 
 #include <algorithm>
 #include <cmath>
@@ -18,12 +17,17 @@
 #include "com.h"
 #include "senses.h"
 
-namespace {
-
-// Le niveau du son, de 0 à 1. Absent des en-têtes de MinGW.
+// Le niveau du son, de 0 à 1. Absent des en-têtes de MinGW, et hors de l'espace anonyme, comme dans startup.cpp :
+// sans cela, le compilateur croit que personne ne le fournit et remplace l'appel par une erreur.
+namespace abi {
 struct Meter : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetPeakValue(float* peak) = 0;
 };
+}  // namespace abi
+
+namespace {
+
+using abi::Meter;
 constexpr IID kMeter{0xC02216F6, 0x8C67, 0x4B5B, {0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}};
 
 constexpr float kSilence = 0.004f;
@@ -37,10 +41,11 @@ public:
             FAILED(client_->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 2'000'000, 0, format_, nullptr)) ||
             FAILED(client_->GetService(__uuidof(IAudioCaptureClient), reinterpret_cast<void**>(&capture_))) || FAILED(client_->Start()))
             return;
-        bool isFloat = format_->wFormatTag == WAVE_FORMAT_IEEE_FLOAT;
-        if (format_->wFormatTag == WAVE_FORMAT_EXTENSIBLE) isFloat = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format_)->SubFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
+        // Le format étendu cache le vrai dans le premier nombre de son identifiant.
+        const bool extended = format_->wFormatTag == WAVE_FORMAT_EXTENSIBLE;
+        const DWORD kind = extended ? reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format_)->SubFormat.Data1 : format_->wFormatTag;
         bytes_ = format_->wBitsPerSample / 8;
-        float_ = isFloat && bytes_ == 4;
+        float_ = kind == WAVE_FORMAT_IEEE_FLOAT && bytes_ == 4;
         ready_ = format_->nChannels > 0 && (float_ || bytes_ == 2 || bytes_ == 3 || bytes_ == 4);
     }
     ~Loopback() {
