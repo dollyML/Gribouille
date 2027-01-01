@@ -2,7 +2,7 @@
 
 Un petit compagnon personnalisé qui vit sur ta barre de tâches Windows.
 
-Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar dans l'atelier. On télécharge ensuite un `.exe` : une figurine s'installe à côté de l'horloge, avec ses humeurs, son caractère et ses petites habitudes.
+Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar dans l'atelier. On télécharge ensuite un `.exe` : une figurine s'installe à côté de l'horloge. Elle grimpe sur les fenêtres, danse sur la musique, et devient une amie.
 
 **Le site : https://dollyml.github.io/Gribouille/**
 
@@ -13,6 +13,12 @@ Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar
 ![Kiro reçoit une caresse, mange un biscuit puis se fait attraper, filmé sur un vrai Windows](docs/demo.gif)
 
 - **Il vit.** Il balance les jambes, bâille, s'étire, suit la souris des yeux, s'assoit ou se lève, lit, dessine, jongle.
+- **Il grimpe sur les fenêtres.** Il monte par le côté, s'assoit au bord, s'accroche quand on déplace la fenêtre, et tombe si on la ferme.
+- **Il danse sur la musique de l'ordinateur.** Il demande d'abord la permission, puis trouve le rythme tout seul, quel que soit le lecteur. Son instrument suit aussi.
+- **Il fait comme nous.** On code, il code ; on dessine, il dessine ; on joue, il sort sa manette. Quand un appel arrive, il avertit, puis il se tait.
+- **Il étudie avec nous** pendant 15, 25 ou 50 minutes, et félicite à la fin.
+- **Il a des missions.** Trois par jour, une étoile chacune, et un album de 24 surprises à ouvrir : des tenues, des tours, des animaux.
+- **Il adopte un animal.** Il y en a douze, du chat au dragon. Chacun grandit, a son jeu et ses tours, et porte des milliers de looks.
 - **Il joue de la musique.** De temps en temps, pendant qu'on travaille, il sort sa guitare, son piano, ses tambours, sa flûte, son violon ou sa trompette. On choisit son instrument dans « Jouer », « Musique ». Ses mains suivent les vraies notes, et on ne l'entend que si on coche « Avec le son ».
 - **Il a ses humeurs.** Un clic l'agace, plusieurs le font bouder jusqu'à ce qu'on le console. Une caresse (passer et repasser la souris) le réjouit. Son caractère change sa façon de réagir : timide, énergique, paresseux ou dramatique.
 - **Il connaît la barre des tâches.** Après trois minutes sans personne, il part se promener. Au moindre mouvement de souris, il court vers le bord le plus proche et resurgit à sa place.
@@ -38,11 +44,22 @@ Il n'y a pas de serveur. Le `.exe` est fabriqué dans le navigateur, et la photo
 
 Le même programme est aussi une application pour le Microsoft Store, qui la signe gratuitement. Dans ce cas, le site donne seulement la description, dans un petit fichier `.gribouille` que l'application ouvre d'un double-clic. On peut voir cette voie sur [le site avec `?apercu`](https://dollyml.github.io/Gribouille/?apercu), et tout est expliqué dans [`store/`](store/README.md).
 
-Le cerveau (`engine/brain.cpp`) ne dépend pas de Windows : l'heure, la souris, la batterie et la météo lui sont données de l'extérieur, donc les tests simulent des journées entières instantanément.
+Le cerveau (`engine/brain.cpp`) ne dépend pas de Windows : l'heure, la souris, les fenêtres, la musique, la batterie et la météo lui sont données de l'extérieur, donc les tests simulent des journées entières instantanément.
+
+### Ce qu'il remarque, et comment
+
+| Il remarque | Comment | Ce qu'il ne fait pas |
+| --- | --- | --- |
+| Les fenêtres | Leur position et leur ordre, pour calculer les bords visibles où s'asseoir (`core/senses.cpp`) | Il ne lit ni leur titre ni leur contenu |
+| La musique | Cent fois par seconde, le son de l'ordinateur devient un seul nombre, « est-ce que ça tape ? ». L'écart qui se répète le plus donne le tempo (`engine/beat.cpp`) | Il n'enregistre rien et n'ouvre jamais le micro |
+| L'application de devant | Le nom du programme, comparé à une liste | Il ne regarde pas ce qu'on y fait |
+| Les appels | Une application d'appels qui fait du bruit, puis le programme qui se sert du micro (`win/ears.cpp`) | Il ne sait ni qui appelle ni ce qui se dit |
+
+Chacun s'éteint dans « Plus », « Réglages », « Ce qu'il remarque ». Rien n'est gardé ni envoyé.
 
 | Dossier | Contenu |
 | --- | --- |
-| `engine/` | Le moteur commun : dessin, poses, cerveau, sans aucun appel au système |
+| `engine/` | Le moteur commun : dessin, poses, cerveau, oreille, animaux, sans aucun appel au système |
 | `companion/` | Le programme Windows, en C++20 et Win32, sans bibliothèque externe |
 | `web/` | Le site, en TypeScript, sans framework |
 | `store/` | Le paquet, les textes et les essais pour le Microsoft Store |
@@ -73,6 +90,9 @@ cd web && npm test && npm run build && npm run e2e
 
 - Le `.exe` n'est pas signé (un certificat est payant) : Windows affiche un avertissement, et les PC où le Contrôle intelligent des applications est activé le refusent. C'est la raison de l'application du Microsoft Store.
 - Windows 10 et 11 seulement, en 64 bits.
+- Une fenêtre agrandie, ou collée en haut de l'écran, n'a pas de place où s'asseoir.
+- Un appel qui sonne dans un onglet du navigateur ne se remarque qu'une fois décroché, quand le micro s'ouvre.
+- Une application absente de la liste est ignorée : il continue simplement sa vie.
 
 ## Crédits
 
