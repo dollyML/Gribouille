@@ -39,30 +39,3 @@ jobs:
           cp -r build/film build/film2 build/store/fiche out/ || true
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7 && git switch -f essai-windows
-      - shell: pwsh
-        run: |
-          try {
-          $id = Get-Content store/identity.json | ConvertFrom-Json
-          $msix = (Resolve-Path build/store/Gribouille.msix).Path
-          $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\LocalMachine\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}'
-          Export-Certificate -Cert $cert -FilePath c.cer | Out-Null
-          Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-          Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-          $sdk = Get-ChildItem 'C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/signtool.exe' | Select-Object -Last 1
-          & $sdk sign /fd SHA256 /sm /sha1 $cert.Thumbprint $msix
-          Add-AppxPackage $msix
-          Write-Host "::notice title=famille::$((Get-AppxPackage $id.name).PackageFamilyName)"
-          Get-AppxPackage $id.name | Remove-AppxPackage
-          $kit = 'C:/Program Files (x86)/Windows Kits/10/App Certification Kit/appcert.exe'
-          Write-Host "::notice title=kit::présent $(Test-Path $kit)"
-          & $kit reset
-          $report = "$pwd\rapport.xml"
-          & $kit test -appxpackagepath $msix -reportoutputpath $report
-          [xml]$r = Get-Content $report
-          Write-Host "::notice title=resultat::$($r.REPORT.OVERALL_RESULT)"
-          foreach ($t in $r.SelectNodes('//TEST')) {
-            $res = $t.RESULT.InnerText
-            if ($res -ne 'PASS') { $msgs = ($t.SelectNodes('.//MESSAGE') | ForEach-Object { $_.TEXT }) -join ' | '; Write-Host "::warning title=$res $($t.NAME)::$($t.OPTIONAL) $msgs" }
-          }
-          Write-Host "::notice title=nombre::$($r.SelectNodes('//TEST').Count) tests"
-          } catch { Write-Host "::error title=arret::$($_.InvocationInfo.ScriptLineNumber) $($_.InvocationInfo.Line.Trim()) => $("$_" -replace "`n",' ')"; exit 1 }

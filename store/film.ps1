@@ -35,10 +35,13 @@ Set-Date '2027-05-15 15:30' | Out-Null
 Edge ''
 $path = @(@(0,1500,900,''),@(3.6,1500,900,''),@(4.4,1740,905,'L'),@(5.2,1640,960,''),@(7.6,1640,960,''),@(8.2,1862,985,''))
 $t = 8.2; foreach ($i in 1..5) { $t += 0.17; $path += ,@($t,1904,985,''); $t += 0.17; $path += ,@($t,1862,985,'') }
-$path += @(@(10.5,1760,960,''),@(12,1760,960,''),@(12.6,1883,1008,'R'),@(13.6,1839,766,''),@(14.4,1839,766,'L'),@(15.1,1689,766,''),@(15.7,1689,766,'L'),@(16.5,1640,930,''),@(22,1640,930,''),@(22.7,1883,1002,'D'),@(23.4,1810,850,''),@(23.85,1770,800,''),@(24,1725,785,'U'),@(24.8,1600,760,''),@(41,1560,740,''))
+$path += @(@(10.5,1760,960,''),@(12,1760,960,''),@(12.6,1883,1008,'R'),@(13.6,1839,766,''),@(14.4,1839,766,'L'),@(15.1,1689,766,''),@(15.7,1689,766,'L'),@(16.5,1640,930,''),@(22,1640,930,''),@(22.7,1883,1002,'D'),@(23.4,1830,860,''),@(23.85,1810,820,''),@(24.01,1722,800,'U'),@(24.8,1650,760,''),@(41,1560,740,''))
 Start-Process build/store/Kiro.exe
 Film 'film' 1280 600 640 480 $path $true
 Start-Sleep 4
+Get-Process Kiro | Stop-Process -Force
+Get-ChildItem HKCU:\Software\Gribouille | Remove-ItemProperty -Name Offset -ErrorAction Ignore
+At 1500 560 ''; Start-Process build/store/Kiro.exe; Start-Sleep 12
 # La fiche du Store : l'accueil, le menu, l'atelier, la nuit.
 $t = 0; foreach ($i in 1..5) { [void][M]::SetCursorPos(1904, 985); Start-Sleep -Milliseconds 170; [void][M]::SetCursorPos(1862, 985); Start-Sleep -Milliseconds 170 }
 Start-Sleep -Milliseconds 500; Shot '1-accueil'
