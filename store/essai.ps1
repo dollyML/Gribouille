@@ -44,6 +44,8 @@ public static class Win {
     public static bool Covers(IntPtr bubble, IntPtr pet) { Rect b, p; GetWindowRect(bubble, out b); GetWindowRect(pet, out p); int x = (p.Left + p.Right) / 2, y = p.Bottom - 74; return x > b.Left && x < b.Right && y > b.Top && y < b.Bottom; }
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
     public static void Place(IntPtr w, int x, int y, int cx, int cy) { SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0); }
+    // Ce que Windows garde pour lui : des dessins (0) et des fenêtres (1).
+    [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint kind);
     public static void Close(IntPtr w) { PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); }
     public static IntPtr First(string kind) {
         var found = IntPtr.Zero;
@@ -58,7 +60,7 @@ public static class Win {
 '@
 [void][Win]::SetProcessDPIAware()
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "résolution inchangée : $_" }
-# Le site de cette version derrière lui, pour que les captures servent aussi à la fiche du Store.
+# Le site de cette version, agrandi derrière lui : une fenêtre où il n'y a pas de place pour s'asseoir.
 Start-Process python -ArgumentList '-m', 'http.server', '8123', '--directory', "$store/site" -WindowStyle Hidden
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Process msedge '--no-first-run --disable-features=Translate --accept-lang=fr --start-maximized --app=http://localhost:8123/'
@@ -205,6 +207,20 @@ if (Get-CimInstance Win32_SoundDevice) {
 Check "quand on s'absente, il part se promener" { [Win]::FromHome((Pet 'Kiro')) -gt 150 } 330
 [Win]::Nudge(); Start-Sleep -Milliseconds 700; Shot '15-il-court'
 Check 'quand on revient, il reprend sa place' { [Win]::Nudge(); [Win]::FromHome((Pet 'Kiro')) -lt 5 } 20
+
+# Il restera ouvert des jours entiers : ouvrir ses pages ne doit rien laisser derrière.
+function Weight { $p = Get-Process Kiro; [pscustomobject]@{ Memory = [int]($p.PrivateMemorySize64 / 1MB); Kept = [Win]::GetGuiResources($p.Handle, 0) + [Win]::GetGuiResources($p.Handle, 1) } }
+function Leaf($times) {
+    foreach ($i in 1..$times) {
+        [Win]::RightClick((Pet 'Kiro')); Start-Sleep -Milliseconds 250
+        foreach ($button in $more, $settings) { [Win]::ClickUp((Bubble), $button[0], $button[1]); Start-Sleep -Milliseconds 150 }
+        [Win]::Escape((Bubble)); Start-Sleep -Milliseconds 250
+    }
+}
+Leaf 5; $light = Weight; Leaf 40; $after = Weight
+$weights = "$($light.Memory) puis $($after.Memory) Mo, $($light.Kept) puis $($after.Kept) objets"
+Write-Host "::notice title=Poids::$weights"
+Check "quarante menus plus tard, il est toujours aussi léger ($weights)" { $after.Memory - $light.Memory -lt 8 -and $after.Kept - $light.Kept -lt 12 -and $after.Memory -lt 120 } 1
 Stop-All
 Remove-Item $registry -Recurse -ErrorAction Ignore
 exit $script:failures

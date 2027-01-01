@@ -24,6 +24,7 @@ constexpr int kWeatherEvery = 60;     // en minutes
 constexpr int kWeatherTooOld = 180;
 constexpr int kRetryMs = 10 * 60000;
 constexpr int kDanceQuestions = 3;    // après trois questions sans réponse, il n'insiste plus
+constexpr float kForgotten = 120;     // en secondes sans souris ni clavier : le menu ouvert se referme
 constexpr wchar_t kGuest[] = L"GribouilleGuest";
 
 // La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler, et porter une licorne sur la tête.
@@ -257,6 +258,7 @@ grib::World Pet::world() const {
     w.seasonal = seasonal_, w.concerts = concerts_;
     w.wall = climbs_ ? float(desktop_.ground - desktop_.screen.top) / scale_ : 0;
     w.climbs = climbs_, w.listens = dance_ == shared::Dance::Yes;
+    w.talking = bubble_.visible() && !bubble_.speaking();
     for (const core::Edge& edge : edges_) {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
@@ -288,7 +290,9 @@ int Pet::tick() {
         lookAround();
         listen();
         if (studyEnd_ && time >= studyEnd_ && !brain_.busy()) studyEnd_ = 0, brain_.ask(Ask::Praise);
-        brain_.update(world());
+        const grib::World around = world();
+        if (around.talking && around.idle > kForgotten) bubble_.hide();  // un menu oublié ne part pas en promenade avec lui
+        brain_.update(around);
         if (brain_.gone()) {
             PostQuitMessage(0);
             return pace;
@@ -303,7 +307,7 @@ int Pet::tick() {
         if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking())) {
             if (said == grib::Say::Unlocked && news_ >= 0) {
                 const grib::Reward& won = grib::reward(news_);
-                speak(std::wstring(say(L"Surprise débloquée : ", L"Surprise unlocked: ")) + text::widen(manifest_.french ? won.fr : won.en) + L" !", 2 * kTalkMs);
+                speak(std::wstring(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n")) + text::widen(manifest_.french ? won.fr : won.en) + L" !", 2 * kTalkMs);
             } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         }
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();

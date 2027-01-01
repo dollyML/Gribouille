@@ -281,6 +281,7 @@ bool Brain::hot() const {
 // Rien de prévu : de quoi a-t-il envie ?
 void Brain::choose() {
     if (memory_.sulking) return then({Act::Sulk, 4});
+    if (world_.talking && !roaming_) return then({Act::Sit, 1.5f});
     if (aloft_) return chooseAloft();
     if (roaming_) return chooseRoaming();
     if (std::fabs(x_ - world_.home) > 30) return goHome();  // sa place a changé
@@ -374,8 +375,16 @@ Brain::Step Brain::pastime() {
         if (dice < 0.5f && world_.concerts) return concert(Say::None);
         return {Act::Groove, between(12, 24)};
     }
-    if (app_ != App::None && chance(0.45f)) return {Act::Work, between(16, 34), float(app_)};
+    if (app_ != App::None && (!joined_ || chance(0.45f))) return imitate();
     return {Act::Sit, 0};
+}
+
+// Il fait comme nous. Il le dit en s'y mettant, et pas à chaque fois.
+Brain::Step Brain::imitate() {
+    constexpr Say kWords[] = {Say::None, Say::Code, Say::Film, Say::Game, Say::Paint, Say::Write};
+    const bool told = joined_ || now_ - lastApp_ < 900;
+    if (!joined_) joined_ = true, lastApp_ = now_;
+    return {Act::Work, between(16, 32), float(app_), told ? Say::None : kWords[int(app_)]};
 }
 
 void Brain::goHome() {
@@ -523,8 +532,8 @@ void Brain::watchWorld() {
     const bool busy = held_ || a == Act::Air || a == Act::Dizzy || a == Act::PopUp || a == Act::Bye || a == Act::Faint || a == Act::Cling || climbing();
     // Un coup d'œil sur une autre fenêtre ne compte pas.
     if (world_.app != seenApp_) seenApp_ = world_.app, appAt_ = now_;
-    const bool settled = app_ != seenApp_ && now_ - appAt_ > (seenApp_ == App::None ? 45 : 6);
-    if (settled) app_ = seenApp_;
+    const bool settled = app_ != seenApp_ && now_ - appAt_ > (seenApp_ == App::None ? 45 : seenApp_ == App::Call ? 0.3f : 6);
+    if (settled) app_ = seenApp_, joined_ = false;
     if (!world_.music) {
         grooving_ = false;
         if (a == Act::Groove) act_.seconds = std::min(act_.seconds, float(now_ - actStart_) + 0.4f);
@@ -541,7 +550,14 @@ void Brain::watchWorld() {
         if (asleep()) return now({{Act::Startle, 0.5f}, {Act::Ring, 40, 0, Say::Ring}});
         return now({{Act::Ring, 40, 0, Say::Ring}});
     }
+    if (settled && app_ == App::Call && !asleep() && !roaming_ && !memory_.sulking) {
+        // On décroche : quoi qu'il fasse, il s'arrête et se tait.
+        const bool told = now_ - lastHush_ < 900;
+        lastHush_ = now_;
+        return now({{Act::Work, 5, float(App::Call), told ? Say::None : Say::Call}});
+    }
     if (a == Act::Ring) return;
+    if (world_.talking && a == Act::Walk && !roaming_) return now({{Act::Sit, 1.5f}});
     // On étudie dans un livre, on regarde un film, on parle : sans toucher à rien, on est bien là.
     const bool here = world_.studying || app_ == App::Film || app_ == App::Call;
     if (!roaming_ && world_.idle > kAway && !here && !memory_.sulking) {
@@ -566,12 +582,7 @@ void Brain::watchWorld() {
     if (roaming_ || asleep() || memory_.sulking) return;
     const bool calm = a == Act::Sit || a == Act::Swing || a == Act::Hum || a == Act::Look || a == Act::Stand;
     if (!calm) return;
-    if (settled && app_ != App::None && !world_.studying) {
-        constexpr Say kWords[] = {Say::None, Say::Code, Say::Film, Say::Game, Say::Paint, Say::Write, Say::Call};
-        const bool told = now_ - lastApp_ < 900;
-        lastApp_ = now_;
-        return now({{Act::Work, app_ == App::Call ? 5 : between(14, 24), float(app_), told ? Say::None : kWords[int(app_)]}});
-    }
+    if (!joined_ && app_ != App::None && app_ != App::Call && !world_.studying) return now({imitate()});
     if (world_.music && !grooving_ && !world_.studying && app_ != App::Call) {
         grooving_ = true;
         const bool told = now_ - lastGroove_ < 1200;

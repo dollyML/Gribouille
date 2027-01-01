@@ -475,6 +475,30 @@ struct Window {
     }
 };
 
+// Son menu est ouvert : il reste là et il écoute, il ne s'en va pas passer devant.
+static void talkTests() {
+    Life walker;
+    walker.world.home = 700;
+    while (walker.brain.act() != Act::Walk) walker.pass(0.04f);
+    walker.pass(1);
+    walker.world.talking = true, walker.pass(1);
+    float still = walker.brain.x();
+    CHECK(still > 750);
+    walker.pass(60);
+    CHECK(std::fabs(walker.brain.x() - still) < 0.01f && walker.brain.act() != Act::Walk);
+    walker.world.talking = false, walker.pass(20);
+    CHECK(std::fabs(walker.brain.x() - 700) < 31);
+
+    Life life;
+    Window window(life, 800, 1300, 620);
+    window.climb();
+    life.world.talking = true, life.pass(1);
+    still = life.brain.x(), life.pass(300);
+    CHECK(std::fabs(life.brain.x() - still) < 0.01f && life.brain.height() == 620);
+    life.world.talking = false, life.pass(60);
+    CHECK(life.brain.height() == 0);
+}
+
 static void windowTests() {
     for (const bool side : {true, false}) {
         // Par le côté, ou d'un bond : il finit toujours assis en haut, puis redescend en parapluie et rentre.
@@ -604,14 +628,21 @@ static void likeYouTests() {
         Life work;
         work.world.app = one.app;
         work.pass(3);
-        CHECK(!work.did(Act::Work));
+        CHECK(work.did(Act::Work) == (one.app == App::Call));  // un appel, lui, n'attend pas
         work.world.app = App::None;
         work.pass(20);
-        CHECK(!work.did(Act::Work));
+        CHECK(work.did(Act::Work) == (one.app == App::Call));
         work.world.app = one.app;
         work.pass(60);
         CHECK(work.did(Act::Work) && work.said.count(one.say));
     }
+    // Occupé à jongler quand on ouvre l'application, il finit, puis il s'y met : il ne l'oublie pas.
+    Life late;
+    late.brain.ask(Ask::Juggle), late.world.app = App::Write, late.pass(7);
+    CHECK(late.brain.act() == Act::Juggle);
+    while (late.brain.act() == Act::Juggle) late.pass(0.04f);
+    late.pass(1);
+    CHECK(late.brain.act() == Act::Work && late.said.count(Say::Write));
     // Un appel : il saute sur place, même s'il dormait, puis se tait tant qu'on parle.
     Life call;
     call.brain.ask(Ask::Nap);
@@ -625,6 +656,22 @@ static void likeYouTests() {
     call.seen.clear();
     call.pass(300);
     CHECK(!call.did(Act::Ring) && !call.did(Act::Dance) && !call.did(Act::Music) && !call.did(Act::Ball));
+    // Dès qu'on décroche, il fait « chut », sans attendre : même s'il sautait, dansait ou jouait de la trompette.
+    for (const int before : {0, 1, 2, 3}) {
+        Life loud;
+        if (before == 0) loud.world.ringing = true;
+        if (before == 1) loud.brain.ask(Ask::Dance);
+        if (before == 2) loud.brain.perform(Instrument::Trumpet);
+        if (before == 3) loud.world.music = true, loud.world.tempo = 0.5f;
+        loud.pass(4);
+        CHECK(loud.did(before == 0 ? Act::Ring : before == 1 ? Act::Dance : before == 2 ? Act::Music : Act::Groove));
+        loud.world.ringing = false, loud.world.music = false, loud.world.app = App::Call;
+        loud.pass(1.2f);
+        CHECK(loud.brain.act() == Act::Work && loud.said.count(Say::Call));
+        loud.seen.clear();
+        loud.pass(120);
+        for (const Act act : {Act::Ring, Act::Dance, Act::Music, Act::Groove, Act::Hum, Act::Juggle, Act::Ball}) CHECK(!loud.did(act));
+    }
     // On étudie ensemble : livre ou ordinateur, et rien d'autre.
     Life study;
     study.world.studying = true;
@@ -840,7 +887,7 @@ int main() {
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;
