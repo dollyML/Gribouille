@@ -103,7 +103,7 @@ void drawIcon(Pen& pen, const Entry& item) {
             for (const float x : {-7.5f, 0.f, 7.5f}) pen.draw(circle(x, 0, 3.1f), inked(blue, 0, 1.8f));
             break;
         case Icon::Thing: {
-            if (item.thing >= Hold::Guitar) {
+            if (grib::isInstrument(item.thing)) {
                 constexpr struct { float size, rot, x, y; } kFits[] = {{0.38f, 0, -5, 2.5f}, {0.36f, 0, 0, 0}, {0.44f, 0, 0, 0}, {0.48f, -0.6f, -6.5f, 4.5f}, {0.48f, -0.6f, -3, 2}, {0.48f, -0.15f, -8, 1.5f}};
                 const auto& fit = kFits[int(item.thing) - int(Hold::Guitar)];
                 const float more = item.kind == Entry::Kind::Tile ? 1.25f : 1;

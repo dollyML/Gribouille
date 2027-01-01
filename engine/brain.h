@@ -17,8 +17,20 @@ Nature natureNamed(std::string_view name, std::uint32_t seed);  // « surprise �
 
 enum class Sky : std::uint8_t { Unknown, Clear, Cloudy, Rain, Snow };
 enum class Snack : std::uint8_t { Cookie, Coffee, Apple, Melon, IceCream, Candy, Count };
-enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music };
+enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music, Climb, Praise };
 enum class Mood : std::uint8_t { Fine, Happy, Sad, Angry, Shy };
+
+// L'application qu'on utilise, d'après son nom. Il fait comme nous.
+enum class App : std::uint8_t { None, Code, Film, Game, Draw, Write, Call };
+
+// Le dessus d'une fenêtre, là où il est visible. Les fenêtres bougent : il suit la sienne par son numéro.
+struct Ledge {
+    std::int64_t id = 0;
+    float left = 0, right = 0;    // ce qu'on en voit
+    float height = 0;             // au-dessus du bord de la barre
+    float from = 0, to = 0;       // les deux côtés de la fenêtre, même cachés
+    bool climbable = false;       // on voit son côté gauche, et il descend jusqu'à la barre
+};
 
 inline constexpr int kLevels = 5;
 inline constexpr float kLevelAt[kLevels] = {0, 15, 45, 100, 200};
@@ -37,6 +49,13 @@ struct World {
     float celsius = 1000;  // plus de 900 : inconnue
     bool seasonal = true;  // « vêtements du jour »
     bool concerts = true;  // il sort son instrument de temps en temps
+    std::vector<Ledge> ledges;  // vide s'il n'a pas le droit d'y grimper
+    bool music = false;         // l'ordinateur joue de la musique
+    double beat = 0;            // le nombre de temps battus, avec la fraction en cours
+    float tempo = 0.5f;         // la durée d'un temps
+    App app = App::None;
+    bool studying = false;  // on travaille ensemble : il reste concentré
+    bool busy = false;      // le processeur est au maximum
 };
 
 // Ce dont il se souvient d'une fois à l'autre.
@@ -83,6 +102,7 @@ public:
     float time() const;  // pour ce qui bouge tout seul ; repart de zéro de temps en temps, sans que ça se voie
     bool gone() const { return gone_; }
     bool asleep() const;
+    std::int64_t perch() const { return perch_; }  // la fenêtre où il est, ou vers laquelle il va ; 0 : la barre
     bool away() const { return act_.act == Act::Walk || act_.act == Act::Run || roaming_; }
     Mood mood() const;
     const Memory& memory() const { return memory_; }
@@ -103,7 +123,8 @@ public:
     enum class Act : std::uint8_t {
         Sit, Swing, Look, Yawn, Hum, Wave, Annoyed, Sulk, Petted, Hug, Shy, Sad, Scolded, Happy, Cheer, Eat, Drink, Refuse, Read, Draw, Juggle,
         Ball, Battery, Relief, Shiver, Hot, Startle, Blanket, Nap, Bed, WakeUp, Stand, Stretch, Dance, HighFive, Flip, Walk, Run, Show, Find,
-        PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye, Music
+        PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye, Music,
+        Groove, Work, Climb, Leap, Glide, Cling
     };
     Act act() const { return act_.act; }
 
@@ -120,6 +141,14 @@ private:
     void next();
     void choose();
     void chooseRoaming();
+    void chooseAloft();
+    Step pastime();
+    void goHome();
+    bool climbNear(Say say);
+    void rideWindow();
+    void fall(Say say);
+    const Ledge* ledgeOf(std::int64_t id, float x) const;
+    bool climbing() const { return act_.act == Act::Climb || act_.act == Act::Leap || act_.act == Act::Glide; }
     Step concert(Say say);
     void watchWorld();
     void hover(float x);
@@ -170,6 +199,16 @@ private:
     int taps_ = 0, snacks_ = 0, blanketPulls_ = 0;
     float hoverTurn_ = 0;
     int hoverWay_ = 0, hoverTurns_ = 0;
+
+    std::int64_t perch_ = 0, target_ = 0;  // la fenêtre où il est ou qu'il escalade, et celle où il veut aller
+    bool aloft_ = false;                   // arrivé en haut
+    Ledge ledge_;                          // sa fenêtre, à l'image d'avant
+    float windSpeed_ = 0, slip_ = 0;  // vitesse de la fenêtre, et la sienne par rapport à elle
+    float startY_ = 0, mantle_ = 0;   // d'où part un saut ; son rétablissement en haut du mur
+    double nextClimb_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
+    App app_ = App::None, seenApp_ = App::None;
+    bool grooving_ = false, fell_ = false;
+    float songTime_ = 0;
 
     bool roaming_ = false, found_ = false, lowTold_ = false, gone_ = false, moved_ = false, started_ = false;
     float cosy_ = 0;  // couverture sur les épaules, 0 à 1

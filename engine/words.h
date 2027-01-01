@@ -9,7 +9,7 @@ enum class Say : std::uint8_t {
     None, Hello, Morning, Evening, NewYear, Ouch, Stop, Sulking, Forgiven, Petted, PettedAsleep, Compliment, Scolded, Consoled, Hug,
     Yum, Favourite, Yuck, Full, Coffee, Cold, Blanket, BlanketAgain, Hot, Rain, Snow, Sunny, BatteryLow, BatteryEmpty, Charging,
     Caught, Treasure, Butterfly, ButterflyGone, Wheee, Dizzy, LandedSoft, HighFive, HighFiveYes, HighFiveMissed, Dance, Flip, LevelUp,
-    SleepyNight, WakeUp, Grumpy, Faint, Startled, Play, Reading, Drawing, Gift, Concert, Applause, Bye, Count
+    SleepyNight, WakeUp, Grumpy, Faint, Startled, Play, Reading, Drawing, Gift, Concert, Applause, Climb, NoWindow, OnTop, Careful, WindowGone, Groove, Code, Film, Game, Paint, Write, Call, Busy, Study, StudyDone, Bye, Count
 };
 
 // `turn` choisit une variante. Renvoie du texte UTF-8.

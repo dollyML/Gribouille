@@ -304,7 +304,7 @@ void drawHeadOnly(Pen& pen, const Look& look, const Pose& pose) {
 
 void drawThing(Pen& pen, Hold thing) {
     if (thing == Hold::Ball || thing == Hold::Juggle) return pen.draw(circle(0, -6, 9), inked(rgb(0xff6a5c), 0.2f));
-    if (thing >= Hold::Guitar) return instrument(pen, thing);
+    if (isInstrument(thing)) return instrument(pen, thing);
     Pose pose;
     pose.hold = thing;
     pose.hands[0] = pose.hands[1] = {};

@@ -14,7 +14,7 @@ target_compile_options(core PRIVATE -Wall -Wextra)
 # Le dessin et le cerveau, partagés avec le site (voir engine/build_wasm.sh).
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/../engine)
 add_library(engine STATIC ${ENGINE}/raster.cpp ${ENGINE}/pen.cpp ${ENGINE}/look.cpp ${ENGINE}/pose.cpp ${ENGINE}/figure.cpp
-  ${ENGINE}/head.cpp ${ENGINE}/clothes.cpp ${ENGINE}/words.cpp ${ENGINE}/music.cpp ${ENGINE}/brain.cpp)
+  ${ENGINE}/head.cpp ${ENGINE}/clothes.cpp ${ENGINE}/words.cpp ${ENGINE}/music.cpp ${ENGINE}/beat.cpp ${ENGINE}/brain.cpp)
 target_compile_options(engine PRIVATE -Wall -Wextra)
 # Il redessine le compagnon des dizaines de fois par seconde : la vitesse compte plus que la taille.
 set_source_files_properties(${ENGINE}/raster.cpp TARGET_DIRECTORY engine PROPERTIES COMPILE_OPTIONS -O3)

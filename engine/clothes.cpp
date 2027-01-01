@@ -519,6 +519,15 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
     const Pt mid{(r.x + l.x) / 2, (r.y + l.y) / 2};
     const float size = std::max(0.05f, pose.grip);
     const auto hold = [&](Pt p, float rot, auto&& content) { pen.at(p.x, p.y, rot, size, size, content); };
+    if (pose.hold == Hold::Popcorn || pose.hold == Hold::Gamepad) {
+        // Les mêmes que dans l'atelier. Le sac de maïs reste dans sa main gauche.
+        Look other = look;
+        Pose same = pose;
+        other.hand = pose.hold == Hold::Popcorn ? Item{key("popcorn"), kRed, kPaper} : Item{key("pad"), kDark, kPaper};
+        same.hold = Hold::Own;
+        if (pose.hold == Hold::Popcorn) same.hands[1] = same.hands[0];
+        return held(pen, other, same, shoulder, front);
+    }
     const auto book = [&](Color cover) {
         hold({mid.x, mid.y}, 0, [&] {
             pen.draw(poly({{-16, -13}, {0, -9}, {0, 6}, {-16, 2}}), inked(cover, 0.14f));
@@ -604,6 +613,14 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
                     pen.draw(roundRect(16, -8, 5, 9, 2), inked(kDark, 0, 1.8f));
                     pen.draw(roundRect(-18, -14, 35, 20, 4), inked(kPaper, 0.06f));
                     pen.draw(roundRect(-15, -11, 7, 14, 2), flat(kRed));
+                });
+                break;
+            case Hold::Laptop:
+                // Vu de dos : on ne voit jamais ce qu'il écrit.
+                if (front) hold({shoulder.x, shoulder.y + 21}, 0, [&] {
+                    pen.draw(poly({{-17, 5}, {17, 5}, {19, 9}, {-19, 9}}), inked(kSteel, 0.1f, 2));
+                    pen.draw(roundRect(-16, -13, 32, 19, 3), inked(rgb(0x8d97ab), 0.16f));
+                    pen.draw(heart(0, -4, 3.6f), flat(rgb(0xff9aa8)));
                 });
                 break;
             case Hold::Guitar: case Hold::Piano: case Hold::Drum: case Hold::Flute: case Hold::Violin: case Hold::Trumpet: {

@@ -14,7 +14,9 @@ enum Fx : int {
 
 // Ce qu'il tient pour un moment, à la place de son objet à lui.
 enum class Hold : std::uint8_t { Own, Nothing, Book, Pencil, Ball, Juggle, Mug, Cookie, Apple, Melon, IceCream, Candy, Flag, Gem, Umbrella, Battery, Pad,
-    Guitar, Piano, Drum, Flute, Violin, Trumpet };  // dans l'ordre de Instrument
+    Guitar, Piano, Drum, Flute, Violin, Trumpet,  // dans l'ordre de Instrument
+    Laptop, Popcorn, Gamepad };
+inline bool isInstrument(Hold hold) { return hold >= Hold::Guitar && hold <= Hold::Trumpet; }
 
 struct Pose {
     // Origine : le point du sol, ou du bord, où il est posé. y vers le bas.
