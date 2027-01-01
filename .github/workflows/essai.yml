@@ -118,7 +118,7 @@ jobs:
           mkdir -p out paquet
           gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$TRAVAIL/logs" > out/journal-ci.txt || echo "journal illisible" >> out/journal-ci.txt
           gh run download "$LU" -R "$GITHUB_REPOSITORY" -n gribouille-microsoft-store -D paquet || echo "paquet absent" >> out/journal-ci.txt
-          sudo apt-get install -yq imagemagick >/dev/null
+          sudo apt-get update -q >/dev/null && sudo apt-get install -yq imagemagick >/dev/null
           for f in paquet/essais/*.png; do convert "$f" -quality 88 "out/$(basename "$f" .png).jpg"; done
           ls -la out paquet
           git config user.name essai && git config user.email essai@users.noreply.github.com
