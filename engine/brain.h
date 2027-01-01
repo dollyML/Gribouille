@@ -37,6 +37,11 @@ struct Ledge {
     bool climbable = false;       // on voit son côté gauche, et il descend jusqu'à la barre
 };
 
+// Un autre compagnon, sur la barre ou sur une fenêtre.
+struct Neighbour {
+    float x = 0, height = 0;
+};
+
 inline constexpr int kLevels = 5;
 inline constexpr float kLevelAt[kLevels] = {0, 15, 45, 100, 200};
 
@@ -55,6 +60,7 @@ struct World {
     bool seasonal = true;  // « vêtements du jour »
     bool concerts = true;  // il sort son instrument de temps en temps
     std::vector<Ledge> ledges;  // vide s'il n'a pas le droit d'y grimper
+    std::vector<Neighbour> neighbours;
     float wall = 0;             // la hauteur du bord de l'écran, qu'il escalade s'il n'y a pas de fenêtre ; 0 : il n'y touche pas
     bool music = false;         // l'ordinateur joue de la musique
     double beat = 0;            // le nombre de temps battus, avec la fraction en cours
@@ -190,6 +196,9 @@ private:
     bool climbNear(Say say);
     bool climbScreen(Say say);
     Ledge screenEdge() const;
+    bool taken(const Ledge& ledge, float x, float space) const;
+    float roomOn(const Ledge& ledge, float x) const;
+    void reachTop();
     void rideWindow();
     void fall(Say say);
     const Ledge* ledgeOf(std::int64_t id, float x) const;

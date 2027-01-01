@@ -15,7 +15,8 @@ public:
     Bubble& operator=(const Bubble&) = delete;
 
     // `focus` : la bulle prend le clavier et se ferme quand on clique ailleurs.
-    void show(Sheet sheet, bool focus, const core::Him& him, const core::Box& area, int dpi);
+    // Faux s'il s'est tu pour ne pas parler par-dessus un voisin.
+    bool show(Sheet sheet, bool focus, const core::Him& him, const core::Box& area, int dpi);
     // `giveBack` : le clavier retourne à la fenêtre d'avant, et on continue d'écrire sans recliquer dedans.
     void hide(bool giveBack = true);
     // `area` : l'écran, jusqu'à la barre des tâches. Une page du menu ne bouge plus une fois ouverte.
@@ -35,6 +36,7 @@ private:
     void run(int index);
     void giveBack();
     bool hasField() const;
+    bool overNeighbour() const;
 
     HWND window_ = nullptr, front_ = nullptr;  // la nôtre, et celle où l'on était avant d'ouvrir le menu
     Letters& letters_;

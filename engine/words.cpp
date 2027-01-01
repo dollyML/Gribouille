@@ -62,7 +62,7 @@ constexpr Line kLines[] = {
     {Say::Wheee, "Wouhouuu !", "Wheee!"},
     {Say::Dizzy, "Ça tourne…", "So dizzy…"},
     {Say::LandedSoft, "J’aime bien ici.", "I like it here."},
-    {Say::HighFive, "Tape là !", "High five!"},
+    {Say::HighFive, "Tope là !", "High five!"},
     {Say::HighFiveYes, "Ouais !!", "Yeah!!"},
     {Say::HighFiveMissed, "Ma main est lourde…", "My arm is tired…"},
     {Say::Dance, "On danse !", "Let’s dance!"},

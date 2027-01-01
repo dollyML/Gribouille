@@ -34,9 +34,13 @@ check "au démarrage, seul celui qui a dit oui revient, même sans le fichier t�
 start "$app"
 sleep 5; shot 5-menu-demarrer
 check "le menu Démarrer remontre aussi le dernier ouvert" '[ "$(seated "$one")$(seated "$two")" = 11 ]'
+env -i WINEPREFIX="$prefix" /usr/bin/wineserver -k; sleep 1
+start "$app"
+sleep 6; shot 6-ensemble
+check "ouverts au même instant, les deux s'assoient côte à côte" '[ "$(seated "$one")$(seated "$two")$(spots "$one|$two")" = 112 ]'
 head -c "$(($(stat -c %s "$second") / 2))" "$second" > "$prefix/coupe.gribouille"
 start "$app" "$prefix/coupe.gribouille"
-sleep 3; shot 6-abime
+sleep 3; shot 7-abime
 check "un fichier coupé donne un message" 'xdotool search --onlyvisible --name "^Gribouille$" >/dev/null'
 echo "captures : $shots"
 exit $failures

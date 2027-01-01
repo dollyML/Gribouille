@@ -11,6 +11,7 @@
 namespace {
 
 constexpr int kTallest = 456;  // la plus grande page du menu, en pixels logiques
+constexpr wchar_t kBubbleClass[] = L"GribouilleBubble";
 
 }  // namespace
 
@@ -18,7 +19,7 @@ Bubble::Bubble(HINSTANCE instance, Letters& letters) : letters_(letters) {
     WNDCLASSW kind{};
     kind.lpfnWndProc = proc;
     kind.hInstance = instance;
-    kind.lpszClassName = L"GribouilleBubble";
+    kind.lpszClassName = kBubbleClass;
     kind.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&kind);
     window_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kind.lpszClassName, L"Gribouille",
@@ -29,7 +30,7 @@ Bubble::~Bubble() {
     if (window_) DestroyWindow(window_);
 }
 
-void Bubble::show(Sheet sheet, bool focus, const core::Him& him, const core::Box& area, int dpi) {
+bool Bubble::show(Sheet sheet, bool focus, const core::Him& him, const core::Box& area, int dpi) {
     layout_ = Layout(std::move(sheet), letters_, dpi);
     dpi_ = dpi;
     if (!hasField()) typed_.clear();
@@ -39,6 +40,10 @@ void Bubble::show(Sheet sheet, bool focus, const core::Him& him, const core::Box
     if (!shown_) rise_ = 0, moved_ = GetTickCount64();
     shown_ = false;  // pour que la bulle suive, même si c'est une page du menu
     follow(him, area);
+    if (layout_.sheet().yields && overNeighbour()) {
+        ShowWindow(window_, SW_HIDE);
+        return false;
+    }
     shown_ = true;
     // Quand il parle, la souris passe au travers : la bulle ne gêne jamais ce qu'il y a dessous.
     const LONG_PTR style = GetWindowLongPtrW(window_, GWL_EXSTYLE);
@@ -46,9 +51,22 @@ void Bubble::show(Sheet sheet, bool focus, const core::Him& him, const core::Box
     render();
     ShowWindow(window_, focus ? SW_SHOW : SW_SHOWNOACTIVATE);
     SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    if (!focus) return giveBack();
+    if (!focus) {
+        giveBack();
+        return true;
+    }
     if (const HWND front = GetForegroundWindow(); front != window_) front_ = front;
     SetForegroundWindow(window_);
+    return true;
+}
+
+bool Bubble::overNeighbour() const {
+    const RECT mine{spot_.x, spot_.y, spot_.x + layout_.width(), spot_.y + layout_.height()};
+    for (HWND other = nullptr; (other = FindWindowExW(nullptr, other, kBubbleClass, nullptr));) {
+        RECT theirs{}, both{};
+        if (other != window_ && IsWindowVisible(other) && GetWindowRect(other, &theirs) && IntersectRect(&both, &mine, &theirs)) return true;
+    }
+    return false;
 }
 
 void Bubble::hide(bool give) {

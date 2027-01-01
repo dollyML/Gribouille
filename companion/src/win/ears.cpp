@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../../../engine/beat.h"
@@ -100,6 +101,13 @@ private:
     std::vector<float> mono_;
 };
 
+std::wstring nameOf(IMMDevice& device) {
+    LPWSTR id = nullptr;
+    const std::wstring name = SUCCEEDED(device.GetId(&id)) && id ? id : L"";
+    CoTaskMemFree(id);
+    return name;
+}
+
 float peakOf(IMMDevice& device) {
     Com<Meter> meter;
     float peak = 0;
@@ -176,6 +184,7 @@ void Ears::run() {
         grib::BeatTracker tracker;
         core::Bell bell;
         std::unique_ptr<Loopback> loopback;
+        std::wstring output;  // la sortie écoutée
         ULONGLONG nextCheck = 0, nextCalls = 0, lastSound = 0, soundSince = 0;
         while (!quit_ && devices.p) {
             const ULONGLONG time = GetTickCount64();
@@ -195,8 +204,10 @@ void Ears::run() {
                 if (!wantMusic_ || silent) {
                     loopback.reset(), tracker.reset();
                     music_ = false;
-                } else if (!loopback && there) {
+                } else if (const std::wstring name = there ? nameOf(*device.p) : output; there && (!loopback || name != output)) {
+                    // Un casque vient d'être branché ? La musique est passée de ce côté, et lui aussi.
                     loopback = std::make_unique<Loopback>(*device.p);
+                    output = name, tracker.reset();
                     if (!loopback->ready()) loopback.reset(), nextCheck = time + 5000;
                 }
             }
