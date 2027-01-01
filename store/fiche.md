@@ -22,7 +22,7 @@
 
 ## Notes for certification (en anglais)
 
-> No account is needed. 1) Launch Gribouille from Start: a mascot appears on the taskbar, near the clock, and offers to open our website. 2) On https://dollyml.github.io/Gribouille/?apercu choose a character, then "Make my companion", then the second button to download a .gribouille file. 3) Open the file: the companion replaces the mascot. Click it: it grumbles. Move the mouse back and forth over it: it is happy. Drag it and let go: it falls back onto the taskbar, or sits on a window if you drop it there. Right-click it for its menu: hug, snacks, games, nap, today's missions, "More" (pet, study timer, friendship, settings) and "Goodbye" to close it. "Play", "Climb" makes it climb a window that is not maximised, such as Notepad, or else the edge of the screen. After about 15 seconds of music, it asks if it may dance. "More", "Settings", "What they notice" turns off windows, music, app in front and calls, one by one. When nobody touches the computer for 3 minutes, it strolls along the taskbar, and runs back when the mouse moves. The app has no main window by design. Starting with Windows is off by default and is only turned on if the user answers "Yes" or ticks the box in Settings. Sound is off by default: "Play", "Music", "With sound, softly" lets you hear the short tunes it plays. Weather is off by default: "More", "Settings", "Follow my city's weather", type a city.
+> No account is needed. 1) Launch Gribouille from Start: the workshop window opens, and a mascot appears on the taskbar, near the clock. 2) In the workshop choose "A character", pick one, then "Let's go!": the companion replaces the mascot on the taskbar. The workshop is made of local pages shown with WebView2 and works offline. 3) Close the workshop. Launch Gribouille again to change the companion or its clothes. Click the companion: it grumbles. Move the mouse back and forth over it: it is happy. Drag it and let go: it falls back onto the taskbar, or sits on a window if you drop it there. Right-click it for its menu: hug, snacks, games, nap, today's missions, "More" (pet, study timer, friendship, outfits, settings) and "Goodbye" to close it. "Play", "Climb" makes it climb a window that is not maximised, such as Notepad, or else the edge of the screen. After about 15 seconds of music, it asks if it may dance. "More", "Settings", "What they notice" turns off windows, music, app in front and calls, one by one. When nobody touches the computer for 3 minutes, it strolls along the taskbar, and runs back when the mouse moves. Once the workshop is closed, the app has no main window by design. Starting with Windows is off by default and is only turned on if the user answers "Yes" or ticks the box in Settings. Sound is off by default: "Play", "Music", "With sound, softly" lets you hear the short tunes it plays. Weather is off by default: "More", "Settings", "Follow my city's weather", type a city.
 
 ## Français
 
@@ -30,9 +30,9 @@
 
 > Un petit compagnon dessiné vit sur ta barre des tâches, à côté de l'horloge. Il grimpe sur tes fenêtres, danse sur ta musique et devient ton ami.
 >
-> Pour choisir ton compagnon, il te faut le site gratuit https://dollyml.github.io/Gribouille/ : prends un personnage, ta propre photo, ou compose ton avatar de la tête aux pieds. Donne-lui un nom et un caractère, et reçois son petit fichier. Ouvre-le, et il s'installe.
+> Fais-le dans son atelier : prends un personnage, ta propre photo, ou compose ton avatar de la tête aux pieds. Donne-lui un nom et un caractère, et il arrive tout de suite. Change-le quand tu veux : il n'oublie rien de votre amitié. Ses tenues préférées restent dans sa garde-robe, à remettre d'un clic.
 >
-> Il vit avec toi. Il grimpe sur tes fenêtres, s'assoit au bord et s'accroche quand tu les déplaces. Mets de la musique : si tu dis oui, il trouve le rythme tout seul et danse. Tu codes, il code ; tu joues, il joue. Un appel arrive ? Il t'avertit, puis il se tait pendant que tu parles. Tu as un examen ? Il étudie avec toi pendant 15, 25 ou 50 minutes, et il te félicite à la fin.
+> Il vit avec toi. Il escalade tes fenêtres, s'assoit au bord, saute de l'une à l'autre et s'accroche quand tu les déplaces. Mets de la musique : si tu dis oui, il trouve le rythme tout seul et danse. Tu codes, il code ; tu joues, il joue. Un appel arrive ? Il t'avertit, puis il se tait pendant que tu parles. Tu as un examen ? Il étudie avec toi pendant 15, 25 ou 50 minutes, et il te félicite à la fin.
 >
 > Chaque jour, trois petites missions te font gagner des étoiles. Elles ouvrent un album de 24 surprises : des tenues, des tours, et des animaux à adopter. Il y en a douze, du chat au dragon. Chacun grandit avec toi, apprend ses tours, et s'habille comme tu veux.
 >
@@ -58,6 +58,7 @@
 - Trois petites missions par jour et un album de 24 surprises
 - Douze animaux à adopter, à faire grandir et à habiller
 - Plus de 200 personnages inventés, un atelier d'avatar complet, ou ta propre tête sur une figurine
+- Une garde-robe qui garde toutes ses tenues
 - Une humeur, un caractère et une amitié qui grandit avec toi
 - Câlins, collations, jeux, six instruments de musique, et un compagnon qu'on peut lancer
 - Se promène quand tu t'absentes et revient en courant
@@ -76,9 +77,9 @@
 
 > A little hand-drawn companion lives on your taskbar, next to the clock. It climbs your windows, dances to your music and becomes your friend.
 >
-> To choose your companion you need the free website https://dollyml.github.io/Gribouille/ : pick a character, your own photo, or design your avatar from head to toe. Give it a name and a personality, and get its small file. Open it, and it settles in.
+> Make it in its workshop: pick a character, your own photo, or design your avatar from head to toe. Give it a name and a personality, and it arrives right away. Change it whenever you like: it won't forget anything about your friendship. Its favorite outfits stay in its wardrobe, one click away.
 >
-> It lives with you. It climbs your windows, sits on the edge and holds on when you move them. Play some music: if you say yes, it finds the beat on its own and dances. You code, it codes; you play, it plays. Someone is calling? It lets you know, then stays quiet while you talk. Got an exam? It studies with you for 15, 25 or 50 minutes, and cheers for you at the end.
+> It lives with you. It climbs your windows, sits on the edge, jumps from one to the next and holds on when you move them. Play some music: if you say yes, it finds the beat on its own and dances. You code, it codes; you play, it plays. Someone is calling? It lets you know, then stays quiet while you talk. Got an exam? It studies with you for 15, 25 or 50 minutes, and cheers for you at the end.
 >
 > Every day, three small missions earn you stars. They open an album of 24 surprises: outfits, tricks, and pets to adopt. There are twelve, from the cat to the dragon. Each one grows up with you, learns its tricks, and wears whatever you like.
 >
@@ -104,6 +105,7 @@
 - Three small missions a day and an album of 24 surprises
 - Twelve pets to adopt, raise and dress up
 - More than 200 original characters, a full avatar workshop, or your own head on a little figure
+- A wardrobe that keeps all its outfits
 - A mood, a personality, and a friendship that grows with you
 - Hugs, snacks, games, six musical instruments, and a companion you can throw
 - Strolls while you are away and runs back when you return

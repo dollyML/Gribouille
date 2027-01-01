@@ -2,7 +2,7 @@
 
 Un petit compagnon personnalisé qui vit sur ta barre de tâches Windows.
 
-Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar dans l'atelier. On télécharge ensuite un `.exe` : une figurine s'installe à côté de l'horloge. Elle grimpe sur les fenêtres, danse sur la musique, et devient une amie.
+On choisit un personnage, sa propre photo, ou on compose son avatar dans l'atelier, et une figurine s'installe à côté de l'horloge. Elle grimpe sur les fenêtres, danse sur la musique, et devient une amie.
 
 **Le site : https://dollyml.github.io/Gribouille/**
 
@@ -13,7 +13,7 @@ Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar
 ![Kiro reçoit une caresse, mange un biscuit puis se fait attraper, filmé sur un vrai Windows](docs/demo.gif)
 
 - **Il vit.** Il balance les jambes, bâille, s'étire, suit la souris des yeux, s'assoit ou se lève, lit, dessine, jongle.
-- **Il grimpe sur les fenêtres.** Il monte par le côté, s'assoit au bord, s'accroche quand on déplace la fenêtre, et tombe si on la ferme. On peut aussi l'y poser à la main. Si elles sont toutes agrandies, il escalade le bord de l'écran et redescend en parapluie.
+- **Il grimpe sur les fenêtres.** Il monte par un côté ou par l'autre, saute pour attraper celles qui flottent, s'assoit au bord, passe d'une fenêtre à la voisine, s'accroche quand on la déplace, et tombe si on la ferme. On peut aussi l'y poser à la main. Si elles sont toutes agrandies, il escalade le bord de l'écran et redescend en parapluie.
 
   ![Kiro grimpe sur une fenêtre, s'y assoit et s'accroche quand on la déplace](docs/grimpe.gif)
 
@@ -31,6 +31,7 @@ Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar
 - **Il s'habille tout seul.** Bonnet de nuit le soir, couverture quand il fait froid (on peut la lui arracher), lunettes de soleil l'été. Si on écrit sa ville dans les réglages, il suit la vraie météo.
 - **Il surveille l'ordinateur.** La batterie baisse, il s'inquiète ; on branche le chargeur, il respire.
 - **Il devient un ami.** Collations, jeux, câlins : l'amitié grandit et débloque des gestes et des accessoires.
+- **Il a une garde-robe.** Ses tenues sont gardées sur l'ordinateur et se remettent d'un clic, dans l'atelier ou dans « Plus », « Ses tenues ».
 - **On peut le lancer.** Il rebondit, la tête lui tourne, et il rentre en grommelant.
 - Il se cache pendant un film, un jeu ou une présentation en plein écran. Il ne fait aucun bruit, sauf sa musique si on l'a demandé.
 - Il demande une fois s'il doit revenir au démarrage de l'ordinateur. Sans réponse, c'est non.
@@ -45,7 +46,7 @@ Il n'y a pas de serveur. Le `.exe` est fabriqué dans le navigateur, et la photo
 4. **Fabriquer le `.exe`.** Le site télécharge un programme de base identique pour tous, y remplace l'icône, puis colle à la fin la description et la photo découpée, protégées par un CRC32 (`web/src/exe/`).
 5. **Vivre.** Au lancement, le programme lit la fin de son propre fichier, puis dessine le compagnon jusqu'à 60 fois par seconde dans une fenêtre transparente (`companion/src/win/`). Assis tranquille, il ralentit pour ménager l'ordinateur.
 
-Le même programme est aussi une application pour le Microsoft Store, qui la signe gratuitement. Dans ce cas, le site donne seulement la description, dans un petit fichier `.gribouille` que l'application ouvre d'un double-clic. On peut voir cette voie sur [le site avec `?apercu`](https://dollyml.github.io/Gribouille/?apercu), et tout est expliqué dans [`store/`](store/README.md).
+Le même programme est aussi une application pour le Microsoft Store, qui la signe gratuitement. Dans ce cas, tout se passe dans l'application : elle montre les pages de l'atelier dans sa fenêtre, avec WebView2, et elles lui parlent par messages (`web/src/app.ts`, `companion/src/win/atelier.cpp`). Changer un compagnon déjà assis garde son amitié, ses étoiles et ses animaux. Le site devient alors [une vitrine](https://dollyml.github.io/Gribouille/?apercu), et tout est expliqué dans [`store/`](store/README.md).
 
 Le cerveau (`engine/brain.cpp`) ne dépend pas de Windows : l'heure, la souris, les fenêtres, la musique, la batterie et la météo lui sont données de l'extérieur, donc les tests simulent des journées entières instantanément.
 
@@ -63,7 +64,7 @@ Chacun s'éteint dans « Plus », « Réglages », « Ce qu'il remarque ». Rien
 | Dossier | Contenu |
 | --- | --- |
 | `engine/` | Le moteur commun : dessin, poses, cerveau, oreille, animaux, sans aucun appel au système |
-| `companion/` | Le programme Windows, en C++20 et Win32, sans bibliothèque externe |
+| `companion/` | Le programme Windows, en C++20 et Win32. Seule bibliothèque externe : le chargeur de WebView2, pour la fenêtre de l'atelier |
 | `web/` | Le site, en TypeScript, sans framework |
 | `store/` | Le paquet, les textes et les essais pour le Microsoft Store |
 | `.github/workflows/` | Compilation, tests et mise en ligne |
@@ -87,7 +88,7 @@ cmake -S companion -B build/tests && cmake --build build/tests && ctest --test-d
 cd web && npm test && npm run build && npm run e2e
 ```
 
-`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus ; `smoke_app.sh` fait de même avec l'application et des fichiers `.gribouille`. À chaque pull request, GitHub installe aussi le paquet du Store sur un vrai Windows, avec une carte son virtuelle, et s'en sert : menus, fenêtre où grimper, musique, météo, promenade (`store/essai.ps1`).
+`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus ; `smoke_app.sh` et `smoke_outfits.sh` font de même avec l'application, ses fichiers et sa garde-robe. À chaque pull request, GitHub installe aussi le paquet du Store sur un vrai Windows, avec une carte son virtuelle, et s'en sert : atelier, garde-robe, menus, fenêtre où grimper, musique, météo, promenade (`store/essai.ps1`).
 
 ## Limites connues
 
