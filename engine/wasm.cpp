@@ -93,6 +93,7 @@ EXPORT(puppet_update)(Puppet* p)->void {
     io[0] = b.x(), io[1] = b.height(), io[2] = b.sunk(), io[3] = float(b.takeWords()), io[4] = b.gone(), io[5] = b.takeMoved();
     io[6] = float(b.memory().level()), io[7] = b.memory().friendship, io[8] = float(b.mood()), io[9] = b.asleep(), io[10] = float(b.act());
     io[11] = b.pose().blanket, io[12] = b.away(), io[13] = float(b.memory().treasures);
+    io[14] = bool(b.critter()), io[15] = b.critter().offset(), io[16] = b.critter().height();
 }
 EXPORT(puppet_press)(Puppet* p, float x, float y)->void { p->brain->press(x, y); }
 EXPORT(puppet_move)(Puppet* p, float x, float y)->void { p->brain->move(x, y); }
@@ -155,6 +156,8 @@ EXPORT(beast_draw)(Beast* b, float step, int width, int height, float scale, flo
     b->critter.draw(pen, float(b->around.now));
     return finish();
 }
+
+EXPORT(beast_name)(int species, int french)->const char* { return speciesName(Species(species), french != 0); }
 
 EXPORT(say)(int what, int french, unsigned turn)->const char* { return answer = words(Say(what), french != 0, turn), answer.c_str(); }
 EXPORT(remember)(Puppet* p)->const char* { return answer = p->brain->memory().write(), answer.c_str(); }

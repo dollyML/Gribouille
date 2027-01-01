@@ -1,26 +1,28 @@
 // Un compagnon dans la page : une vignette immobile, ou un vrai compagnon vivant sur sa barre des tâches.
-import { type Ask, type Life, type Nature, Puppet, type Snack, type Still, type World, phrase } from '../engine/engine';
+import { type Ask, type Life, type Nature, Puppet, type Snack, type Species, type Still, type World, calmWorld, phrase } from '../engine/engine';
 import { lang } from '../i18n';
 import type { Look } from '../look';
 import { h } from './dom';
+import { PANE_LOW, type Pane } from './pane';
 import { sketch } from './sketch';
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const density = (): number => Math.min(2, devicePixelRatio || 1);
+export const density = (): number => Math.min(2, devicePixelRatio || 1);
 const REVEAL_MS = 1500;
 
 const visible = new WeakMap<Element, (on: boolean) => void>();
 const observer = new IntersectionObserver((entries) => {
   for (const entry of entries) visible.get(entry.target)?.(entry.isIntersecting);
 }, { rootMargin: '100px' });
+/** Prévient quand cet élément entre dans la page visible, et quand il en sort. */
+export function watch(el: Element, seen: (on: boolean) => void): void {
+  visible.set(el, seen);
+  observer.observe(el);
+}
 
 /** La souris, où qu'elle soit dans la page : il la suit des yeux. */
 let pointer: { x: number; y: number } | null = null;
 addEventListener('pointermove', (e) => (pointer = { x: e.clientX, y: e.clientY }), { passive: true });
-
-const calmWorld = (): World => ({
-  now: performance.now() / 1000, left: 0, right: 1000, home: 500, cursor: null, idle: 0, date: new Date(), battery: -1, charging: false, sky: 'unknown', celsius: null, seasonal: false,
-});
 
 // ————— Vignette —————
 
@@ -47,8 +49,7 @@ export class Thumb {
     this.puppet = new Puppet(look);
     this.frame = VIEWS[view];
     this.canvas.classList.add(view);
-    visible.set(this.canvas, (on) => on && this.stale && this.still());
-    observer.observe(this.canvas);
+    watch(this.canvas, (on) => on && this.stale && this.still());
     new ResizeObserver(() => this.still()).observe(this.canvas);
   }
   setLook(look: Look): void {
@@ -101,11 +102,15 @@ interface Options {
   zoom?: number;
   /** Où il s'assoit, en fraction de la largeur. */
   home?: number;
+  /** Une petite fenêtre où grimper. */
+  pane?: Pane;
   label: string;
 }
 
-/** Les marges du dessin autour de lui, en unités. */
-const CELL = { left: 98, right: 98, top: 172, bottom: 32 };
+/** Les marges du dessin autour de lui, en unités : de quoi sauter, jongler, et porter une licorne sur la tête. */
+const CELL = { left: 118, right: 118, top: 206, bottom: 32 };
+/** Ici, tout est permis : les surprises de l'album se gagnent dans l'application. */
+const MEMORY = 'r=100;';
 const BAR = 43; // épaisseur de la barre sous ses fesses, en pixels
 
 /** Un compagnon vivant, avec sa barre. On le touche, on le lance, on lui parle. */
@@ -133,14 +138,16 @@ export class Stage {
   private turn = 0;
   private activeUntil = 0;
   private painted = [0, 0, 0, 0];
+  private readonly pane: Pane | undefined;
 
-  constructor({ look, nature = 'lively', reveal = false, zoom = 1.5, home = 0.5, label }: Options) {
+  constructor({ look, nature = 'lively', reveal = false, zoom = 1.5, home = 0.5, pane, label }: Options) {
     this.puppet = new Puppet(look);
     this.nature = nature;
     this.wanted = zoom;
     this.homePart = home;
+    this.pane = pane;
     const touch = h('button', { class: 'stage-touch', type: 'button', 'aria-label': label, onclick: (e: MouseEvent) => e.detail === 0 && this.tap() });
-    this.el = h('div', { class: 'stage' }, touch, this.canvas, this.bubble);
+    this.el = h('div', { class: 'stage' }, pane?.el, touch, this.canvas, this.bubble);
     if (reveal && !reducedMotion.matches) this.revealStart = -1;
     this.canvas.addEventListener('pointerdown', (e) => this.down(e));
     this.canvas.addEventListener('pointermove', (e) => this.moved(e));
@@ -149,13 +156,12 @@ export class Stage {
     // Sur un écran tactile, glisser le compagnon ne fait pas défiler la page ; glisser à côté, oui.
     this.canvas.addEventListener('touchstart', (e) => {
       const finger = e.touches[0]!;
-      if (this.touches(this.at(finger))) e.preventDefault();
+      if (this.touches(this.at(finger)) || this.pane?.under(this.pixel(finger))) e.preventDefault();
     }, { passive: false });
-    visible.set(this.el, (on) => {
+    watch(this.el, (on) => {
       this.shown = on;
       if (on) this.loop();
     });
-    observer.observe(this.el);
     new ResizeObserver(() => this.resize()).observe(this.el);
   }
 
@@ -165,7 +171,7 @@ export class Stage {
   }
   setNature(nature: Nature): void {
     this.nature = nature;
-    if (this.life) this.puppet.wake(nature, this.seed, this.now());
+    if (this.life) this.puppet.wake(nature, this.seed, this.now(), MEMORY);
     this.puppet.ask('hello');
     this.wakeUp();
   }
@@ -177,6 +183,12 @@ export class Stage {
   feed(snack: Snack): void {
     this.back();
     this.puppet.feed(snack);
+    this.wakeUp();
+  }
+  adopt(species: Species): void {
+    this.back();
+    this.puppet.adopt(species);
+    this.puppet.dressPet();
     this.wakeUp();
   }
   tap(): void {
@@ -216,15 +228,16 @@ export class Stage {
     const { clientWidth: w, clientHeight: hgt } = this.el;
     if (!w || !hgt) return;
     Object.assign(this.canvas, { width: Math.round(w * density()), height: Math.round(hgt * density()) });
-    // Debout, avec un chapeau et une bulle au-dessus, il doit tenir dans la scène.
-    this.zoom = Math.min(this.wanted, (hgt - BAR - 36) / 142);
+    // Debout, avec un chapeau et une bulle au-dessus, il doit tenir dans la scène, même assis sur sa fenêtre.
+    this.zoom = Math.min(this.wanted, (hgt - BAR - 36) / (142 + (this.pane ? PANE_LOW : 0)));
+    this.pane?.fit(w, this.ground, this.zoom);
     this.home = (w / this.zoom) * this.homePart;
     this.painted = [0, 0, 0, 0];
     if (!this.life && this.revealStart === null) this.start();
     this.wakeUp(0.2);
   }
   private start(): void {
-    this.puppet.wake(this.nature, this.seed, this.now());
+    this.puppet.wake(this.nature, this.seed, this.now(), MEMORY);
     if (reducedMotion.matches) this.puppet.ask('hello');
     this.life = this.puppet.update(this.now());
   }
@@ -235,22 +248,33 @@ export class Stage {
       right: this.el.clientWidth / this.zoom,
       home: this.home,
       cursor: box && { x: (pointer!.x - box.left) / this.zoom, y: (pointer!.y - box.top - this.ground) / this.zoom },
+      ledge: this.pane?.ledge,
       ...this.world,
     };
   }
+  private pixel(e: { clientX: number; clientY: number }): { x: number; y: number } {
+    const box = this.el.getBoundingClientRect();
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  }
 
   private at(e: { clientX: number; clientY: number }): { x: number; y: number } {
-    const box = this.el.getBoundingClientRect();
-    return { x: (e.clientX - box.left) / this.zoom, y: (e.clientY - box.top - this.ground) / this.zoom };
+    const { x, y } = this.pixel(e);
+    return { x: x / this.zoom, y: (y - this.ground) / this.zoom };
   }
   private touches({ x, y }: { x: number; y: number }): boolean {
     if (!this.life || this.life.sunk > 60) return false;
-    const up = -y - this.life.height;
-    return Math.abs(x - this.life.x) < 46 && up > -30 && up < 125;
+    const { height, pet } = this.life;
+    const [side, up] = [x - this.life.x, -y - height];
+    const onPet = pet && Math.abs(side - pet.x) < 22 && up > pet.y - 5 && up < pet.y + 50;
+    return onPet || (Math.abs(side) < 46 && up > -30 && up < 125);
   }
   private down(e: PointerEvent): void {
     const at = this.at(e);
-    if (e.button !== 0 || !this.touches(at)) return;
+    if (e.button !== 0) return;
+    if (!this.touches(at)) {
+      if (this.pane?.grab(this.pixel(e))) this.canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     this.canvas.setPointerCapture(e.pointerId);
     this.puppet.press(at.x, at.y);
     this.held = true;
@@ -259,13 +283,18 @@ export class Stage {
   private held = false;
   private moved(e: PointerEvent): void {
     const at = this.at(e);
+    if (this.pane?.held) {
+      this.pane.drag(this.pixel(e));
+      return this.wakeUp();
+    }
     const over = this.touches(at);
-    this.canvas.style.cursor = this.held ? 'grabbing' : over ? 'grab' : '';
+    this.canvas.style.cursor = this.held ? 'grabbing' : over || this.pane?.under(this.pixel(e)) ? 'grab' : '';
     if (!this.held && !over) return;
     this.puppet.move(at.x, at.y);
     this.wakeUp();
   }
   private up(): void {
+    this.pane?.drop();
     if (!this.held) return;
     this.held = false;
     this.puppet.release();
@@ -304,6 +333,7 @@ export class Stage {
     if (life.moved) this.home = life.x;
     this.paint(life.x, life.height, (w, hgt, k, ox, oy) => this.puppet.draw(w, hgt, k, ox, oy));
     this.talk(life, now);
+    this.tell(life);
     this.onLife?.(life);
   }
   /** Ne redessine que la case autour de lui. */
@@ -318,6 +348,12 @@ export class Stage {
     if (left > this.canvas.width || left + w < 0) return;
     ctx.putImageData(draw(w, hgt, k, CELL.left * k + exactLeft - left, CELL.top * k + exactTop - top), left, top);
     this.painted = [left, top, w, hgt];
+  }
+  /** Ce qu'il fait, écrit sur la scène : les essais le lisent. */
+  private tell({ doing, height, pet }: Life): void {
+    const { dataset } = this.el;
+    const now = { doing, perched: String(height > PANE_LOW / 2), pet: String(pet !== null) };
+    for (const key of ['doing', 'perched', 'pet'] as const) if (dataset[key] !== now[key]) dataset[key] = now[key];
   }
   private talk(life: Life, now: number): void {
     if (life.says) {

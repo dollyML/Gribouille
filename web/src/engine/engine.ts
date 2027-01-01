@@ -13,12 +13,17 @@ const STILLS = ['sitting', 'standing', 'happy', 'head'] as const;
 const APPS = ['none', 'code', 'film', 'game', 'draw', 'write', 'call'] as const;
 /** Dans l'ordre de engine/critter.h. */
 export const SPECIES = ['cat', 'dog', 'rabbit', 'hamster', 'fox', 'panda', 'penguin', 'owl', 'turtle', 'axolotl', 'unicorn', 'dragon'] as const;
+const ACTS = ['sit', 'swing', 'look', 'yawn', 'hum', 'wave', 'annoyed', 'sulk', 'petted', 'hug', 'shy', 'sad', 'scolded', 'happy', 'cheer', 'eat', 'drink', 'refuse', 'read', 'draw', 'juggle',
+  'ball', 'battery', 'relief', 'shiver', 'hot', 'startle', 'blanket', 'nap', 'bed', 'wakeup', 'stand', 'stretch', 'dance', 'highfive', 'flip', 'walk', 'run', 'show', 'find',
+  'popup', 'faint', 'held', 'air', 'dizzy', 'grumble', 'butterfly', 'gasp', 'bye', 'music', 'groove', 'work', 'climb', 'leap', 'glide', 'cling',
+  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'ring', 'cuddle'] as const;
 const GESTURES = ['rest', 'look', 'groom', 'nap', 'eat', 'love', 'play', 'trick', 'bigtrick'] as const;
 export type Ask = (typeof ASKS)[number];
 export type Snack = (typeof SNACKS)[number];
 export type Nature = (typeof NATURES)[number];
 export type Still = (typeof STILLS)[number];
 export type App = (typeof APPS)[number];
+export type Act = (typeof ACTS)[number];
 export type Species = (typeof SPECIES)[number];
 
 export interface World {
@@ -43,6 +48,11 @@ export interface World {
   ringing?: boolean | undefined;
   studying?: boolean | undefined;
 }
+/** Un jour comme un autre, sans souris ni musique. */
+export const calmWorld = (): World => ({
+  now: performance.now() / 1000, left: 0, right: 1000, home: 500, cursor: null, idle: 0, date: new Date(), battery: -1, charging: false, sky: 'unknown', celsius: null, seasonal: false,
+});
+
 export interface Life {
   x: number;
   height: number;
@@ -55,6 +65,9 @@ export interface Life {
   asleep: boolean;
   blanket: boolean;
   away: boolean;
+  doing: Act;
+  /** Son animal, par rapport à lui. */
+  pet: { x: number; y: number } | null;
 }
 
 interface Exports {
@@ -83,6 +96,7 @@ interface Exports {
   beast_dress(b: number): void;
   beast_play(b: number, what: number, seconds: number): void;
   beast_draw(b: number, step: number, width: number, height: number, scale: number, ox: number, oy: number): number;
+  beast_name(species: number, french: number): number;
   say(what: number, french: number, turn: number): number;
 }
 
@@ -158,6 +172,7 @@ export class Puppet {
     const s = shared();
     return {
       x: s[0]!, height: s[1]!, sunk: s[2]!, says: s[3]!, gone: s[4] === 1, moved: s[5] === 1, level: s[6]!, mood: MOODS[s[8]!]!, asleep: s[9] === 1, blanket: s[11]! > 0.5, away: s[12] === 1,
+      doing: ACTS[s[10]!]!, pet: s[14] === 1 ? { x: s[15]!, y: s[16]! } : null,
     };
   }
   press = (x: number, y: number): void => engine.puppet_press(this.handle, x, y);
@@ -203,9 +218,10 @@ function pixels(at: number, width: number, height: number): ImageData {
   return image;
 }
 
-/** Ce qu'il dit. `turn` choisit une variante. */
-export function phrase(says: number, french: boolean, turn: number): string {
-  const at = engine.say(says, french ? 1 : 0, turn);
+function read(at: number): string {
   const bytes = new Uint8Array(engine.memory.buffer, at);
   return new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
 }
+/** Ce qu'il dit. `turn` choisit une variante. */
+export const phrase = (says: number, french: boolean, turn: number): string => read(engine.say(says, french ? 1 : 0, turn));
+export const speciesName = (species: Species, french: boolean): string => read(engine.beast_name(SPECIES.indexOf(species) + 1, french ? 1 : 0));

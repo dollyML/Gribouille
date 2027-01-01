@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { MOMENTS, Story } from '../../src/data/moments';
 import { COATS, OUTFITS, TABS, outfitIn } from '../../src/data/wardrobe';
-import { type Life, Puppet, type Still, type World, phrase, startEngine } from '../../src/engine/engine';
+import { Beast, type Life, Puppet, SPECIES, type Still, type World, phrase, speciesName, startEngine } from '../../src/engine/engine';
 import { type Part, readParts, writeParts } from '../../src/look';
 
 // Le seul morceau du navigateur dont le moteur se sert.
@@ -57,6 +58,43 @@ describe('moteur', () => {
     expect(phrase(said.says, false, 0)).not.toBe(phrase(said.says, true, 0));
     puppet.leave();
     expect(live(puppet, 1004, 8).some((life) => life.gone)).toBe(true);
+  });
+  it('grimpe sur une fenêtre, et part avec elle', () => {
+    const puppet = new Puppet({ text: HUMAN });
+    const ledge = { left: 200, right: 420, height: 90, wall: true };
+    puppet.wake('lively', 7, world(1000));
+    live(puppet, 1000, 5, { ledge });
+    puppet.ask('climb');
+    const up = live(puppet, 1005, 15, { ledge });
+    expect(up.some((life) => life.doing === 'climb')).toBe(true);
+    const seat = up.at(-1)!;
+    expect(seat.height).toBeCloseTo(90, 0);
+    for (let i = 1; i <= 40; i++) puppet.update(world(1020 + i / 20, { ledge: { ...ledge, left: 200 + i * 3, right: 420 + i * 3 } }));
+    const after = puppet.update(world(1022.05, { ledge: { ...ledge, left: 320, right: 540 } }));
+    expect(after.height).toBeCloseTo(90, 0);
+    expect(after.x - seat.x).toBeGreaterThan(60);
+  });
+  it('adopte un animal, qui le suit', () => {
+    const puppet = new Puppet({ text: HUMAN });
+    puppet.wake('lively', 7, world(1000), 'r=100;');
+    expect(live(puppet, 1000, 4).at(-1)!.pet).toBeNull();
+    puppet.adopt('fox');
+    expect(live(puppet, 1004, 4).at(-1)!.pet).not.toBeNull();
+  });
+  it('sait dessiner les douze animaux, et les habiller', () => {
+    const drawn = SPECIES.map((species) => {
+      const beast = new Beast(species, 3);
+      const look = (): string => Buffer.from(beast.draw(0.02, 150, 100, 1, 75, 86).data).toString('base64');
+      const before = look();
+      beast.dress();
+      expect(look()).not.toBe(before);
+      return before;
+    });
+    expect(new Set(drawn).size).toBe(SPECIES.length);
+    expect(new Set(SPECIES.map((species) => speciesName(species, true))).size).toBe(SPECIES.length);
+  });
+  it('arrive à chaque instant que montre l’accueil', () => {
+    for (const moment of MOMENTS) expect(new Story(moment).reach(), moment.who).toBe(true);
   });
   it('se promène quand on s’absente et revient à sa place', () => {
     const puppet = new Puppet({ text: HUMAN });
