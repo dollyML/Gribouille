@@ -3,11 +3,8 @@
 #include <string>
 #include <string_view>
 
-<<<<<<< HEAD
-=======
 #include "payload.h"
 
->>>>>>> ancien-compagnon
 // Description du compagnon, en texte : une ligne « clé=valeur » par information.
 // Écrite par le site dans web/src/exe/build.ts.
 namespace core {
@@ -18,10 +15,7 @@ struct Manifest {
     bool french = true;
     std::string nature;  // caractère choisi, ou « surprise »
     std::string look;    // voir engine/look.h
-<<<<<<< HEAD
-=======
     bool operator==(const Manifest&) const = default;
->>>>>>> ancien-compagnon
 
     // Les lignes inconnues viennent d'un site plus récent : on les ignore.
     static std::optional<Manifest> parse(std::string_view text);

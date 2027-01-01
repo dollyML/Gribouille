@@ -1,10 +1,7 @@
 import '@fontsource-variable/shantell-sans/full.css';
 import './style.css';
-<<<<<<< HEAD
-=======
 import { inApp, meet } from './app';
 import { loadOutfits } from './closet';
->>>>>>> ancien-compagnon
 import { startEngine } from './engine/engine';
 import { lang, setLang, t } from './i18n';
 import { categories, chooseHow, genre, genres, searchPage } from './pages/characters';
@@ -15,10 +12,7 @@ import { cameraPage, choosePhoto, framePage } from './pages/photo';
 import { REPOSITORY } from './pages/parts';
 import { privacyPage } from './pages/privacy';
 import { workshop } from './pages/workshop';
-<<<<<<< HEAD
-=======
 import { isShowcase } from './store';
->>>>>>> ancien-compagnon
 import { type Page, type PageMaker, currentPath, link } from './router';
 import { h } from './ui/dom';
 import { icon } from './ui/icons';
@@ -76,12 +70,8 @@ function render(moveFocus: boolean): void {
 }
 
 try {
-<<<<<<< HEAD
-  await Promise.all([startEngine(), document.fonts.load('750 20px "Shantell Sans Variable"').catch(() => {})]);
-=======
   loadOutfits();
   await Promise.all([meet(), startEngine(), document.fonts.load('750 20px "Shantell Sans Variable"').catch(() => {})]);
->>>>>>> ancien-compagnon
   render(false);
   addEventListener('hashchange', () => render(true));
 } catch (error) {

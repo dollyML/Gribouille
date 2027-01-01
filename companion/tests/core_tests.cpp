@@ -67,17 +67,6 @@ static void manifestTests() {
     CHECK(!Manifest::parse("version=2\nid=..\\..\\Run\nname=x\nlook=a"));
     CHECK(!Manifest::parse("version=2\nid=a\nname=x"));
     CHECK(!Manifest::parse("id=a\nname=x\ncell=1,1,1\nsleep=1,1\n"));  // un fichier de la première génération
-<<<<<<< HEAD
-}
-
-static void weatherTests() {
-    CHECK(cityPath("Trois-Rivières &x=1", true) == "/v1/search?count=1&format=json&language=fr&name=Trois-Rivi%C3%A8res%20%26x%3D1");
-    const auto city = readCity(R"({"results":[{"id":6077243,"name":"Montr\u00e9al","latitude":45.50884,"longitude":-73.58781,"elevation":216.0,"country_code":"CA","timezone":"America/Toronto","country":"Canada"}],"generationtime_ms":0.5})");
-    CHECK(city && city->name == "Montréal" && city->country == "Canada" && city->latitude == "45.51" && city->longitude == "-73.59");
-    CHECK(!readCity(R"({"generationtime_ms":0.3})"));
-    CHECK(!readCity("") && !readCity("<html>") && !readCity(R"({"results":[{"name":"x","latitude":999,"longitude":0}]})"));
-
-=======
     CHECK(Manifest::firstGeneration("id=a\nname=x\ncell=1,1,1\nsleep=1,1\n"));
     CHECK(!Manifest::firstGeneration("") && !Manifest::firstGeneration("version=2\nid=a\nname=x\nlook=a"));
 }
@@ -120,7 +109,6 @@ static void weatherTests() {
     CHECK(!readCity(R"({"generationtime_ms":0.3})"));
     CHECK(!readCity("") && !readCity("<html>") && !readCity(R"({"results":[{"name":"x","latitude":999,"longitude":0}]})"));
 
->>>>>>> ancien-compagnon
     const auto weather = [](const char* code) {
         return readWeather(std::string(R"({"latitude":45.5,"current_units":{"temperature_2m":"°C","weather_code":"wmo code"},"current":{"time":"2027-01-01T02:00","temperature_2m":-5.3,"weather_code":)") + code + "}}");
     };
@@ -181,20 +169,6 @@ static void edgeTests() {
     const auto edges = [&](const std::vector<Pane>& panes) { return edgesOf(panes, screen, ground, 1); };
     // Une fenêtre seule, qui touche la barre : il peut l'escalader, et s'asseoir partout sauf devant ses boutons.
     auto e = edges({{1, {400, 300, 1200, 1020}, true}});
-<<<<<<< HEAD
-    CHECK(e.size() == 1 && e[0].left == 400 && e[0].right == 1050 && e[0].top == 300 && e[0].from == 400 && e[0].to == 1200 && e[0].climbable);
-    // Elle flotte au milieu de l'écran : il faudra sauter.
-    e = edges({{1, {400, 300, 1200, 700}, true}});
-    CHECK(e.size() == 1 && !e[0].climbable);
-    // Plein écran, trop haute, trop petite, ou cachée derrière une autre.
-    CHECK(edges({{1, {0, 0, 1920, 1032}, true}}).empty() && edges({{1, {400, 60, 1200, 700}, true}}).empty() && edges({{1, {400, 300, 600, 700}, true}}).empty());
-    CHECK(edges({{2, {0, 0, 1920, 1032}, false}, {1, {400, 300, 1200, 700}, true}}).empty());
-    // Une autre passe devant : il reste deux morceaux, et le côté gauche se voit toujours.
-    e = edges({{2, {600, 200, 800, 500}, false}, {1, {400, 300, 1200, 1030}, true}});
-    CHECK(e.size() == 2 && e[0].left == 400 && e[0].right == 600 && e[0].climbable && e[1].left == 800 && e[1].right == 1050 && !e[1].climbable);
-    e = edges({{2, {300, 500, 500, 900}, false}, {1, {400, 300, 1200, 1030}, true}});
-    CHECK(e.size() == 1 && !e[0].climbable);
-=======
     CHECK(e.size() == 1 && e[0].left == 400 && e[0].right == 1050 && e[0].top == 300 && e[0].from == 400 && e[0].to == 1200 && e[0].climbable && e[0].climbRight && e[0].bottom == ground);
     // Elle flotte au milieu de l'écran : il sautera pour en attraper le bas.
     e = edges({{1, {400, 300, 1200, 700}, true}});
@@ -210,7 +184,6 @@ static void edgeTests() {
     CHECK(e.size() == 2 && e[0].left == 400 && e[0].right == 600 && e[0].climbable && e[1].left == 800 && e[1].right == 1050 && !e[1].climbable && !e[0].climbRight && e[1].climbRight);
     e = edges({{2, {300, 500, 500, 900}, false}, {1, {400, 300, 1200, 1030}, true}});
     CHECK(e.size() == 1 && !e[0].climbable && e[0].climbRight);
->>>>>>> ancien-compagnon
     // Celle de derrière ne cache rien, et une fenêtre à moitié sortie de l'écran se coupe au bord.
     e = edges({{1, {-300, 300, 700, 1030}, true}, {2, {0, 200, 1920, 900}, false}});
     CHECK(e.size() == 1 && e[0].left == 0 && e[0].from == -300 && !e[0].climbable);
@@ -249,10 +222,7 @@ int main() {
     edgeTests(), programTests(), bellTests();
     payloadTests();
     manifestTests();
-<<<<<<< HEAD
-=======
     outfitTests();
->>>>>>> ancien-compagnon
     weatherTests();
     placementTests(), bubbleTests();
     std::printf(failures ? "%d vérification(s) ratée(s)\n" : "Tous les tests passent\n", failures);

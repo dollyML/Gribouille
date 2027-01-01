@@ -1,8 +1,5 @@
 // Ce que la personne a choisi. Un personnage ou un avatar se retrouve par son adresse ; une photo reste en mémoire seulement.
-<<<<<<< HEAD
-=======
 import type { Mine } from './app';
->>>>>>> ancien-compagnon
 import { findCharacter } from './data/characters';
 import { OUTFITS, outfitIn } from './data/wardrobe';
 import type { Look, PhotoHead } from './look';
@@ -15,11 +12,6 @@ export interface PhotoState {
   framing: Framing | null;
   /** Ses vêtements, au format de look.ts. */
   clothes: string;
-<<<<<<< HEAD
-}
-
-export const state: { photo: PhotoState | null; name: string; nature: string } = { photo: null, name: '', nature: '' };
-=======
   /** La tête d'un compagnon déjà fait : la photo entière n'est plus là, on ne peut plus la recadrer. */
   cut?: boolean;
 }
@@ -35,7 +27,6 @@ interface State {
   outfits: string[];
 }
 export const state: State = { photo: null, name: '', nature: '', mine: null, editing: false, outfits: [] };
->>>>>>> ancien-compagnon
 
 export const FIRST_CLOTHES = outfitIn(OUTFITS[0]!, '3f8ae0');
 
@@ -45,8 +36,6 @@ export function photoLook(): Look | null {
   return { text: `skin=${photo.head.skin.slice(1)};${photo.clothes}`, photo: photo.head };
 }
 
-<<<<<<< HEAD
-=======
 export function restorePhoto(image: ImageBitmap, skin: string, eyes: PhotoHead['eyes']): PhotoHead {
   const canvas = document.createElement('canvas');
   Object.assign(canvas, { width: image.width, height: image.height });
@@ -64,7 +53,6 @@ export function edit(mine: Mine): string {
   return 'atelier/photo';
 }
 
->>>>>>> ancien-compagnon
 /** `who` vaut « photo », l'identifiant d'un personnage, ou l'apparence complète d'un avatar de l'atelier. */
 export function lookOf(who: string): Look | null {
   if (who === 'photo') return photoLook();

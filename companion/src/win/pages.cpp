@@ -8,14 +8,10 @@
 #include <string>
 #include <utility>
 
-<<<<<<< HEAD
-#include "pet.h"
-=======
 #include "../core/outfit.h"
 #include "atelier.h"
 #include "pet.h"
 #include "shelf.h"
->>>>>>> ancien-compagnon
 #include "text.h"
 #include "weather.h"
 
@@ -32,10 +28,6 @@ constexpr int kTipMs = 9000;
 constexpr int kWelcomeMs = 120000;    // la mascotte laisse le temps de lire
 constexpr int kTalkMs = 2800;
 constexpr int kPageWidth = 290;
-<<<<<<< HEAD
-constexpr wchar_t kSite[] = L"https://dollyml.github.io/Gribouille/";
-=======
->>>>>>> ancien-compagnon
 constexpr grib::Color kRose = grib::rgb(0xffb3c0), kYellow = grib::rgb(0xffe27a);
 
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
@@ -116,13 +108,10 @@ Art drawingOf(grib::Slot slot, int what, int tint) {
         }
     };
 }
-<<<<<<< HEAD
-=======
 // Lui, debout, dans un carré de 24 sur 24.
 Art dressedIn(const grib::Look& look) {
     return [=](grib::Pen& pen) { pen.at(0, 11, 0, 0.145f, 0.145f, [&] { grib::drawFigure(pen, look, grib::standing(), 0); }); };
 }
->>>>>>> ancien-compagnon
 Entry cell(Art art, std::function<void()> action, bool on, bool locked) {
     Entry item;
     item.kind = Kind::Cell;
@@ -153,16 +142,10 @@ Entry hearts(const grib::Memory& memory) {
 
 // La mascotte qui garde la place, tant qu'on n'a pas choisi de compagnon.
 void Pet::welcome() {
-<<<<<<< HEAD
-    Entry choose = button(say(L"Choisir mon compagnon", L"Choose my companion"), Icon::None, [this] { openSite(); });
-    choose.fill = kYellow;
-    open({{words(say(L"Bienvenue ! Choisis ton compagnon sur mon site, et il prendra ma place ici.", L"Welcome! Choose your companion on my website, and they will take my place here.")), choose}, kPageWidth}, kWelcomeMs);
-=======
     Entry choose = button(say(L"Choisir mon compagnon", L"Choose my companion"), Icon::None, [this] { openAtelier(); });
     choose.fill = kYellow;
     open({{words(atelier::available() ? say(L"Bienvenue ! Fais ton compagnon dans l’atelier, et il prendra ma place ici.", L"Welcome! Make your companion in the workshop, and they will take my place here.")
                                      : say(L"Bienvenue ! Choisis ton compagnon sur mon site, et il prendra ma place ici.", L"Welcome! Choose your companion on my website, and they will take my place here.")), choose}, kPageWidth}, kWelcomeMs);
->>>>>>> ancien-compagnon
 }
 
 void Pet::askAutostart() {
@@ -181,16 +164,10 @@ void Pet::askAutostart() {
          kQuestionMs);
 }
 
-<<<<<<< HEAD
-void Pet::openSite() {
-    bubble_.hide(false);  // le navigateur prend le clavier
-    ShellExecuteW(nullptr, L"open", kSite, nullptr, nullptr, SW_SHOWNORMAL);
-=======
 // Pour le changer, ou en faire un autre.
 void Pet::openAtelier() {
     bubble_.hide(false);  // l'autre fenêtre prend le clavier
     if (!atelier::open(file_.empty() ? std::string() : manifest_.id)) atelier::openSite();
->>>>>>> ancien-compagnon
 }
 
 std::function<void()> Pet::asking(Ask what) {
@@ -230,11 +207,7 @@ void Pet::openMenu() {
     bye.fill = kRose;
     if (guest_) {
         bye.share = 1;
-<<<<<<< HEAD
-        return open({{title(L"Gribouille"), button(say(L"Choisir mon compagnon", L"Choose my companion"), Icon::Plus, [this] { openSite(); }), bye}, kPageWidth});
-=======
         return open({{title(L"Gribouille"), button(say(L"Choisir mon compagnon", L"Choose my companion"), Icon::Plus, [this] { openAtelier(); }), bye}, kPageWidth});
->>>>>>> ancien-compagnon
     }
     const grib::Mood mood = brain_.mood();
     Sheet sheet{{title(text::widen(manifest_.name)), hearts(brain_.memory())}, kPageWidth};
@@ -263,11 +236,7 @@ void Pet::openMore() {
                  tile(say(L"Étudier", L"Study"), Icon::Clock, [this] { openStudy(); }, 2),
                  tile(say(L"Bravo !", L"Well done!"), Icon::Star, asking(Ask::Compliment)), tile(say(L"Consoler", L"Comfort"), Icon::Drop, asking(Ask::Console)),
                  tile(say(L"Gronder", L"Scold"), Icon::Bolt, asking(Ask::Scold)), tile(say(L"Amitié", L"Friends"), Icon::Gift, [this] { openFriendship(); }),
-<<<<<<< HEAD
-                 tile(say(L"Réglages", L"Settings"), Icon::Gear, [this] { openSettings(); }), tile(say(L"Un autre", L"Another"), Icon::Plus, [this] { openSite(); })},
-=======
                  tile(say(L"Réglages", L"Settings"), Icon::Gear, [this] { openSettings(); }), file_.empty() ? tile(say(L"Un autre", L"Another"), Icon::Plus, [this] { openAtelier(); }) : drawn(say(L"Ses tenues", L"Outfits"), dressedIn(look_), [this] { openOutfits(0); })},
->>>>>>> ancien-compagnon
                 kPageWidth};
     if (brain_.pose().blanket > 0.4f)
         sheet.items.push_back(button(say(L"Retirer sa couverture", L"Pull off the blanket"), Icon::Blanket, asking(Ask::Blanket)));
@@ -482,8 +451,6 @@ Entry Pet::surprise(const grib::Reward& one, int page) {
     }
 }
 
-<<<<<<< HEAD
-=======
 // ————— Ses tenues —————
 
 // Sa garde-robe, la même que dans l'atelier. Cliquer une tenue la lui met.
@@ -511,7 +478,6 @@ void Pet::openOutfits(int page) {
     open(std::move(sheet));
 }
 
->>>>>>> ancien-compagnon
 // ————— Son animal —————
 
 std::wstring Pet::petName(grib::Species species) const {

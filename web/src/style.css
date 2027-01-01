@@ -249,8 +249,6 @@ input:checked + .swatch { scale: 1.12; }
   .tabs { overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; }
 }
 
-<<<<<<< HEAD
-=======
 /* La garde-robe */
 .kept .cloth-card { padding-block: .4rem; }
 .forget { position: absolute; top: -.15rem; right: -.15rem; z-index: 2; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); font-size: 1.3rem; line-height: 1; font-weight: 750; opacity: 0; transition: opacity .15s; }
@@ -273,7 +271,6 @@ input:checked + .swatch { scale: 1.12; }
 .get .button { min-height: 72px; padding-inline: 2.6rem; font-size: clamp(1.35rem, 1rem + 1.4vw, 1.75rem); }
 .life + .get { margin-top: 3rem; }
 
->>>>>>> ancien-compagnon
 /* ——— Fabrication et mode d'emploi ——— */
 .making .ledge { max-width: 28rem; margin-top: 1rem; }
 .guide-top { display: flex; align-items: center; gap: 1.5rem; }

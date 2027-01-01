@@ -7,10 +7,6 @@ import type { Look } from '../look';
 import { isWindows } from '../platform';
 import { type Page, type PageMaker, go, shareUrl } from '../router';
 import { lookOf, state } from '../state';
-<<<<<<< HEAD
-import { STORE_URL, rememberInstalled, usesStore, wasInstalled } from '../store';
-=======
->>>>>>> ancien-compagnon
 import { Stage, Thumb, onBar } from '../ui/actor';
 import { h } from '../ui/dom';
 import { sketch } from '../ui/sketch';
@@ -51,11 +47,7 @@ export const namePage: PageMaker = ([who = '', shared = '', sharedNature = '']) 
     } });
     return h('label', { class: 'nature' }, radio, sketch(h('span', { class: 'nature-card' }, h('strong', {}, t.natures[id][0]), h('span', {}, t.natures[id][1])), { radius: 14 }));
   });
-<<<<<<< HEAD
-  const make = sketch(h('button', { class: 'button main', type: 'submit' }, h('span', {}, t.make)), { radius: 16 });
-=======
   const make = sketch(h('button', { class: 'button main', type: 'submit' }, h('span', {}, inApp ? (state.editing ? t.appDone : t.appGo) : t.make)), { radius: 16 });
->>>>>>> ancien-compagnon
   const category = character && findCategory(character.category);
   return {
     ...(category && { color: category.color }),
@@ -85,19 +77,12 @@ export const readyPage: PageMaker = ([who = '', name = '', nature = '']) => {
   if (!look) return missing(who);
   if (!name.trim()) return `nom/${who}`;
   const companion: Companion = { look, name: name.slice(0, 18), nature: isNature(nature) ? nature : 'surprise', lang };
-<<<<<<< HEAD
-=======
   if (inApp) return arrival(who, companion);
->>>>>>> ancien-compagnon
   return isWindows() ? windowsPage(who, companion) : sharePage(who, companion);
 };
 
 function windowsPage(who: string, companion: Companion): Page {
   const { look, name } = companion;
-<<<<<<< HEAD
-  const store = usesStore();
-=======
->>>>>>> ancien-compagnon
   const host = h('div', {});
   let left = false;
   let url = '';
@@ -105,11 +90,7 @@ function windowsPage(who: string, companion: Companion): Page {
     host.replaceChildren(h('div', { class: 'making' }, heading(t.making), onBar(new Stage({ look, reveal: true, zoom: 1.75, label: name }))));
     try {
       // Tout est fait en un instant ; on lui laisse quand même le temps de se dessiner sous les yeux.
-<<<<<<< HEAD
-      const [bytes] = await Promise.all([(store ? Promise.resolve(null) : loadBase()).then((base) => buildFile(base, companion)), new Promise((resolve) => setTimeout(resolve, 1900))]);
-=======
       const [bytes] = await Promise.all([loadBase().then((base) => buildFile(base, companion)), new Promise((resolve) => setTimeout(resolve, 1900))]);
->>>>>>> ancien-compagnon
       if (left) return;
       url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.microsoft.portable-executable' }));
     } catch (error) {
@@ -137,56 +118,10 @@ function windowsPage(who: string, companion: Companion): Page {
 const downloadPicture = (look: Look, file: string): HTMLElement =>
   h('div', { class: 'shot-browser' }, h('div', { class: 'shot-bar' }, h('i'), h('i'), h('b', {}, '↓')),
     sketch(h('div', { class: 'shot-file' }, new Thumb(look, 'head').canvas, h('span', {}, file)), { radius: 12 }));
-<<<<<<< HEAD
-
-const storePicture = (): HTMLElement =>
-  h('div', { class: 'shot-browser' }, h('div', { class: 'shot-bar' }, h('i'), h('i')),
-    h('div', { class: 'shot-store' }, h('img', { src: `${import.meta.env.BASE_URL}favicon.svg`, alt: '' }), h('strong', {}, 'Gribouille'), h('span', { class: 'shot-get' }, t.storeGet)));
-=======
->>>>>>> ancien-compagnon
 
 const answer = (title: string, ...text: (string | Node)[]): HTMLElement => h('details', {}, h('summary', {}, title), h('p', {}, ...text));
 const codeLink = (): HTMLElement => h('a', { href: REPOSITORY, target: '_blank', rel: 'noopener' }, t.code);
 
-<<<<<<< HEAD
-/** Les deux étapes avec l'application du Microsoft Store : l'installer une fois, puis ouvrir le fichier. */
-function storeGuide(look: Look, name: string, file: string, url: string): HTMLElement {
-  const install = sketch(h('a', { class: 'button', href: STORE_URL, target: '_blank', rel: 'noopener' }, h('span', {}, t.install)), { radius: 16 });
-  const receive = sketch(h('a', { class: 'button', href: url, download: file }, h('span', {}, t.receive(name))), { radius: 16 });
-  const done = h('p', { class: 'done', role: 'status' });
-  const received = h('p', { class: 'done', role: 'status' });
-  // Un seul bouton en couleur à la fois : celui sur lequel il faut cliquer maintenant.
-  const show = (installed: boolean) => {
-    install.classList.toggle('main', !installed);
-    receive.classList.toggle('main', installed);
-    done.textContent = installed ? t.installed : '';
-  };
-  show(wasInstalled());
-  install.addEventListener('click', () => {
-    rememberInstalled();
-    show(true);
-  });
-  receive.addEventListener('click', () => (received.textContent = t.received(file)));
-  return h('div', { class: 'guide' },
-    h('div', { class: 'guide-top' }, new Thumb(look, 'happy').canvas, h('div', {}, heading(t.ready(name)), h('p', { class: 'lead' }, t.twoSteps))),
-    h('ol', { class: 'two-steps' },
-      h('li', {}, h('h2', {}, t.installTitle), h('p', {}, t.installText), h('div', { class: 'step-action' }, install, done),
-        sketch(h('div', { class: 'shot', 'aria-hidden': 'true' }, storePicture()))),
-      h('li', {}, h('h2', {}, t.receiveTitle(name)), h('p', {}, t.receiveText), h('div', { class: 'step-action' }, receive, received),
-        sketch(h('div', { class: 'shot', 'aria-hidden': 'true' }, downloadPicture(look, file))))),
-    h('div', { class: 'answers' },
-      answer(t.playTitle, t.playText),
-      answer(t.noticeTitle, t.noticeText),
-      answer(t.weatherTitle, t.weatherText),
-      answer(t.goodbyeTitle, t.goodbyeAppText),
-      answer(t.whichAppTitle, t.whichAppText),
-      answer(t.safeTitle, t.safeText, ' ', codeLink())),
-    h('div', { class: 'actions' }, button(t.another, () => go(''))),
-  );
-}
-
-=======
->>>>>>> ancien-compagnon
 function guide(look: Look, name: string, file: string, download: HTMLElement): HTMLElement {
   const step = (title: string, text: string, picture: HTMLElement) => h('li', {}, sketch(h('div', { class: 'shot', 'aria-hidden': 'true' }, picture)), h('h2', {}, title), h('p', {}, text));
   const circled = (text: string) => sketch(h('span', { class: 'circled' }, text), { radius: 40 });

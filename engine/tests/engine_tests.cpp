@@ -576,13 +576,8 @@ static void putTests() {
         life.pass(0.6f, true, 1 / 60.f);
         CHECK(life.brain.act() == Act::Held && std::fabs(620 - life.brain.height() - below) < 12);
         life.brain.release();
-<<<<<<< HEAD
-        life.pass(3, true, 1 / 60.f);
-        const bool near = below < 100;
-=======
         const bool near = below < 100;
         life.pass(near ? 1.5f : 3, true, 1 / 60.f);
->>>>>>> ancien-compagnon
         CHECK(life.brain.height() == (near ? 620 : 0) && life.brain.perch() == (near ? 42 : 0) && std::fabs(life.brain.x() - 1000) < 20);
     }
 }
@@ -661,8 +656,6 @@ static void windowTests() {
         life.pass(25);
         CHECK(life.brain.height() == 0 && std::fabs(life.brain.x() - 1500) < 140);
     }
-<<<<<<< HEAD
-=======
     for (const float foot : {0.f, 90.f, 260.f}) {
         // Par la droite aussi, et en sautant si la fenêtre flotte au-dessus de la barre ; il finit loin des boutons.
         Life life;
@@ -723,7 +716,6 @@ static void windowTests() {
         std::printf("sorties par heure : %.1f, sauts : %.1f\n", outings / 8.0, hops / 8.0);
         CHECK(edge ? outings >= 8 * 2 && outings <= 8 * 10 : outings >= 8 * 5 && outings <= 8 * 20 && hops >= 8);
     }
->>>>>>> ancien-compagnon
     for (const bool side : {true, false})
         for (const float there : {830.f, 1040.f, 1255.f}) {
             // Un voisin y est déjà : il s'installe à côté, jamais sur ses genoux.
@@ -983,11 +975,8 @@ static void critterTests() {
         home.pass(4);
         CHECK(pet.height() < 1);
         // On déplace la fenêtre : il part avec elle, il ne reste pas en arrière.
-<<<<<<< HEAD
-=======
         while (home.brain.act() == Act::Walk) home.pass(1);
         home.pass(1);
->>>>>>> ancien-compagnon
         const float beside = pet.offset();
         window.drag(150, 1.5f);
         CHECK(std::fabs(pet.offset() - beside) < 14 && pet.height() < 1);

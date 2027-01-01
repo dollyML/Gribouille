@@ -43,10 +43,6 @@ bool readable(const std::wstring& file) {
 // Un compagnon fait avant la deuxième génération n'est pas abîmé : il faut seulement le refaire.
 bool firstGeneration(const std::optional<core::Payload>& payload) {
     const auto text = payload ? payload->find("manifest") : std::nullopt;
-<<<<<<< HEAD
-    if (!text) return std::nullopt;
-    return core::Manifest::parse({reinterpret_cast<const char*>(text->data()), text->size()});
-=======
     return text && core::Manifest::firstGeneration({reinterpret_cast<const char*>(text->data()), text->size()});
 }
 
@@ -56,7 +52,6 @@ int tooOld() {
                 L"This companion comes from the old Gribouille. Make it again on the website: there is much more to choose from now!",
                 L"Gribouille", MB_OK | MB_ICONINFORMATION);
     return 1;
->>>>>>> ancien-compagnon
 }
 
 int damaged() {
@@ -93,16 +88,10 @@ void keepAlive(Pet& pet) {
     }
 }
 
-<<<<<<< HEAD
-int live(HINSTANCE instance, core::Bytes file, const std::wstring& command, bool guest) {
-    const auto payload = core::Payload::parse(file);
-    const auto manifest = readManifest(payload);
-=======
 // `file` : son fichier sur l'étagère, qu'il réécrit quand il se change ; vide pour un .exe ou la mascotte.
 int live(HINSTANCE instance, core::Bytes bytes, const std::wstring& file, const std::wstring& command, bool guest) {
     const auto payload = core::Payload::parse(bytes);
     const auto manifest = core::Manifest::of(payload);
->>>>>>> ancien-compagnon
     if (!manifest) return damaged();
 
     // Ouvrir deux fois le même compagnon n'en crée pas un deuxième : celui qui est là salue, ou se change.
@@ -115,11 +104,7 @@ int live(HINSTANCE instance, core::Bytes bytes, const std::wstring& file, const 
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     if (!guest) Pet::sendGuestsAway();
     {
-<<<<<<< HEAD
-        Pet pet(instance, *manifest, *payload, command, guest);
-=======
         Pet pet(instance, *manifest, *payload, file, command, guest);
->>>>>>> ancien-compagnon
         keepAlive(pet);
     }
     CoUninitialize();

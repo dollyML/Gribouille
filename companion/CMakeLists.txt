@@ -8,11 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE MinSizeRel)
 endif()
 
-<<<<<<< HEAD
-add_library(core STATIC src/core/manifest.cpp src/core/payload.cpp src/core/senses.cpp src/core/weather.cpp)
-=======
 add_library(core STATIC src/core/manifest.cpp src/core/outfit.cpp src/core/payload.cpp src/core/senses.cpp src/core/weather.cpp)
->>>>>>> ancien-compagnon
 target_compile_options(core PRIVATE -Wall -Wextra)
 
 # Le dessin et le cerveau, partagés avec le site (voir engine/build_wasm.sh).
@@ -31,11 +27,6 @@ if(WIN32)
     COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/res/make_icon.py ${ICON}
     DEPENDS res/make_icon.py)
   set_source_files_properties(res/gribouille.rc PROPERTIES OBJECT_DEPENDS "${ICON};${CMAKE_CURRENT_SOURCE_DIR}/res/gribouille.manifest;${CMAKE_CURRENT_SOURCE_DIR}/res/fonts/shantell-regular.ttf;${CMAKE_CURRENT_SOURCE_DIR}/res/fonts/shantell-bold.ttf")
-<<<<<<< HEAD
-
-  add_executable(gribouille WIN32
-    src/win/main.cpp src/win/pet.cpp src/win/pages.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
-=======
 
   # WebView2 montre l'atelier : on ne prend que son en-tête, et son chargeur, livré à côté du programme dans le paquet du Store.
   include(FetchContent)
@@ -49,18 +40,13 @@ if(WIN32)
 
   add_executable(gribouille WIN32
     src/win/main.cpp src/win/atelier.cpp src/win/pet.cpp src/win/pages.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
->>>>>>> ancien-compagnon
     src/win/settings.cpp src/win/senses.cpp src/win/ears.cpp src/win/shelf.cpp src/win/speaker.cpp src/win/startup.cpp src/win/weather.cpp
     res/gribouille.rc ${ICON})
   target_include_directories(gribouille PRIVATE ${CMAKE_CURRENT_BINARY_DIR} res)
   target_include_directories(gribouille SYSTEM PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/shim ${webview2_SOURCE_DIR}/build/native/include)
   target_compile_definitions(gribouille PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
   target_compile_options(gribouille PRIVATE -Wall -Wextra)
-<<<<<<< HEAD
-  target_link_libraries(gribouille PRIVATE core engine gdi32 ole32 windowscodecs shcore uuid runtimeobject winhttp dwmapi winmm)
-=======
   target_link_libraries(gribouille PRIVATE core engine gdi32 ole32 windowscodecs shcore uuid runtimeobject winhttp dwmapi winmm crypt32)
->>>>>>> ancien-compagnon
   # Un seul fichier, sans DLL à installer, et identique d'une compilation à l'autre.
   target_link_options(gribouille PRIVATE -static -municode -s -Wl,--no-insert-timestamp)
 else()

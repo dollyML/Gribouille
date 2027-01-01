@@ -11,10 +11,7 @@
 
 #include "../core/outfit.h"
 #include "../core/placement.h"
-<<<<<<< HEAD
-=======
 #include "shelf.h"
->>>>>>> ancien-compagnon
 #include "text.h"
 #include "weather.h"
 
@@ -72,11 +69,6 @@ grib::Sky skyOf(core::Sky sky) {
     }
 }
 
-<<<<<<< HEAD
-}  // namespace
-
-Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& command, bool guest)
-=======
 grib::Nature natureOf(const core::Manifest& manifest) {
     return grib::natureNamed(manifest.nature, core::crc32({reinterpret_cast<const std::uint8_t*>(manifest.id.data()), manifest.id.size()}));
 }
@@ -84,32 +76,19 @@ grib::Nature natureOf(const core::Manifest& manifest) {
 }  // namespace
 
 Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest)
->>>>>>> ancien-compagnon
     : manifest_(manifest),
       settings_(manifest.id, command),
       letters_(instance),
       bubble_(instance, letters_),
-<<<<<<< HEAD
-      look_(grib::Look::parse(manifest.look)),
-      nature_(grib::natureNamed(manifest.nature, core::crc32({reinterpret_cast<const std::uint8_t*>(manifest.id.data()), manifest.id.size()}))),
-      brain_(nature_, GetTickCount() | 1, grib::Memory::read(settings_.memory())),
-=======
       nature_(natureOf(manifest)),
       brain_(nature_, GetTickCount() | 1, grib::Memory::read(settings_.memory())),
       file_(file),
->>>>>>> ancien-compagnon
       badge_(badgeOf(manifest.id)),
       guest_(guest) {
     settings_.refreshAutostart();
     questions_ = shared::danceQuestions();
     askedDance_ = questions_ >= kDanceQuestions;
-<<<<<<< HEAD
-    if (const auto png = payload.find("photo")) photo_ = Photo::decode(*png);
-    look_.picture = photo_.picture();
-    look_.photo = look_.photo && photo_;
-=======
     become(manifest, payload);
->>>>>>> ancien-compagnon
 
     WNDCLASSW kind{};
     kind.lpfnWndProc = proc;
@@ -159,8 +138,6 @@ void Pet::sendGuestsAway() {
     }
 }
 
-<<<<<<< HEAD
-=======
 bool Pet::seated(const std::string& id) {
     for (HWND other = nullptr; (other = nextPet(other));)
         if (GetPropW(other, badgeOf(id).c_str())) return true;
@@ -208,7 +185,6 @@ void Pet::wear(const std::string& outfit) {
     if (shelf::write(file_, payload->with("manifest", core::Manifest::dressed({reinterpret_cast<const char*>(text->data()), text->size()}, look)))) reread();
 }
 
->>>>>>> ancien-compagnon
 // ————— Le monde autour de lui —————
 
 int Pet::sway() const { return int(kBody * scale_); }
@@ -352,11 +328,7 @@ grib::World Pet::world() const {
     w.talking = bubble_.visible() && !bubble_.speaking();
     for (const core::Edge& edge : edges_) {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
-<<<<<<< HEAD
-        w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
-=======
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable, edge.climbRight, float(desktop_.ground - edge.bottom) / scale_, edge.roof});
->>>>>>> ancien-compagnon
     }
     w.neighbours = neighbours_;
     // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
@@ -531,11 +503,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             nextLook_ = 0;  // au prochain battement, une fois que Windows a fini de tout déplacer
             return 0;
         case kGreet:
-<<<<<<< HEAD
-            if (!hidden_) brain_.ask(Ask::Hello);
-=======
             reread();
->>>>>>> ancien-compagnon
             return 0;
         case kCityFound:
             cityFound(l);

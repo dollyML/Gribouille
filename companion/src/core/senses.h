@@ -23,13 +23,9 @@ struct Edge {
     std::int64_t id = 0;
     int left = 0, right = 0, top = 0;
     int from = 0, to = 0;    // les deux côtés de la fenêtre
-<<<<<<< HEAD
-    bool climbable = false;  // son côté gauche se voit et descend jusqu'à la barre
-=======
     bool climbable = false, climbRight = false;  // ses côtés gauche et droit, quand on les voit en entier
     int bottom = 0;                              // le bas de la fenêtre, ou la barre si elle la touche
     bool roof = false;                           // trop haute pour s'asseoir dessus
->>>>>>> ancien-compagnon
 };
 
 // `panes` : de la fenêtre de devant à celle du fond. `unit` : la taille d'un pixel logique.

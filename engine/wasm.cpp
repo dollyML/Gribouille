@@ -45,11 +45,7 @@ World readWorld() {
     w.idle = io[8], w.minute = int(io[9]), w.month = int(io[10]), w.day = int(io[11]);
     w.battery = int(io[12]), w.charging = io[13] != 0, w.sky = Sky(int(io[14])), w.celsius = io[15], w.seasonal = io[16] != 0;
     // Une fenêtre où grimper, la musique, et ce qu'on fait sur l'ordinateur.
-<<<<<<< HEAD
-    if (io[17] != 0) w.ledges.push_back({1, io[18], io[19], io[20], io[18], io[19], io[21] != 0});
-=======
     if (io[17] != 0) w.ledges.push_back({1, io[18], io[19], io[20], io[18], io[19], io[21] != 0, io[21] != 0});
->>>>>>> ancien-compagnon
     w.music = io[22] != 0, w.beat = io[23], w.tempo = io[24];
     w.app = App(int(io[25])), w.ringing = io[26] != 0, w.studying = io[27] != 0;
     w.missions = false;

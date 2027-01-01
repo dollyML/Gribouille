@@ -23,11 +23,7 @@ public:
     // `file` : où il est rangé, pour se changer ; vide s'il ne le peut pas.
     // `command` : ce que Windows lancera pour le faire revenir. `guest` : la mascotte, qui laisse sa place
     // au premier vrai compagnon.
-<<<<<<< HEAD
-    Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& command, bool guest);
-=======
     Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest);
->>>>>>> ancien-compagnon
     ~Pet();
     Pet(const Pet&) = delete;
     Pet& operator=(const Pet&) = delete;
@@ -46,13 +42,10 @@ private:
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle(UINT, WPARAM, LPARAM);
 
-<<<<<<< HEAD
-=======
     void become(const core::Manifest& manifest, const core::Payload& payload);
     void reread();
     void wear(const std::string& outfit);
 
->>>>>>> ancien-compagnon
     void lookAtDesktop();
     void findSeat();
     void followWeather();
@@ -85,11 +78,8 @@ private:
     void openAlbum(int page);
     Entry surprise(const grib::Reward& one, int page);
     void doMission(grib::Goal goal);
-<<<<<<< HEAD
-=======
     void openOutfits(int page);
     void openAtelier();
->>>>>>> ancien-compagnon
     void openPet();
     void openPetChoice();
     void openPetName();
@@ -102,10 +92,6 @@ private:
     void openCity(const std::wstring& note);
     void cityFound(LPARAM answer);
     void toggleAutostart();
-<<<<<<< HEAD
-    void openSite();
-=======
->>>>>>> ancien-compagnon
 
     HWND window_ = nullptr;
     core::Manifest manifest_;

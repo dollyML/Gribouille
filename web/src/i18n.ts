@@ -153,13 +153,10 @@ const fr = {
   noticeText: 'Tes fenêtres, pour grimper. L’application que tu utilises, pour faire comme toi. Les appels, pour t’avertir. Et ta musique, pour danser, seulement si tu dis oui. Rien n’est enregistré, rien n’est envoyé. Pour en éteindre, clique dessus avec le bouton droit, puis « Plus », « Réglages » et « Ce qu’il remarque ».',
   weatherTitle: 'Et la météo ?',
   weatherText: 'Il s’habille déjà selon l’heure et la saison. Si tu veux qu’il suive la vraie météo, clique dessus avec le bouton droit, puis sur « Plus » et « Réglages », et écris ta ville. Sans ville, il n’utilise pas Internet.',
-<<<<<<< HEAD
-=======
   introStore: 'Il grimpe sur tes fenêtres, danse sur ta musique et devient ton ami. Ta photo, un personnage ou un avatar : tu le crées dans l’application.',
   getIt: 'Obtenir Gribouille',
   getItText: 'Gratuit, dans le Microsoft Store, sans compte Gribouille.',
   getItElsewhere: 'Gratuit, pour les ordinateurs Windows. Ouvre cette page sur ton PC.',
->>>>>>> ancien-compagnon
 
   appFirst: 'Qui va vivre sur ta barre des tâches ?',
   appFirstText: 'Choisis, et il arrive tout de suite. Tu pourras le changer quand tu veux.',
@@ -197,11 +194,7 @@ const fr = {
     ['Ta photo', 'Elle reste sur ton appareil. Gribouille la découpe et la dessine chez toi, sans l’envoyer à personne. Elle est oubliée quand tu fermes l’atelier : il ne garde que la tête de ton compagnon.'],
     ['L’appareil photo', 'Il s’allume seulement si tu cliques sur « Appareil photo » et que tu dis oui. L’image reste sur ton appareil.'],
     ['Le fichier de ton compagnon', 'Il contient son apparence (avec ta tête si tu as choisi ta photo), son nom et son caractère. Il est enregistré sur ton ordinateur seulement. Si tu le donnes à quelqu’un, cette personne verra ton compagnon.'],
-<<<<<<< HEAD
-    ['L’application Windows', 'Elle garde sur ton ordinateur une copie de ton compagnon, sa place, son humeur, votre amitié, ses animaux, tes étoiles et tes réglages. Pour réagir, elle regarde l’heure, le niveau de la batterie, la position de la souris, depuis combien de temps tu n’as rien touché et si l’ordinateur travaille très fort. Elle ne regarde ni ce que tu écris, ni tes fichiers, et n’envoie rien de tout ça.'],
-=======
     ['L’application Windows', 'Son atelier marche sans Internet. Elle garde sur ton ordinateur ton compagnon, sa garde-robe, sa place, son humeur, votre amitié, ses animaux, tes étoiles et tes réglages. Pour réagir, elle regarde l’heure, le niveau de la batterie, la position de la souris, depuis combien de temps tu n’as rien touché et si l’ordinateur travaille très fort. Elle ne regarde ni ce que tu écris, ni tes fichiers, et n’envoie rien de tout ça.'],
->>>>>>> ancien-compagnon
     ['Tes fenêtres et tes applications', 'Pour grimper, il regarde où sont tes fenêtres et leur taille. Pour faire comme toi, il regarde quel programme est devant, par exemple un jeu ou un logiciel de dessin. Il ne lit jamais le titre d’une fenêtre ni ce qu’elle montre.'],
     ['Ta musique, si tu dis oui', 'Il te le demande d’abord. Si tu dis oui, l’application cherche le rythme du son qui sort de ton ordinateur, au fur et à mesure, et l’oublie aussitôt. Elle n’enregistre rien et n’écoute jamais ton micro.'],
     ['Tes appels', 'Pour t’avertir quand ça sonne, elle regarde si une application d’appels fait du bruit et quel programme se sert du micro. Elle ne sait pas qui appelle ni ce qui se dit, et elle arrête de suivre la musique pendant que tu parles.'],
@@ -376,13 +369,10 @@ const en: typeof fr = {
   noticeText: 'Your windows, to climb. The app you are using, to do what you do. Calls, to let you know. And your music, to dance, only if you say yes. Nothing is recorded, nothing is sent. To switch one off, right-click them, then “More”, “Settings” and “What they notice”.',
   weatherTitle: 'What about the weather?',
   weatherText: 'They already dress for the time of day and the season. To make them follow the real weather, right-click them, open “More”, then “Settings”, and type your city. Without a city, they don’t use the internet.',
-<<<<<<< HEAD
-=======
   introStore: 'They climb your windows, dance to your music and become your friend. Your photo, a character or an avatar: you make them in the app.',
   getIt: 'Get Gribouille',
   getItText: 'Free, in the Microsoft Store, with no Gribouille account.',
   getItElsewhere: 'Free, for Windows computers. Open this page on your PC.',
->>>>>>> ancien-compagnon
 
   appFirst: 'Who will live on your taskbar?',
   appFirstText: 'Choose, and they arrive right away. You can change them whenever you like.',
@@ -420,11 +410,7 @@ const en: typeof fr = {
     ['Your photo', 'It stays on your device. Gribouille cuts it out and draws it right there, without sending it to anyone. It is forgotten when you close the workshop: only your companion’s head is kept.'],
     ['The camera', 'It only turns on if you click “Camera” and say yes. The picture stays on your device.'],
     ['Your companion’s file', 'It contains the look (with your head if you chose your photo), the name and the personality. It is saved on your computer only. If you give it to someone, they will see your companion.'],
-<<<<<<< HEAD
-    ['The Windows app', 'It keeps on your computer a copy of your companion, its place, its mood, your friendship, its pets, your stars and your settings. To react, it looks at the time, the battery level, the mouse position, how long since you last touched anything and whether the computer is working very hard. It never looks at what you type or at your files, and sends none of this.'],
-=======
     ['The Windows app', 'Its workshop works without the internet. It keeps on your computer your companion, its wardrobe, its place, its mood, your friendship, its pets, your stars and your settings. To react, it looks at the time, the battery level, the mouse position, how long since you last touched anything and whether the computer is working very hard. It never looks at what you type or at your files, and sends none of this.'],
->>>>>>> ancien-compagnon
     ['Your windows and apps', 'To climb, it looks at where your windows are and how big they are. To do what you do, it looks at which program is in front, for example a game or a drawing app. It never reads a window’s title or what it shows.'],
     ['Your music, if you say yes', 'It asks you first. If you say yes, the app looks for the beat in the sound coming out of your computer, as it plays, and forgets it right away. It records nothing and never listens to your microphone.'],
     ['Your calls', 'To let you know when it rings, it looks at whether a calling app is making a sound and which program is using the microphone. It does not know who is calling or what is said, and it stops following the music while you talk.'],

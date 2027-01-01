@@ -91,11 +91,7 @@ function Shot($name) {
 function Seated($name) { [Win]::Find('GribouillePet', $name).Count }
 function Pet($name) { [Win]::Find('GribouillePet', $name)[0] }
 function Bubble {
-<<<<<<< HEAD
-    for ($end = (Get-Date).AddSeconds(3); (Get-Date) -lt $end; Start-Sleep -Milliseconds 100) { $open = [Win]::Find('GribouilleBubble', 'Gribouille'); if ($open.Count) { return $open[0] } }
-=======
     for ($end = (Get-Date).AddSeconds(3); (Get-Date) -lt $end; Start-Sleep -Milliseconds 100) { $open = @([Win]::Find('GribouilleBubble', 'Gribouille') | Sort-Object { -[Win]::Width($_) }); if ($open.Count) { return $open[0] } } # la plus large : pas ses petites phrases
->>>>>>> ancien-compagnon
     throw "sa bulle ne s'ouvre pas"
 }
 # Les pages du menu et leurs boutons, à l'échelle 100 %.
@@ -103,12 +99,6 @@ function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sle
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
-<<<<<<< HEAD
-$hug = 77, 183; $play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
-$settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
-# Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
-function Hug { [Win]::TouchRight((Pet 'Kiro')); Start-Sleep 1; [Win]::Front(); [Win]::TouchUp((Bubble), $hug[0], $hug[1]); Start-Sleep -Milliseconds 400 }
-=======
 $outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
@@ -133,7 +123,6 @@ function Title { Page "document.querySelector('h1')?.textContent ?? ''" }
 function PageClick($name) { Page "[...document.querySelectorAll('button, a, input')].find((one) => (one.getAttribute('aria-label') ?? one.textContent).replace(/\u00a0/g, ' ').trim() === '$name')?.click()" | Out-Null; Start-Sleep -Milliseconds 600 }
 function Ateliers { [Win]::Find('AtelierGribouille', 'Gribouille').Count }
 $said = { "(titre : $(Title))" }
->>>>>>> ancien-compagnon
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
 $identity = Get-Content "$PSScriptRoot/identity.json" | ConvertFrom-Json
@@ -179,10 +168,6 @@ try {
     Invoke-CommandInDesktopPackage -PackageFamilyName $family -AppId Gribouille -Command "$($package.InstallLocation)/GribouilleReveil.exe"
     Check 'au démarrage de Windows, Kiro revient sans son fichier' { (Seated 'Kiro') -eq 1 }
     Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
-<<<<<<< HEAD
-    Start-Sleep 3; Shot '8-resalut'
-    Check "rouvrir l'application ne crée pas de double" { (Seated 'Kiro') -eq 1 -and (Seated 'Gribouille') -eq 0 } 1
-=======
     Check "rouvrir l'application ouvre l'atelier pour le changer" { (Ateliers) -eq 1 -and (Title) -eq 'Kiro' } 40 $said
     Check 'sans créer de double' { (Seated 'Kiro') -eq 1 -and (Seated 'Gribouille') -eq 0 } 1
     Start-Sleep 2; Shot '8-atelier'
@@ -206,7 +191,6 @@ try {
     Press 57 96
     Check 'sa garde-robe est aussi dans son menu : une tenue s''y remet d''un clic' { -not (Dressed 'top=space') } 10
     Start-Sleep 3
->>>>>>> ancien-compagnon
     Menu 'Kiro'; Press @bye
     Start-Sleep -Milliseconds 800; Shot '9-au-revoir'
     Check '« Au revoir » le fait partir' { (Seated 'Kiro') -eq 0 }
