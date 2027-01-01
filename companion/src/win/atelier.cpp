@@ -8,6 +8,8 @@
 #include <WebView2.h>
 #include <appmodel.h>
 
+#include <cstring>
+#include <cwchar>
 #include <functional>
 #include <string_view>
 #include <utility>
@@ -119,6 +121,37 @@ std::wstring take(PWSTR text) {
     return copy;
 }
 
+PWSTR give(const wchar_t* text) {
+    const std::size_t size = (std::wcslen(text) + 1) * sizeof(wchar_t);
+    auto* copy = static_cast<PWSTR>(CoTaskMemAlloc(size));
+    if (copy) std::memcpy(copy, text, size);
+    return copy;
+}
+
+// L'atelier n'a pas besoin d'Internet : le navigateur qui le montre ne va rien y chercher de lui-même.
+class Options final : public ICoreWebView2EnvironmentOptions {
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        if (id != IID_IUnknown && id != IID_ICoreWebView2EnvironmentOptions) return *out = nullptr, E_NOINTERFACE;
+        *out = this;
+        return S_OK;
+    }
+    // Il vit sur la pile de celui qui ouvre la fenêtre, plus longtemps que l'appel.
+    ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE get_AdditionalBrowserArguments(LPWSTR* value) override {
+        *value = give(L"--disable-background-networking --disable-component-update --disable-domain-reliability --disable-sync");
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_Language(LPWSTR* value) override { return *value = nullptr, S_OK; }
+    HRESULT STDMETHODCALLTYPE get_TargetCompatibleBrowserVersion(LPWSTR* value) override { return *value = give(L"100.0.1185.39"), S_OK; }
+    HRESULT STDMETHODCALLTYPE get_AllowSingleSignOnUsingOSPrimaryAccount(BOOL* value) override { return *value = FALSE, S_OK; }
+    HRESULT STDMETHODCALLTYPE put_AdditionalBrowserArguments(LPCWSTR) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE put_Language(LPCWSTR) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE put_TargetCompatibleBrowserVersion(LPCWSTR) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE put_AllowSingleSignOnUsingOSPrimaryAccount(BOOL) override { return E_NOTIMPL; }
+};
+
 class Workshop {
 public:
     explicit Workshop(const std::string& id) : id_(id) {}
@@ -160,7 +193,7 @@ public:
             }));
         });
         created->AddRef();
-        const HRESULT asked = create(nullptr, browserFolder().c_str(), nullptr, created);
+        const HRESULT asked = create(nullptr, browserFolder().c_str(), &options_, created);
         created->Release();
         if (FAILED(asked)) return false;
         ShowWindow(window_, SW_SHOWNORMAL);
@@ -190,6 +223,8 @@ private:
             settings->put_IsStatusBarEnabled(FALSE);
             Com<ICoreWebView2Settings3> more;
             if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings3, reinterpret_cast<void**>(&more)))) more->put_AreBrowserAcceleratorKeysEnabled(FALSE);
+            Com<ICoreWebView2Settings8> safe;
+            if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings8, reinterpret_cast<void**>(&safe)))) safe->put_IsReputationCheckingRequired(FALSE);
         }
         EventRegistrationToken token{};
         web_->add_WebMessageReceived(new Heard(IID_ICoreWebView2WebMessageReceivedEventHandler, [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* message) {
@@ -301,6 +336,7 @@ private:
         return self && self->window_ ? self->handle(message, w, l) : DefWindowProcW(window, message, w, l);
     }
 
+    Options options_;
     std::string id_;
     HWND window_ = nullptr;
     Com<ICoreWebView2Controller> controller_;
