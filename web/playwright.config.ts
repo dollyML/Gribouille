@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  reporter: 'list',
+  // En intégration continue, un échec s'affiche directement sur la pull request.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   timeout: 60_000,
   use: {
     baseURL: 'http://localhost:4173/',
