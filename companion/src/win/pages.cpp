@@ -460,7 +460,7 @@ void Pet::openPet() {
     std::wstring growth = say(L"Il a fini de grandir.", L"It’s all grown up.");
     if (pet.stage() + 1 < grib::kStages) {
         const int left = std::max(1, int(std::ceil(grib::kGrownAt[pet.stage() + 1] - brain_.memory().petOf(pet.species()).care)));
-        growth = manifest_.french ? L"Encore " + std::to_wstring(left) + (left == 1 ? L" soin et il grandit." : L" soins et il grandit.") : std::to_wstring(left) + L" more bits of care and it grows.";
+        growth = manifest_.french ? L"Encore " + std::to_wstring(left) + (left == 1 ? L" soin et il grandit." : L" soins et il grandit.") : std::to_wstring(left) + (left == 1 ? L" more bit of care and it grows." : L" more bits of care and it grows.");
     }
     // La page reste ouverte : on voit l'animal réagir juste en dessous.
     const auto doing = [this](Ask what) {
@@ -614,7 +614,7 @@ void Pet::openChoice(grib::Slot slot, const std::wstring& note) {
 void Pet::openStudy() {
     if (studyEnd_) {
         const int left = int((studyEnd_ - now() + 59999) / 60000);
-        return open({{title(say(L"On étudie !", L"We’re studying!")), words(say(L"Encore ", L"Still ") + std::to_wstring(left) + L" min."),
+        return open({{title(say(L"On étudie !", L"We’re studying!")), words(manifest_.french ? L"Encore " + std::to_wstring(left) + L" min." : std::to_wstring(left) + L" min left."),
                       button(say(L"Arrêter", L"Stop"), Icon::None, [this] {
                           studyEnd_ = 0;
                           openStudy();
@@ -653,7 +653,7 @@ void Pet::openSenses() {
            }),
            check(say(L"Mon appli, pour faire pareil", L"My app, to do the same"), likeYou_, toggled(shared::setLikeYou, likeYou_)),
            check(say(L"Mes appels, pour m’avertir", L"My calls, to let me know"), calls_, toggled(shared::setCalls, calls_)),
-           words(say(L"Il ne lit ni n’enregistre rien, et tout reste sur ton ordinateur.", L"They never read or record anything, and it all stays on your computer."), true), backTo(&Pet::openSettings)},
+           words(say(L"Rien n’est gardé ni envoyé : tout reste sur ton ordinateur.", L"Nothing is kept or sent: it all stays on your computer."), true), backTo(&Pet::openSettings)},
           kPageWidth});
 }
 
