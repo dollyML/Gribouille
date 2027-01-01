@@ -1097,6 +1097,12 @@ void Brain::walkPet() {
     w.still = a == Act::PopUp && now_ - actStart_ < 0.1;
     w.asleep = asleep(), w.lying = a == Act::Bed, w.sad = mood() == Mood::Sad;
     w.roomLeft = roomLeft(), w.roomRight = roomRight();
+    // Un voisin prend de la place aussi, et davantage à droite : son animal à lui est de ce côté-ci.
+    for (const Neighbour& n : world_.neighbours) {
+        if (std::fabs(n.height - height_) > 80) continue;
+        if (n.x < x_) w.roomLeft = std::min(w.roomLeft, x_ - n.x - 30);
+        else w.roomRight = std::min(w.roomRight, n.x - x_ - 74);
+    }
     if (a == Act::Climb) w.roomRight = 0;  // le mur est de ce côté
     w.cursor = world_.cursor, w.cursorX = world_.cursorX - x_, w.cursorY = -world_.cursorY - height_;
     w.music = world_.music, w.beat = world_.beat;
