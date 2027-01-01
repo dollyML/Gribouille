@@ -91,7 +91,7 @@ function Shot($name) {
 function Seated($name) { [Win]::Find('GribouillePet', $name).Count }
 function Pet($name) { [Win]::Find('GribouillePet', $name)[0] }
 function Bubble {
-    for ($end = (Get-Date).AddSeconds(3); (Get-Date) -lt $end; Start-Sleep -Milliseconds 100) { $open = [Win]::Find('GribouilleBubble', 'Gribouille'); if ($open.Count) { return $open[0] } }
+    for ($end = (Get-Date).AddSeconds(3); (Get-Date) -lt $end; Start-Sleep -Milliseconds 100) { $open = @([Win]::Find('GribouilleBubble', 'Gribouille') | Sort-Object { -[Win]::Width($_) }); if ($open.Count) { return $open[0] } } # la plus large : pas ses petites phrases
     throw "sa bulle ne s'ouvre pas"
 }
 # Les pages du menu et leurs boutons, à l'échelle 100 %.
@@ -99,10 +99,31 @@ function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sle
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
-$hug = 77, 183; $play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
 function Hug { [Win]::TouchRight((Pet 'Kiro')); Start-Sleep 1; [Win]::Front(); [Win]::TouchUp((Bubble), $hug[0], $hug[1]); Start-Sleep -Milliseconds 400 }
+# L'atelier : on lit sa page et on s'en sert comme le ferait un navigateur piloté.
+# Ici tout tourne en administrateur, et WebView2 n'écoute alors que les réglages de la machine.
+$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+New-Item $policy -Force | Out-Null; Set-ItemProperty $policy '*' '--remote-debugging-port=9333'
+function Page($script) {
+    try {
+        $target = @((Invoke-RestMethod 'http://127.0.0.1:9333/json' -TimeoutSec 3) | Where-Object type -eq 'page')[0]
+        $socket = [System.Net.WebSockets.ClientWebSocket]::new(); $none = [Threading.CancellationToken]::None
+        $socket.ConnectAsync($target.webSocketDebuggerUrl, $none).Wait()
+        $ask = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $script; returnByValue = $true } } | ConvertTo-Json -Compress
+        $socket.SendAsync([ArraySegment[byte]]::new([Text.Encoding]::UTF8.GetBytes($ask)), 'Text', $true, $none).Wait()
+        $buffer = [byte[]]::new(65536); $read = $socket.ReceiveAsync([ArraySegment[byte]]::new($buffer), $none).Result
+        $socket.Dispose()
+        ([Text.Encoding]::UTF8.GetString($buffer, 0, $read.Count) | ConvertFrom-Json).result.result.value
+    } catch { "pas de page : $($_.Exception.Message)" }
+}
+function Title { Page "document.querySelector('h1')?.textContent ?? ''" }
+# Clique le bouton, le lien ou la case qui porte ce nom.
+function PageClick($name) { Page "[...document.querySelectorAll('button, a, input')].find((one) => (one.getAttribute('aria-label') ?? one.textContent).replace(/\u00a0/g, ' ').trim() === '$name')?.click()" | Out-Null; Start-Sleep -Milliseconds 600 }
+function Ateliers { [Win]::Find('AtelierGribouille', 'Gribouille').Count }
+$said = { "(titre : $(Title))" }
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
 $identity = Get-Content "$PSScriptRoot/identity.json" | ConvertFrom-Json
@@ -117,7 +138,13 @@ function TaskState { (Get-ItemProperty $task -ErrorAction Ignore).State } # 2 : 
 try {
     Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
     Check 'le menu Démarrer ouvre la mascotte' { (Seated 'Gribouille') -eq 1 }
-    Start-Sleep 3; Shot '1-mascotte'
+    Check "et son atelier s'ouvre dans l'application" { (Ateliers) -eq 1 -and (Title) -and (Title) -notlike 'pas de page*' } 40 $said
+    Page "document.documentElement.lang === 'fr' || document.querySelector('.lang').click()" | Out-Null
+    Check 'où l''on choisit qui va venir' { (Title) -like 'Qui va vivre*' } 10 $said
+    Start-Sleep 3; Shot '1-atelier'
+    [Win]::Close([Win]::First('AtelierGribouille'))
+    Check "fermer l'atelier laisse la mascotte" { (Ateliers) -eq 0 -and (Seated 'Gribouille') -eq 1 }
+    Start-Sleep 1; Shot '1-mascotte'
 
     Copy-Item "$store/Kiro.gribouille" "$env:TEMP/Kiro.gribouille"
     Invoke-Item "$env:TEMP/Kiro.gribouille"
@@ -142,8 +169,29 @@ try {
     Invoke-CommandInDesktopPackage -PackageFamilyName $family -AppId Gribouille -Command "$($package.InstallLocation)/GribouilleReveil.exe"
     Check 'au démarrage de Windows, Kiro revient sans son fichier' { (Seated 'Kiro') -eq 1 }
     Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
-    Start-Sleep 3; Shot '8-resalut'
-    Check "rouvrir l'application ne crée pas de double" { (Seated 'Kiro') -eq 1 -and (Seated 'Gribouille') -eq 0 } 1
+    Check "rouvrir l'application ouvre l'atelier pour le changer" { (Ateliers) -eq 1 -and (Title) -eq 'Kiro' } 40 $said
+    Check 'sans créer de double' { (Seated 'Kiro') -eq 1 -and (Seated 'Gribouille') -eq 0 } 1
+    Start-Sleep 2; Shot '8-atelier'
+    $shelf = Split-Path (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter '*.gribouille' -ErrorAction Ignore | Where-Object FullName -like '*\Gribouille\*')[0].FullName
+    function Dressed($what) { @(Select-String -Path "$shelf/*.gribouille" -Pattern $what -Quiet) -contains $true }
+    PageClick 'Le changer'; PageClick 'Tenues'; PageClick 'Astronaute'; PageClick "C’est bon !"
+    Check "il met sa nouvelle tenue sur la barre, sans fichier à télécharger" { (Dressed 'top=space') -and (Page "document.querySelector('.done').textContent") -like '*regarde-le*' } 10 { Get-ChildItem $shelf | ForEach-Object Name }
+    Start-Sleep 1; Shot '8-tenue'
+    Check 'sa garde-robe garde aussi celle qu''il quitte' { @(Get-Content "$shelf/garde-robe.txt" -ErrorAction Ignore).Count -eq 2 } 5
+    Page "location.hash = '#/'" | Out-Null; Start-Sleep 1
+    Page "location.hash = '#/nom/animals-ruse/Ruse'" | Out-Null; Start-Sleep 1; PageClick "C’est parti !"
+    Start-Sleep 1; Shot '8-deux'; Page "document.querySelectorAll('.choice')[1].click()" | Out-Null
+    Check "un autre vient vivre avec lui" { (Seated 'Ruse') -eq 1 -and (Seated 'Kiro') -eq 1 } 20 $said
+    Check "l'atelier l'annonce" { (Title) -like 'Ruse est sur*' } 10 $said
+    Start-Sleep 3; Shot '8-arrive'
+    PageClick "Fermer l’atelier"
+    Check "le bouton ferme l'atelier" { (Ateliers) -eq 0 }
+    Menu 'Ruse'; Press @bye
+    Check 'le deuxième repart' { (Seated 'Ruse') -eq 0 }
+    Menu 'Kiro'; Press @more; Press @outfits; Start-Sleep 1; Shot '8-garde-robe'
+    Press 57 96
+    Check 'sa garde-robe est aussi dans son menu : une tenue s''y remet d''un clic' { -not (Dressed 'top=space') } 10
+    Start-Sleep 3
     Menu 'Kiro'; Press @bye
     Start-Sleep -Milliseconds 800; Shot '9-au-revoir'
     Check '« Au revoir » le fait partir' { (Seated 'Kiro') -eq 0 }
@@ -162,6 +210,7 @@ try {
     Stop-All
     Remove-AppxPackage $package.PackageFullName
 }
+Remove-Item $policy -Recurse -ErrorAction Ignore
 Check 'désinstaller efface la copie du compagnon' { -not (Test-Path "$env:LOCALAPPDATA/Packages/$family") -and -not (Test-Path "$env:LOCALAPPDATA/Gribouille") }
 
 # Le .exe tout seul, celui que le site donne sans le Store. Ses réglages sont dans le registre, où on peut les lire.

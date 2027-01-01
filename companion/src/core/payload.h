@@ -12,7 +12,7 @@
 //   [ .exe d'origine ][ entrées ][ taille u32 ][ crc32 u32 ][ "GRIBOUI1" ]
 //
 // Une entrée vaut [ longueur du nom u16 ][ longueur u32 ][ nom ][ données ].
-// Tous les entiers sont en petit-boutiste. L'écriture se fait dans web/src/exe/payload.ts.
+// Tous les entiers sont en petit-boutiste. Le site les écrit de la même façon dans web/src/exe/payload.ts.
 namespace core {
 
 using Bytes = std::span<const std::uint8_t>;
@@ -26,6 +26,8 @@ public:
     static std::optional<Payload> parse(Bytes file);
 
     std::optional<Bytes> find(std::string_view name) const;
+    // Le même contenu dans un fichier .gribouille, avec cette entrée changée.
+    std::vector<std::uint8_t> with(std::string_view name, std::string_view data) const;
 
 private:
     struct Entry {

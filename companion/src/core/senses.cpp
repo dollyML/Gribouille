@@ -52,9 +52,22 @@ std::vector<Edge> edgesOf(const std::vector<Pane>& panes, const Box& screen, int
     std::vector<Edge> edges;
     for (std::size_t i = 0; i < panes.size(); ++i) {
         const Box& box = panes[i].box;
-        // Assez grande, avec de la place pour lui au-dessus, et le haut au-dessus de la barre.
-        if (!panes[i].seat || box.right - box.left < px(240) || box.bottom - box.top < px(120)) continue;
-        if (box.top < screen.top + px(95) || box.top > ground - px(50)) continue;
+        // Assez grande, et le haut au-dessus de la barre.
+        if (!panes[i].seat || box.right - box.left < px(240) || box.bottom - box.top < px(120) || box.top > ground - px(50)) continue;
+        // Ses côtés : celui qu'on voit du bas jusqu'en haut se laisse escalader.
+        const int bottom = box.bottom >= ground - px(70) ? ground : box.bottom;
+        const auto open = [&](int side) {
+            return std::none_of(panes.begin(), panes.begin() + std::ptrdiff_t(i), [&](const Pane& pane) {
+                const Box& front = pane.box;
+                return front.right > side - px(20) && front.left < side + px(20) && front.bottom > box.top && front.top < bottom;
+            });
+        };
+        const bool byLeft = box.left >= screen.left + px(60) && open(box.left), byRight = box.right <= screen.right - px(60) && open(box.right);
+        // Pas de place pour lui au-dessus : il peut au moins y grimper, et regarder la vue.
+        if (box.top < screen.top + px(95)) {
+            if (byLeft || byRight) edges.push_back({panes[i].id, 0, 0, std::max(box.top, screen.top + px(95)), box.left, box.right, byLeft, byRight, bottom, true});
+            continue;
+        }
         // Les boutons de la fenêtre restent libres : il ne s'assoit pas devant.
         std::vector<std::pair<int, int>> free{{std::max(box.left, screen.left), std::min(box.right - px(150), screen.right)}};
         for (std::size_t j = 0; j < i; ++j) {
@@ -70,14 +83,8 @@ std::vector<Edge> edgesOf(const std::vector<Pane>& panes, const Box& screen, int
             }
             free = std::move(rest);
         }
-        // Peut-il escalader son côté gauche, du bas jusqu'en haut ?
-        bool climbable = box.left >= screen.left + px(40) && box.bottom >= ground - px(70);
-        for (std::size_t j = 0; climbable && j < i; ++j) {
-            const Box& front = panes[j].box;
-            climbable = front.right <= box.left - px(20) || front.left >= box.left + px(20) || front.bottom <= box.top || front.top >= ground;
-        }
         for (const auto& [left, right] : free)
-            if (right - left >= px(70)) edges.push_back({panes[i].id, left, right, box.top, box.left, box.right, climbable && left == box.left});
+            if (right - left >= px(70)) edges.push_back({panes[i].id, left, right, box.top, box.left, box.right, byLeft && left == box.left, byRight && right == box.right - px(150), bottom});
     }
     return edges;
 }

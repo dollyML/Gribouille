@@ -20,9 +20,10 @@ inline constexpr wchar_t kPetClass[] = L"GribouillePet";
 // La fenêtre du compagnon : elle relie Windows (souris, écran, heure, batterie) à son cerveau.
 class Pet {
 public:
+    // `file` : où il est rangé, pour se changer ; vide s'il ne le peut pas.
     // `command` : ce que Windows lancera pour le faire revenir. `guest` : la mascotte, qui laisse sa place
     // au premier vrai compagnon.
-    Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& command, bool guest);
+    Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest);
     ~Pet();
     Pet(const Pet&) = delete;
     Pet& operator=(const Pet&) = delete;
@@ -33,12 +34,17 @@ public:
     // S'adressent aux compagnons des autres processus.
     static void greet(const std::string& id);
     static void sendGuestsAway();
+    static bool seated(const std::string& id);
 
 private:
     // Ce que les autres processus et les recherches en ligne lui envoient.
     static constexpr UINT kGreet = WM_APP, kCityFound = WM_APP + 1, kWeatherCame = WM_APP + 2;
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle(UINT, WPARAM, LPARAM);
+
+    void become(const core::Manifest& manifest, const core::Payload& payload);
+    void reread();
+    void wear(const std::string& outfit);
 
     void lookAtDesktop();
     void findSeat();
@@ -72,6 +78,8 @@ private:
     void openAlbum(int page);
     Entry surprise(const grib::Reward& one, int page);
     void doMission(grib::Goal goal);
+    void openOutfits(int page);
+    void openAtelier();
     void openPet();
     void openPetChoice();
     void openPetName();
@@ -84,7 +92,6 @@ private:
     void openCity(const std::wstring& note);
     void cityFound(LPARAM answer);
     void toggleAutostart();
-    void openSite();
 
     HWND window_ = nullptr;
     core::Manifest manifest_;
@@ -99,6 +106,7 @@ private:
     Canvas canvas_;
     Desktop desktop_;
 
+    std::wstring file_;
     std::wstring badge_;  // écrit sur la fenêtre pour que les autres processus la reconnaissent
     bool guest_ = false;
     float scale_ = 1;  // pixels par unité de dessin

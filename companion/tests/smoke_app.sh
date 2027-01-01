@@ -13,8 +13,23 @@ kept() { find "$prefix/drive_c/users" -path '*Local/Gribouille/*.gribouille' | w
 
 w "$wakeup"
 check "au démarrage de Windows, sans compagnon, rien ne s'affiche" '[ "$(seated Gribouille)" = 0 ]'
+# L'application vient d'être mise à jour : elle avait rangé un compagnon de la première génération, qui revenait avec Windows.
+home=$(dirname "$(find "$prefix/drive_c/users" -path '*AppData/Local' -type d | grep -v Public | head -1)/x")
+mkdir -p "$home/Gribouille"
+python3 - "$home/Gribouille/ancien.gribouille" <<'PY'
+import struct, sys, zlib
+text = b"id=ancien\nname=Ancien\ncell=10,10,1\nsleep=1,1"
+entry = struct.pack("<HI", 8, len(text)) + b"manifest" + text
+open(sys.argv[1], "wb").write(entry + struct.pack("<II", len(entry), zlib.crc32(entry)) + b"GRIBOUI1")
+PY
+w reg add 'HKCU\Software\Gribouille' /v Last /d ancien /f >/dev/null
+start "$app" "$home/Gribouille/ancien.gribouille"
+sleep 4; shot 0-ancien-fichier
+check "un compagnon de la première génération donne un message" 'xdotool search --onlyvisible --name "^Gribouille$" >/dev/null && [ "$(seated Gribouille)" = 0 ]'
+env -i WINEPREFIX="$prefix" /usr/bin/wineserver -k; sleep 1
 start "$app"
 sleep 5; shot 1-mascotte
+check "gardé d'avant la mise à jour, il laisse la place à la mascotte" '[ "$(seated Gribouille)" = 1 ]'
 check "ouverte seule, l'application montre la mascotte" '[ "$(seated Gribouille)" = 1 ]'
 cp "$first" "$prefix/essai.gribouille"
 start "$app" "$prefix/essai.gribouille"

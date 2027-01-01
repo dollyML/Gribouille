@@ -33,4 +33,24 @@ std::optional<Manifest> Manifest::parse(std::string_view text) {
     return m;
 }
 
+std::optional<Manifest> Manifest::of(const std::optional<Payload>& payload) {
+    const auto text = payload ? payload->find("manifest") : std::nullopt;
+    if (!text) return std::nullopt;
+    return parse({reinterpret_cast<const char*>(text->data()), text->size()});
+}
+
+std::string Manifest::dressed(std::string_view text, std::string_view look) {
+    std::string next;
+    while (!text.empty()) {
+        const std::string_view line = text.substr(0, text.find('\n'));
+        text.remove_prefix(std::min(text.size(), line.size() + 1));
+        if (!line.starts_with("look=")) next.append(line) += '\n';
+    }
+    return next.append("look=").append(look);
+}
+
+bool Manifest::firstGeneration(std::string_view text) {
+    return text.starts_with("id=") && text.find("\ncell=") != std::string_view::npos;
+}
+
 }  // namespace core

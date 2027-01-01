@@ -249,6 +249,28 @@ input:checked + .swatch { scale: 1.12; }
   .tabs { overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; }
 }
 
+/* La garde-robe */
+.kept .cloth-card { padding-block: .4rem; }
+.forget { position: absolute; top: -.15rem; right: -.15rem; z-index: 2; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); font-size: 1.3rem; line-height: 1; font-weight: 750; opacity: 0; transition: opacity .15s; }
+.cloth:hover .forget, .cloth:focus-within .forget { opacity: 1; }
+@media (hover: none) { .forget { opacity: 1; } }
+.workshop-next .actions { margin: 0; align-items: center; justify-content: flex-end; }
+.workshop-next .done { padding: .5rem 1rem; background: var(--paper); border-radius: 14px; }
+
+/* ——— Dans l'application ——— */
+.mine { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 1rem 3rem; align-items: center; }
+.mine .ledge { height: 15rem; }
+.mine .actions { justify-content: flex-start; margin-top: 1.25rem; }
+.home h2.mine-other { margin-block: 2rem 1rem; }
+.together { display: flex; justify-content: center; }
+.together .pet { width: 8rem; margin-inline: -.75rem; }
+@media (max-width: 40rem) { .mine { grid-template-columns: 1fr; } }
+
+/* ——— La vitrine ——— */
+.get { display: grid; justify-items: center; text-align: center; margin-top: .5rem; }
+.get .button { min-height: 72px; padding-inline: 2.6rem; font-size: clamp(1.35rem, 1rem + 1.4vw, 1.75rem); }
+.life + .get { margin-top: 3rem; }
+
 /* ——— Fabrication et mode d'emploi ——— */
 .making .ledge { max-width: 28rem; margin-top: 1rem; }
 .guide-top { display: flex; align-items: center; gap: 1.5rem; }
@@ -267,9 +289,6 @@ input:checked + .swatch { scale: 1.12; }
 .shot-file { display: flex; align-items: center; gap: .6rem; width: 88%; margin: .8rem .7rem 0 auto; padding: .5rem .8rem; font-weight: 700; }
 .shot-file .pet { width: 3.4rem; flex: none; margin-block: -.2rem; }
 .shot-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shot-store { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.1rem; font-size: 1.15rem; }
-.shot-store img { width: 3.4rem; }
-.shot-get { margin-left: auto; padding: .35rem 1rem; border-radius: 6px; background: #1f62ad; color: #fff; font-weight: 700; }
 .shot-blue { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; background: #1f62ad; color: #fff; padding: 1rem; }
 .shot-blue strong { font-size: 1.05rem; }
 .shot-row { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; width: 100%; }
@@ -282,9 +301,6 @@ input:checked + .swatch { scale: 1.12; }
 .answers summary { cursor: pointer; font-weight: 750; padding: .7rem 0; min-height: 48px; }
 .answers p { padding-bottom: 1rem; }
 
-.guide .two-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2rem 3rem; }
-.two-steps .shot { margin-top: 1.25rem; height: 10rem; }
-.step-action { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-top: 1rem; }
 a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .done { font-weight: 700; color: #17713c; }
 .done:empty { display: none; }

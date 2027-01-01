@@ -9,7 +9,9 @@
 #include <string>
 #include <utility>
 
+#include "../core/outfit.h"
 #include "../core/placement.h"
+#include "shelf.h"
 #include "text.h"
 #include "weather.h"
 
@@ -67,24 +69,26 @@ grib::Sky skyOf(core::Sky sky) {
     }
 }
 
+grib::Nature natureOf(const core::Manifest& manifest) {
+    return grib::natureNamed(manifest.nature, core::crc32({reinterpret_cast<const std::uint8_t*>(manifest.id.data()), manifest.id.size()}));
+}
+
 }  // namespace
 
-Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& command, bool guest)
+Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest)
     : manifest_(manifest),
       settings_(manifest.id, command),
       letters_(instance),
       bubble_(instance, letters_),
-      look_(grib::Look::parse(manifest.look)),
-      nature_(grib::natureNamed(manifest.nature, core::crc32({reinterpret_cast<const std::uint8_t*>(manifest.id.data()), manifest.id.size()}))),
+      nature_(natureOf(manifest)),
       brain_(nature_, GetTickCount() | 1, grib::Memory::read(settings_.memory())),
+      file_(file),
       badge_(badgeOf(manifest.id)),
       guest_(guest) {
     settings_.refreshAutostart();
     questions_ = shared::danceQuestions();
     askedDance_ = questions_ >= kDanceQuestions;
-    if (const auto png = payload.find("photo")) photo_ = Photo::decode(*png);
-    look_.picture = photo_.picture();
-    look_.photo = look_.photo && photo_;
+    become(manifest, payload);
 
     WNDCLASSW kind{};
     kind.lpfnWndProc = proc;
@@ -132,6 +136,53 @@ void Pet::sendGuestsAway() {
         }
         if (gone) return;
     }
+}
+
+bool Pet::seated(const std::string& id) {
+    for (HWND other = nullptr; (other = nextPet(other));)
+        if (GetPropW(other, badgeOf(id).c_str())) return true;
+    return false;
+}
+
+// ————— À quoi il ressemble —————
+
+void Pet::become(const core::Manifest& manifest, const core::Payload& payload) {
+    manifest_ = manifest;
+    look_ = grib::Look::parse(manifest.look);
+    const auto png = payload.find("photo");
+    photo_ = png ? Photo::decode(*png) : Photo{};
+    look_.picture = photo_.picture();
+    look_.photo = look_.photo && photo_;
+}
+
+// L'atelier vient peut-être de changer son fichier : il se change sur place, sans rien oublier de votre amitié.
+void Pet::reread() {
+    const auto bytes = file_.empty() ? std::vector<std::uint8_t>{} : shelf::read(file_);
+    const auto payload = core::Payload::parse(bytes);
+    const auto manifest = core::Manifest::of(payload);
+    if (!manifest || *manifest == manifest_) {
+        if (!hidden_) brain_.ask(Ask::Hello);
+        return;
+    }
+    become(*manifest, *payload);
+    SetWindowTextW(window_, text::widen(manifest_.name).c_str());
+    if (nature_ != natureOf(manifest_)) brain_.setNature(nature_ = natureOf(manifest_));
+    bubble_.hide();
+    brain_.showOff();
+}
+
+// Une tenue de sa garde-robe. Celle qu'il quitte y est rangée : rien ne se perd.
+void Pet::wear(const std::string& outfit) {
+    const auto bytes = shelf::read(file_);
+    const auto payload = core::Payload::parse(bytes);
+    const auto text = payload ? payload->find("manifest") : std::nullopt;
+    if (!text) return;
+    auto outfits = shelf::outfits();
+    core::keepOutfit(outfits, core::outfitOf(manifest_.look));
+    core::keepOutfit(outfits, outfit);
+    shelf::setOutfits(outfits);
+    const std::string look = core::wearing(manifest_.look, outfit);
+    if (shelf::write(file_, payload->with("manifest", core::Manifest::dressed({reinterpret_cast<const char*>(text->data()), text->size()}, look)))) reread();
 }
 
 // ————— Le monde autour de lui —————
@@ -277,7 +328,7 @@ grib::World Pet::world() const {
     w.talking = bubble_.visible() && !bubble_.speaking();
     for (const core::Edge& edge : edges_) {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
-        w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
+        w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable, edge.climbRight, float(desktop_.ground - edge.bottom) / scale_, edge.roof});
     }
     w.neighbours = neighbours_;
     // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
@@ -452,7 +503,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             nextLook_ = 0;  // au prochain battement, une fois que Windows a fini de tout déplacer
             return 0;
         case kGreet:
-            if (!hidden_) brain_.ask(Ask::Hello);
+            reread();
             return 0;
         case kCityFound:
             cityFound(l);

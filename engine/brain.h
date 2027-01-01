@@ -34,7 +34,10 @@ struct Ledge {
     float left = 0, right = 0;    // ce qu'on en voit
     float height = 0;             // au-dessus du bord de la barre
     float from = 0, to = 0;       // les deux côtés de la fenêtre, même cachés
-    bool climbable = false;       // on voit son côté gauche, et il descend jusqu'à la barre
+    bool climbable = false;       // on voit son côté gauche, du bas jusqu'en haut
+    bool climbRight = false;      // … et son côté droit
+    float foot = 0;               // le bas de la fenêtre : 0 si elle touche la barre, sinon il saute pour l'attraper
+    bool roof = false;            // trop près du haut de l'écran pour s'asseoir dessus : il ne fait que l'escalader
 };
 
 // Un autre compagnon, sur la barre ou sur une fenêtre.
@@ -128,6 +131,8 @@ public:
     void perform(Instrument instrument);  // le lui donne, et il en joue
     void wearGift(int level);  // 0 pour l'enlever
     void wearOutfit(int number);  // 0 pour l'enlever
+    void showOff();               // il vient de changer de tenue
+    void setNature(Nature nature) { nature_ = nature; }
     bool unlocked(Ask trick) const;
     void adopt(Species species);  // ou le rappelle, s'il l'a déjà
     void dressPet(Slot slot, int what, int tint);
@@ -194,6 +199,10 @@ private:
     float beatIn(float soon) const;  // le temps de la musique dans un instant : son corps suit ses gestes avec un peu de retard
     void goHome();
     bool climbNear(Say say);
+    bool hop();
+    bool outing();
+    void restFeet();
+    bool sideFree(const Ledge& ledge, float side) const;
     bool climbScreen(Say say);
     Ledge screenEdge() const;
     bool taken(const Ledge& ledge, float x, float space) const;
@@ -271,6 +280,7 @@ private:
     Ledge ledge_;                          // sa fenêtre, à l'image d'avant
     float windSpeed_ = 0, slip_ = 0;  // vitesse de la fenêtre, et la sienne par rapport à elle
     float drift_ = 0;                 // de combien elle l'a emporté à cette image
+    float side_ = 1, launch_ = 0;     // de quel côté est le mur, et la durée du saut pour l'attraper
     float startY_ = 0, mantle_ = 0;   // d'où part un saut ; son rétablissement en haut du mur
     double nextClimb_ = 0, nextEdge_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastHush_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
     App app_ = App::None, seenApp_ = App::None;
