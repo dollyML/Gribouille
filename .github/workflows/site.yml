@@ -35,6 +35,8 @@ jobs:
         run: |
           cmake -S companion -B build/win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake
           cmake --build build/win
+          # Une interface de Windows mal déclarée se compile sans erreur, puis ferme l'application sur un vrai PC.
+          if x86_64-w64-mingw32-objdump -dr build/win/CMakeFiles/gribouille.dir/src/win/*.obj | grep __cxa_pure_virtual; then exit 1; fi
 
       - name: Installer le site
         working-directory: web
@@ -78,6 +80,10 @@ jobs:
       - name: Empaqueter
         shell: pwsh
         run: store/empaqueter.ps1
+      # Les machines de GitHub sont muettes : celle-ci reçoit une carte son virtuelle, pour qu'il entende la musique.
+      - name: Brancher une carte son
+        continue-on-error: true
+        uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
       - name: Installer et essayer
         shell: pwsh
         run: store/essai.ps1

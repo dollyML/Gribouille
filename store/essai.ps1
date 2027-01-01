@@ -36,6 +36,17 @@ public static class Win {
     public static void ClickUp(IntPtr w, int x, int up) { Rect r; GetWindowRect(w, out r); Click(w, x, r.Bottom - r.Top - up); }
     public static void Type(IntPtr w, string text) { foreach (char c in text) PostMessageW(w, 0x102, (IntPtr)c, IntPtr.Zero); }
     public static void Escape(IntPtr w) { PostMessageW(w, 0x100, (IntPtr)0x1B, IntPtr.Zero); }
+    // Le bas d'une fenêtre : plus il est haut dans l'écran, plus il a grimpé.
+    public static int Bottom(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Bottom; }
+    public static int Middle(IntPtr w) { Rect r; GetWindowRect(w, out r); return (r.Left + r.Right) / 2; }
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    public static void Place(IntPtr w, int x, int y, int cx, int cy) { SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0); }
+    public static void Close(IntPtr w) { PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); }
+    public static IntPtr First(string kind) {
+        var found = IntPtr.Zero;
+        EnumWindows((w, _) => { var k = new StringBuilder(99); GetClassNameW(w, k, 99); if (k.ToString() != kind || !IsWindowVisible(w)) return true; found = w; return false; }, IntPtr.Zero);
+        return found;
+    }
     static void Send(IntPtr w, uint m, int x, int y) { PostMessageW(w, m, IntPtr.Zero, (IntPtr)(y << 16 | x)); }
     public static void Click(IntPtr w, int x, int y) { Send(w, 0x201, x, y); System.Threading.Thread.Sleep(100); Send(w, 0x202, x, y); }
     public static void RightClick(IntPtr w) { Send(w, 0x205, 70, 111); }
@@ -71,7 +82,7 @@ function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sle
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
-$play = 77, 104; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$play = 77, 104; $climb = 75, 364; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
@@ -149,9 +160,36 @@ Check "la météo arrive ($(Setting 'Celsius') °C)" { Setting 'WeatherAt' } 20
 Start-Sleep 1; Shot '12-meteo'
 Press @weather
 Check 'décocher oublie la ville et la météo' { -not (Setting 'City') -and -not (Setting 'Latitude') -and -not (Setting 'WeatherAt') }
-[Win]::Escape((Bubble)) # puis on s'en va trois minutes
+[Win]::Escape((Bubble))
+
+# Une vraie fenêtre où grimper.
+Start-Process notepad; Start-Sleep 5
+$note = [Win]::First('Notepad'); [Win]::Place($note, 900, 420, 800, 560); Start-Sleep 2
+$floor = [Win]::Bottom((Pet 'Kiro'))
+Menu 'Kiro'; Press @play; Press @climb
+Check 'il grimpe sur le Bloc-notes' { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 400 } 40
+Start-Sleep 2; Shot '13-grimpe'
+$before = [Win]::Middle((Pet 'Kiro'))
+for ($i = 1; $i -le 20; $i++) { [Win]::Place($note, 900 - 15 * $i, 420 - 4 * $i, 800, 560); Start-Sleep -Milliseconds 30 }
+Check 'il part avec la fenêtre qu''on déplace' { $before - [Win]::Middle((Pet 'Kiro')) -gt 200 -and $floor - [Win]::Bottom((Pet 'Kiro')) -gt 450 } 5
+[Win]::Close($note)
+Check 'il retombe quand on la ferme' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 20
+
+# De la musique, si la machine a de quoi l'entendre.
+if (Get-CimInstance Win32_SoundDevice) {
+    $song = [System.Media.SoundPlayer]::new("$store/musique.wav"); $song.PlayLooping()
+    Check 'il entend la musique, et demande s''il peut danser' { [Win]::Find('GribouilleBubble', 'Gribouille').Count -eq 1 } 45
+    Shot '14-question'
+    Press @yes
+    Check '« Oui » le laisse danser' { (Setting 'Dance') -eq 1 }
+    Start-Sleep 12; Shot '14-danse'
+    Check 'la musique ne le fait pas tomber' { (Seated 'Kiro') -eq 1 } 1
+    $song.Stop()
+} else { Write-Host '::warning title=Sans carte son::la musique n''a pas été essayée' }
+
+# Puis on s'en va trois minutes.
 Check "quand on s'absente, il part se promener" { [Win]::FromHome((Pet 'Kiro')) -gt 150 } 330
-[Win]::Nudge(); Start-Sleep -Milliseconds 700; Shot '13-il-court'
+[Win]::Nudge(); Start-Sleep -Milliseconds 700; Shot '15-il-court'
 Check 'quand on revient, il reprend sa place' { [Win]::Nudge(); [Win]::FromHome((Pet 'Kiro')) -lt 5 } 20
 Stop-All
 Remove-Item $registry -Recurse -ErrorAction Ignore
