@@ -220,11 +220,11 @@ void drawToys(Pen& pen, const Pose& pose, float time, Pt head) {
     if (pose.hold == Hold::Juggle)
         for (int i = 0; i < 3; ++i) {
             const float t = std::fmod(time * 0.9f + float(i) / 3, 1.f), side = std::fmod(time * 0.9f + float(i) / 3, 2.f) < 1 ? 1.f : -1.f;
-            pen.draw(circle(head.x + side * (1 - 2 * t) * 25, head.y + 24 - std::sin(t * 3.1416f) * 82, 6.5f), inked(i == 0 ? kRed : i == 1 ? kBlue : kGold, 0.2f, 2));
+            pen.draw(circle(head.x + side * (1 - 2 * t) * 25, head.y + 24 - std::sin(t * 3.1416f) * 82, 6.5f * pose.grip + 0.1f), inked(i == 0 ? kRed : i == 1 ? kBlue : kGold, 0.2f, 2));
         }
     if (pose.hold == Hold::Ball) {
         const float up = std::fabs(std::sin(time * 5.2f));
-        pen.at(pose.x + 36, -9 - up * 26, time * 3, 1, 1, [&] {
+        pen.at(pose.x + 36, -9 - up * 26, time * 3, pose.grip, pose.grip, [&] {
             pen.draw(circle(0, 0, 9.5f), inked(rgb(0xff8a3d), 0.2f));
             pen.line({{-9, 0}, {0, 2}, {9, 0}}, kInk, 1.5f), pen.line({{0, -9}, {2, 0}, {0, 9}}, kInk, 1.5f);
         });
@@ -277,7 +277,7 @@ void drawFigure(Pen& pen, const Look& look, const Pose& pose, float time) {
     Pt head{shoulderOf(pose).x + pose.headX + pose.turn * 2, shoulderOf(pose).y - 31 + pose.headY};
     const float c = std::cos(pose.lean), s = std::sin(pose.lean);
     const Pt at{pose.x + head.x * c - head.y * s, pose.y + head.x * s + head.y * c};
-    if (pose.lie > 0.5f) drawPillow(pen, at);
+    if (const float size = ease(pose.lie, 0.4f, 0.95f); pose.lie > 0.5f) pen.at(at.x, 0, 0, size, size, [&] { drawPillow(pen, {}); });
     pen.at(pose.x, pose.y, pose.lean, 1 / std::sqrt(pose.squash), pose.squash, [&] { drawBody(pen, look, pose, time); });
     if (pose.lie > 0.5f) drawBlanket(pen, pose, std::sin(time * 1.8f) * 1.3f);
     drawToys(pen, pose, time, at);

@@ -68,7 +68,7 @@ export class Thumb {
     const step = () => {
       this.running = requestAnimationFrame(step);
       const now = performance.now() / 1000;
-      if (now - last < 1 / 31) return;
+      if (now - last < 1 / 75) return;
       last = now;
       this.puppet.update(world());
       if (now - start > 2.3) this.puppet.ask('hello');
@@ -272,6 +272,7 @@ export class Stage {
     this.wakeUp();
   }
 
+  private cost = 0;
   private loop(): void {
     cancelAnimationFrame(this.frame);
     const step = (now: number) => {
@@ -279,9 +280,12 @@ export class Stage {
       // Avec « moins d'animations », il ne bouge que lorsqu'on s'occupe de lui.
       if (reducedMotion.matches && now > this.activeUntil) return;
       this.frame = requestAnimationFrame(step);
-      if (now - this.last < 1000 / 42) return;
+      // Un appareil lent dessine une image sur deux, régulièrement, plutôt que d'en sauter au hasard.
+      if (now - this.last < (this.cost > 11 ? 30 : 1000 / 75)) return;
       this.last = now;
+      const before = performance.now();
       this.tick(now);
+      this.cost += (performance.now() - before - this.cost) / 20;
     };
     this.frame = requestAnimationFrame(step);
   }
@@ -308,10 +312,11 @@ export class Stage {
     const k = this.zoom * density();
     ctx.clearRect(this.painted[0]!, this.painted[1]!, this.painted[2]!, this.painted[3]!);
     const [w, hgt] = [Math.ceil((CELL.left + CELL.right) * k), Math.ceil((CELL.top + CELL.bottom) * k)];
-    const left = Math.round(x * k - CELL.left * k);
-    const top = Math.round(this.ground * density() - (height + CELL.top) * k);
+    // L'image se pose sur un pixel entier ; le reste se rattrape dans le dessin, pour qu'une marche lente reste fluide.
+    const [exactLeft, exactTop] = [(x - CELL.left) * k, this.ground * density() - (height + CELL.top) * k];
+    const [left, top] = [Math.floor(exactLeft), Math.floor(exactTop)];
     if (left > this.canvas.width || left + w < 0) return;
-    ctx.putImageData(draw(w, hgt, k, CELL.left * k, CELL.top * k), left, top);
+    ctx.putImageData(draw(w, hgt, k, CELL.left * k + exactLeft - left, CELL.top * k + exactTop - top), left, top);
     this.painted = [left, top, w, hgt];
   }
   private talk(life: Life, now: number): void {

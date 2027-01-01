@@ -69,8 +69,9 @@ function Bubble { [Win]::Find('GribouilleBubble', 'Gribouille')[0] }
 # Les pages du menu et leurs boutons, à l'échelle 100 %.
 function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sleep 1 }
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
-$yes = 180, 44; $no = 70, 44; $settings = 145, 126; $another = 145, 85; $bye = 145, 44; $left = 80, 44
-$returns = 100, 286; $weather = 100, 140; $snacks = 80, 209; $cookie = 80, 167
+$yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
+$returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
+$settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
 $identity = Get-Content "$PSScriptRoot/identity.json" | ConvertFrom-Json
@@ -100,7 +101,7 @@ try {
     Start-Sleep 3; Menu 'Kiro'; Shot '4-menu'
     Press @snacks; Shot '5-collations'
     Press @cookie; Start-Sleep 1; Shot '6-cookie'
-    Start-Sleep 6; Menu 'Kiro'; Press @settings; Shot '7-reglages'
+    Start-Sleep 6; Menu 'Kiro'; Press @more; Press @settings; Shot '7-reglages'
     Press @returns
     Check 'la case du menu éteint le démarrage' { (TaskState) -ne 2 }
     Press @returns
@@ -132,7 +133,7 @@ Start-Process "$store/Kiro.exe"
 Check 'le .exe tout seul marche aussi' { (Seated 'Kiro') -eq 1 }
 Start-Sleep 3; Press @no
 Check 'sans ville, aucune météo' { -not (Setting 'City') -and -not (Setting 'WeatherAt') } 1
-Start-Sleep 10; Menu 'Kiro'; Press @settings; Press @weather
+Start-Sleep 10; Menu 'Kiro'; Press @more; Press @settings; Press @weather
 [Win]::Type((Bubble), 'Montreal'); Start-Sleep 1; Shot '10-ville'
 Press @left; Start-Sleep 6; Shot '11-trouvee'
 Press @left

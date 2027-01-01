@@ -19,7 +19,6 @@ using Icon = Entry::Icon;
 
 namespace {
 
-constexpr UINT_PTR kTimer = 1;
 constexpr int kLookEveryMs = 500;     // vérification de la barre des tâches et du plein écran
 constexpr int kSaveEveryMs = 60000;
 constexpr int kTalkMs = 2800;
@@ -43,6 +42,14 @@ constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
 constexpr grib::Color kRose = grib::rgb(0xffb3c0), kYellow = grib::rgb(0xffe27a);
 
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
+
+// L'horloge précise : GetTickCount64 n'avance que par pas de 16 ms, et ses gestes trembleraient.
+double seconds() {
+    LARGE_INTEGER count, each;
+    QueryPerformanceCounter(&count);
+    QueryPerformanceFrequency(&each);
+    return double(count.QuadPart) / double(each.QuadPart);
+}
 
 std::wstring badgeOf(const std::string& id) { return L"Gribouille-" + text::widen(id); }
 
@@ -81,8 +88,13 @@ Entry button(std::wstring text, Icon icon, std::function<void()> action, int sha
     item.share = share;
     return item;
 }
-Entry thing(std::wstring text, Hold what, std::function<void()> action) {
-    Entry item = button(std::move(text), Icon::Thing, std::move(action), 2);
+Entry tile(std::wstring text, Icon icon, std::function<void()> action, int share = 3) {
+    Entry item = button(std::move(text), icon, std::move(action), share);
+    item.kind = Kind::Tile;
+    return item;
+}
+Entry tile(std::wstring text, Hold what, std::function<void()> action, int share = 3) {
+    Entry item = tile(std::move(text), Icon::Thing, std::move(action), share);
     item.thing = what;
     return item;
 }
@@ -238,7 +250,7 @@ void Pet::followWeather() {
 
 grib::World Pet::world() const {
     grib::World w;
-    w.now = double(now()) / 1000;
+    w.now = seconds();
     w.left = 0;
     w.right = float(desktop_.screen.right - desktop_.screen.left) / scale_;
     w.home = float(home_ - desktop_.screen.left) / scale_;
@@ -268,7 +280,7 @@ grib::Pt Pet::toUnits(LPARAM position) const {
 
 // ————— Le temps qui passe —————
 
-void Pet::tick() {
+int Pet::tick() {
     const std::int64_t time = now();
     if (time >= nextLook_) lookAtDesktop();
     if (time >= nextSave_) remember();
@@ -276,12 +288,12 @@ void Pet::tick() {
         bubbleUntil_ = 0;
         bubble_.hide();
     }
-    UINT pace = 250;  // caché derrière un jeu ou un film : presque rien
+    int pace = 250;  // caché derrière un jeu ou un film : presque rien
     if (!hidden_ || brain_.act() == grib::Brain::Act::Bye) {
         brain_.update(world());
         if (brain_.gone()) {
             PostQuitMessage(0);
-            return;
+            return pace;
         }
         if (brain_.takeMoved()) {
             const int right = desktop_.screen.left + int(brain_.x() * scale_) + sway();
@@ -292,22 +304,24 @@ void Pet::tick() {
             speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         if (!hidden_) render();
         if (bubble_.visible()) bubble_.follow(aboveHead(), desktop_.screen);
-        // Assis tranquille, il n'a pas besoin de beaucoup d'images : ton ordinateur non plus.
+        // 60 images par seconde dès qu'il bouge. Assis tranquille, 30 suffisent, et ton ordinateur se repose.
         using Act = grib::Brain::Act;
         const Act act = brain_.act();
-        const bool lively = held_ || act == Act::Run || act == Act::Air || act == Act::PopUp || act == Act::Flip || act == Act::Bye || act == Act::Held;
-        const bool calm = act == Act::Sit || act == Act::Nap || act == Act::Bed || act == Act::Read || act == Act::Blanket || act == Act::Sulk;
-        pace = lively ? 16 : calm ? 50 : 31;
+        const bool calm = act == Act::Sit || act == Act::Nap || act == Act::Bed || act == Act::Read || act == Act::Sulk;
+        pace = calm && !held_ && !bubble_.moving() ? 31 : 14;
     }
-    if (pace != tickMs_) SetTimer(window_, kTimer, tickMs_ = pace, nullptr);
+    if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
+    return pace;
 }
 
 void Pet::render() {
+    // La fenêtre se pose sur un pixel entier ; le reste se rattrape dans le dessin, sinon une marche lente avancerait par à-coups.
+    const float left = (brain_.x() - kSide) * scale_, top = (brain_.height() + kAbove) * scale_;
+    const float wholeLeft = std::floor(left), wholeTop = std::ceil(top);
+    x_ = desktop_.screen.left + int(wholeLeft), y_ = desktop_.ground - int(wholeTop);
     raster_.clear();
-    grib::drawScene(raster_, look_, brain_, scale_, kSide * scale_, kAbove * scale_);
+    grib::drawScene(raster_, look_, brain_, scale_, kSide * scale_ + left - wholeLeft, kAbove * scale_ + wholeTop - top);
     canvas_.take(raster_);
-    x_ = desktop_.screen.left + int(std::lround((brain_.x() - kSide) * scale_));
-    y_ = desktop_.ground - int(std::lround((brain_.height() + kAbove) * scale_));
     canvas_.keepColumns(desktop_.screen.left - x_, desktop_.screen.right - x_);
     canvas_.present(window_, x_, y_);
 }
@@ -345,8 +359,7 @@ void Pet::askAutostart() {
     const auto answered = [this](bool yes) {
         bubble_.hide();
         if (yes && !settings_.setAutostart(true)) return toggleAutostart();
-        speak(say(L"Clique sur moi avec le bouton droit : on peut parler, manger et jouer !",
-                  L"Right-click me: we can talk, eat and play!"),
+        speak(say(L"Clique sur moi avec le bouton droit !", L"Right-click me!"),
               kTipMs);
     };
     Entry no = button(say(L"Non", L"No"), Icon::None, [=] { answered(false); }, 2);
@@ -363,43 +376,52 @@ void Pet::openSite() {
     ShellExecuteW(nullptr, L"open", kSite, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
-void Pet::openMenu() {
-    const auto ask = [this](Ask what) {
-        return [this, what] {
-            bubble_.hide();
-            brain_.ask(what);
-        };
+std::function<void()> Pet::asking(Ask what) {
+    return [this, what] {
+        bubble_.hide();
+        brain_.ask(what);
     };
+}
+
+Entry Pet::backTo(void (Pet::*page)()) {
+    return button(say(L"Retour", L"Back"), Icon::Back, [this, page] { (this->*page)(); });
+}
+
+// Quatre gros dessins : tout ce qu'on fait tous les jours. Le reste est derrière « Plus ».
+void Pet::openMenu() {
     Entry bye = button(say(L"Au revoir", L"Goodbye"), Icon::Wave, [this] {
         bubble_.hide();
         brain_.leave();
-    });
+    }, 2);
     bye.fill = kRose;
-    const Entry another = button(guest_ ? say(L"Choisir mon compagnon", L"Choose my companion") : say(L"En faire un autre", L"Make another one"), Icon::Plus,
-                                [this] { openSite(); });
-    if (guest_) return open({{title(L"Gribouille"), another, bye}, kPageWidth});
-
-    static constexpr const wchar_t* kMoods[][2] = {{L"tranquille", L"calm"}, {L"joyeuse", L"happy"}, {L"triste", L"sad"}, {L"fâchée", L"angry"}, {L"gênée", L"shy"}};
-    static constexpr const wchar_t* kNatures[][2] = {{L"timide", L"shy"}, {L"énergique", L"lively"}, {L"paresseux", L"lazy"}, {L"dramatique", L"dramatic"}};
-    const int english = manifest_.french ? 0 : 1;
-    const std::wstring state = std::wstring(say(L"Humeur ", L"Mood: ")) + kMoods[int(brain_.mood())][english] +
-                               say(L", caractère ", L", personality: ") + kNatures[int(nature_)][english];
-    const bool asleep = brain_.asleep();
-
-    Sheet sheet{{title(text::widen(manifest_.name)), hearts(brain_.memory()), words(state, true)}, kPageWidth};
+    if (guest_) {
+        bye.share = 1;
+        return open({{title(L"Gribouille"), button(say(L"Choisir mon compagnon", L"Choose my companion"), Icon::Plus, [this] { openSite(); }), bye}, kPageWidth});
+    }
+    const grib::Mood mood = brain_.mood();
+    Sheet sheet{{title(text::widen(manifest_.name)), hearts(brain_.memory())}, kPageWidth};
     auto& items = sheet.items;
-    if (brain_.pose().blanket > 0.4f) items.push_back(button(say(L"Retirer sa couverture", L"Pull off the blanket"), Icon::Blanket, ask(Ask::Blanket)));
-    items.push_back(button(say(L"Câlin", L"Hug"), Icon::Heart, ask(Ask::Hug), 2));
-    items.push_back(button(say(L"Bravo !", L"Well done!"), Icon::Star, ask(Ask::Compliment), 2));
-    items.push_back(button(say(L"Consoler", L"Comfort"), Icon::Drop, ask(Ask::Console), 2));
-    items.push_back(button(say(L"Gronder", L"Scold"), Icon::Bolt, ask(Ask::Scold), 2));
-    items.push_back(thing(say(L"Manger", L"Snacks"), Hold::Cookie, [this] { openSnacks(); }));
-    items.push_back(thing(say(L"Jouer", L"Play"), Hold::Ball, [this] { openGames(); }));
-    items.push_back(asleep ? button(say(L"Réveiller", L"Wake up"), Icon::Sun, ask(Ask::Wake), 2) : button(say(L"Sieste", L"Nap"), Icon::Moon, ask(Ask::Nap), 2));
-    items.push_back(button(say(L"Amitié", L"Friendship"), Icon::Gift, [this] { openFriendship(); }, 2));
-    items.push_back(button(say(L"Réglages", L"Settings"), Icon::Gear, [this] { openSettings(); }));
-    items.push_back(another);
+    if (mood == grib::Mood::Angry) items.push_back(words(say(L"Fâché… Un câlin ?", L"Upset… How about a hug?"), true));
+    if (mood == grib::Mood::Sad) items.push_back(words(say(L"Un peu triste… Un câlin ?", L"A bit sad… How about a hug?"), true));
+    items.push_back(tile(say(L"Câlin", L"Hug"), Icon::Heart, asking(Ask::Hug), 2));
+    items.push_back(tile(say(L"Manger", L"Eat"), Hold::Cookie, [this] { openSnacks(); }, 2));
+    items.push_back(tile(say(L"Jouer", L"Play"), Hold::Ball, [this] { openGames(); }, 2));
+    items.push_back(brain_.asleep() ? tile(say(L"Réveiller", L"Wake up"), Icon::Sun, asking(Ask::Wake), 2) : tile(say(L"Dodo", L"Nap"), Icon::Moon, asking(Ask::Nap), 2));
+    items.push_back(button(say(L"Plus", L"More"), Icon::Dots, [this] { openMore(); }, 2));
     items.push_back(bye);
+    open(std::move(sheet));
+}
+
+void Pet::openMore() {
+    static constexpr const wchar_t* kNatures[][2] = {{L"Timide", L"Shy"}, {L"Énergique", L"Lively"}, {L"Paresseux", L"Lazy"}, {L"Dramatique", L"Dramatic"}};
+    Sheet sheet{{title(text::widen(manifest_.name)), words(kNatures[int(nature_)][manifest_.french ? 0 : 1], true),
+                 tile(say(L"Bravo !", L"Well done!"), Icon::Star, asking(Ask::Compliment)), tile(say(L"Consoler", L"Comfort"), Icon::Drop, asking(Ask::Console)),
+                 tile(say(L"Gronder", L"Scold"), Icon::Bolt, asking(Ask::Scold)), tile(say(L"Amitié", L"Friends"), Icon::Gift, [this] { openFriendship(); }),
+                 tile(say(L"Réglages", L"Settings"), Icon::Gear, [this] { openSettings(); }), tile(say(L"Un autre", L"Another"), Icon::Plus, [this] { openSite(); })},
+                kPageWidth};
+    if (brain_.pose().blanket > 0.4f)
+        sheet.items.push_back(button(say(L"Retirer sa couverture", L"Pull off the blanket"), Icon::Blanket, asking(Ask::Blanket)));
+    sheet.items.push_back(backTo(&Pet::openMenu));
     open(std::move(sheet));
 }
 
@@ -410,34 +432,28 @@ void Pet::openSnacks() {
             brain_.feed(snack);
         };
     };
-    open({{title(say(L"Miam ?", L"Hungry?")), words(say(L"Il a un goût préféré, et un qu’il n’aime pas. À toi de trouver !", L"They have a favourite, and one they dislike. Find out!"), true),
-           thing(say(L"Cookie", L"Cookie"), Hold::Cookie, feed(grib::Snack::Cookie)), thing(say(L"Café", L"Coffee"), Hold::Mug, feed(grib::Snack::Coffee)),
-           thing(say(L"Pomme", L"Apple"), Hold::Apple, feed(grib::Snack::Apple)), thing(say(L"Pastèque", L"Melon"), Hold::Melon, feed(grib::Snack::Melon)),
-           thing(say(L"Glace", L"Ice cream"), Hold::IceCream, feed(grib::Snack::IceCream)), thing(say(L"Sucette", L"Lollipop"), Hold::Candy, feed(grib::Snack::Candy)),
-           button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); })},
+    open({{title(say(L"Miam ?", L"Hungry?")), words(say(L"Trouve son préféré !", L"Find their favourite!"), true),
+           tile(say(L"Cookie", L"Cookie"), Hold::Cookie, feed(grib::Snack::Cookie)), tile(say(L"Café", L"Coffee"), Hold::Mug, feed(grib::Snack::Coffee)),
+           tile(say(L"Pomme", L"Apple"), Hold::Apple, feed(grib::Snack::Apple)), tile(say(L"Pastèque", L"Melon"), Hold::Melon, feed(grib::Snack::Melon)),
+           tile(say(L"Glace", L"Ice cream"), Hold::IceCream, feed(grib::Snack::IceCream)), tile(say(L"Sucette", L"Lollipop"), Hold::Candy, feed(grib::Snack::Candy)),
+           backTo(&Pet::openMenu)},
           kPageWidth});
 }
 
 void Pet::openGames() {
-    const auto play = [this](Ask what) {
-        return [this, what] {
-            bubble_.hide();
-            brain_.ask(what);
-        };
-    };
     const int level = brain_.memory().level();
     // Les gestes qui viennent avec l'amitié restent visibles, avec un cadenas.
-    const auto earned = [&](const wchar_t* name, Icon icon, Ask what, int needed) {
-        return level >= needed ? button(name, icon, play(what), 2) : button(name, Icon::Lock, nullptr, 2);
-    };
-    Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), thing(say(L"Ballon", L"Ball"), Hold::Ball, play(Ask::Ball)),
-                 button(say(L"Danser", L"Dance"), Icon::Note, play(Ask::Dance), 2), button(say(L"Jongler", L"Juggle"), Icon::Loop, play(Ask::Juggle), 2),
-                 thing(say(L"Lire", L"Read"), Hold::Book, play(Ask::Read)), thing(say(L"Dessiner", L"Draw"), Hold::Pad, play(Ask::Draw)),
-                 button(say(L"Saluer", L"Wave"), Icon::Wave, play(Ask::Hello), 2),
+    const auto earned = [&](const wchar_t* name, Icon icon, Ask what, int needed) { return level >= needed ? tile(name, icon, asking(what)) : tile(name, Icon::Lock, nullptr); };
+    static constexpr Ask kSurprises[] = {Ask::Ball, Ask::Dance, Ask::Juggle, Ask::Draw, Ask::HighFive, Ask::Flip};
+    const Ask surprise = kSurprises[GetTickCount() / 16 % (level >= 4 ? 6 : level >= 2 ? 5 : 4)];
+    Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), tile(say(L"Ballon", L"Ball"), Hold::Ball, asking(Ask::Ball)),
+                 tile(say(L"Danser", L"Dance"), Icon::Note, asking(Ask::Dance)), tile(say(L"Jongler", L"Juggle"), Icon::Loop, asking(Ask::Juggle)),
+                 tile(say(L"Lire", L"Read"), Hold::Book, asking(Ask::Read)), tile(say(L"Dessiner", L"Draw"), Hold::Pad, asking(Ask::Draw)),
+                 tile(say(L"Surprise", L"Surprise"), Icon::Gift, asking(surprise)), tile(say(L"Saluer", L"Wave"), Icon::Wave, asking(Ask::Hello)),
                  earned(say(L"Tope là", L"High five"), Icon::Hand, Ask::HighFive, 2), earned(say(L"Salto", L"Backflip"), Icon::Star, Ask::Flip, 4)},
                 kPageWidth};
-    if (level < 4) sheet.items.push_back(words(say(L"Les cadenas s’ouvrent quand votre amitié grandit.", L"Locks open as your friendship grows."), true));
-    sheet.items.push_back(button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); }));
+    if (level < 4) sheet.items.push_back(words(say(L"L’amitié ouvre les cadenas.", L"Friendship opens the locks."), true));
+    sheet.items.push_back(backTo(&Pet::openMenu));
     open(std::move(sheet));
 }
 
@@ -447,8 +463,7 @@ void Pet::openFriendship() {
     static constexpr const wchar_t* kGifts[][2] = {{L"Nœud papillon", L"Bow tie"}, {L"Lunettes étoiles", L"Star glasses"}, {L"Cape", L"Cape"}, {L"Couronne", L"Crown"}};
     Sheet sheet{{title(say(L"Notre amitié", L"Our friendship")), hearts(memory),
                  words(level == grib::kLevels ? say(L"Meilleurs amis pour la vie !", L"Best friends forever!")
-                                              : say(L"Caresse-le, joue et partage des collations : chaque cœur plein apporte un cadeau.",
-                                                    L"Pet them, play and share snacks: each full heart brings a gift."),
+                                              : say(L"Un cœur de plus, un cadeau de plus.", L"One more heart, one more gift."),
                        true)},
                 kPageWidth};
     for (int i = 0; i < 4; ++i) {
@@ -465,8 +480,8 @@ void Pet::openFriendship() {
         sheet.items.push_back(item);
     }
     if (memory.treasures > 0)
-        sheet.items.push_back(words(std::wstring(say(L"Trésors rapportés de ses promenades : ", L"Treasures found on walks: ")) + std::to_wstring(memory.treasures), true));
-    sheet.items.push_back(button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); }));
+        sheet.items.push_back(words(std::wstring(say(L"Trésors trouvés : ", L"Treasures found: ")) + std::to_wstring(memory.treasures), true));
+    sheet.items.push_back(backTo(&Pet::openMore));
     open(std::move(sheet));
 }
 
@@ -511,7 +526,7 @@ void Pet::openSettings() {
            words(city.name.empty() ? say(L"Sans ville, il n’utilise jamais Internet.", L"Without a city, they never use the internet.")
                                    : say(L"Météo d’Open-Meteo.com. Décoche pour oublier ta ville.", L"Weather by Open-Meteo.com. Untick to forget your city."),
                  true),
-           button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); })},
+           backTo(&Pet::openMore)},
           kPageWidth});
     settingsOpen_ = true;
 }
@@ -530,8 +545,8 @@ void Pet::openCity(const std::wstring& note) {
     ok.fill = kYellow;
     open({{title(say(L"Ta ville", L"Your city")), field,
            words(!note.empty() ? note
-                               : say(L"Son nom, puis sa position, iront à Open-Meteo, un service météo gratuit, une fois par heure environ. Rien d’autre ne part.",
-                                     L"Its name, then its position, go to Open-Meteo, a free weather service, about once an hour. Nothing else is sent."),
+                               : say(L"Elle sera envoyée à Open-Meteo, un service météo gratuit. Rien d’autre ne part.",
+                                     L"It will be sent to Open-Meteo, a free weather service. Nothing else is sent."),
                  true),
            ok, button(say(L"Annuler", L"Cancel"), Icon::None, [this] { openSettings(); }, 2)},
           kPageWidth});
@@ -561,9 +576,6 @@ void Pet::cityFound(LPARAM answer) {
 
 LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
     switch (message) {
-        case WM_TIMER:
-            tick();
-            return 0;
         case WM_LBUTTONDOWN: {
             const grib::Pt at = toUnits(l);
             held_ = true;

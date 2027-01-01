@@ -466,7 +466,8 @@ void arm(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, int side) {
 void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front) {
     const Pt r{shoulder.x + pose.hands[1].x, shoulder.y + pose.hands[1].y}, l{shoulder.x + pose.hands[0].x, shoulder.y + pose.hands[0].y};
     const Pt mid{(r.x + l.x) / 2, (r.y + l.y) / 2};
-    const auto hold = [&](Pt p, float rot, auto&& content) { pen.at(p.x, p.y, rot, 1, 1, content); };
+    const float size = std::max(0.05f, pose.grip);
+    const auto hold = [&](Pt p, float rot, auto&& content) { pen.at(p.x, p.y, rot, size, size, content); };
     const auto book = [&](Color cover) {
         hold({mid.x, mid.y}, 0, [&] {
             pen.draw(poly({{-16, -13}, {0, -9}, {0, 6}, {-16, 2}}), inked(cover, 0.14f));
@@ -521,7 +522,8 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
                 break;
             case Hold::Candy:
                 if (front) hold(r, 0.1f, [&] {
-                    pen.line({{0, 4}, {0, -10}}, kPaper, 3.2f);
+                    pen.line({{0, 7}, {0, -10}}, kInk, 5.4f);
+                    pen.line({{0, 6}, {0, -10}}, kPaper, 2.6f);
                     pen.draw(circle(0, -16, 8.5f), inked(rgb(0xff6f91), 0.14f));
                     pen.line({{-4, -16}, {0, -20}, {4, -16}, {0, -12.5f}, {-1, -15.5f}}, kPaper, 2);
                 });

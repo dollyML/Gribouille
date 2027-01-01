@@ -20,7 +20,7 @@ float heightOf(Entry::Kind kind) {
         case Entry::Kind::Title: return 27;
         case Entry::Kind::Check: return 29;
         case Entry::Kind::Hearts: return 21;
-        case Entry::Kind::Gap: return 3;
+        case Entry::Kind::Tile: return 72;
         default: return 34;
     }
 }
@@ -29,6 +29,7 @@ Letters::Hand handOf(const Entry& item, bool speech, float scale) {
     const auto size = [&](float logical) { return int(logical * scale + 0.5f); };
     switch (item.kind) {
         case Entry::Kind::Title: return {size(20), true, true, true};
+        case Entry::Kind::Tile: return {size(item.share == 3 ? 14.f : 16.f), true, true, true};
         case Entry::Kind::Button: return {size(item.share == 3 ? 14.f : 15.f), true, item.icon == Entry::Icon::None, true};
         case Entry::Kind::Check: return {size(15), false, false, true};
         case Entry::Kind::Field: return {size(16), false, false, true};
@@ -97,6 +98,9 @@ void drawIcon(Pen& pen, const Entry& item) {
         case Icon::Note:
             pen.line({{-4, 6}, {-4, -9}, {7, -11}, {7, 4}}, kInk, 2.4f);
             pen.draw(ellipse(-7, 6.5f, 4, 3.2f, -0.3f), flat(kInk)), pen.draw(ellipse(4, 4.5f, 4, 3.2f, -0.3f), flat(kInk));
+            break;
+        case Icon::Dots:
+            for (const float x : {-7.5f, 0.f, 7.5f}) pen.draw(circle(x, 0, 3.1f), inked(blue, 0, 1.8f));
             break;
         case Icon::Thing: {
             const bool tall = item.thing == Hold::IceCream || item.thing == Hold::Gem || item.thing == Hold::Apple || item.thing == Hold::Candy;
@@ -177,7 +181,7 @@ void Layout::paint(Canvas& canvas, Letters& letters, int hot, int tail, const st
             if (item.kind == Entry::Kind::Hearts) heartRow(pen, w, h, item.value);
             if (item.kind == Entry::Kind::Field) {
                 pen.draw(roundRect(1, 1, w - 2, h - 2, 8), inked(rgb(0xfffbea), 0, 2.2f));
-            } else if (item.kind == Entry::Kind::Button) {
+            } else if (item.kind == Entry::Kind::Button || item.kind == Entry::Kind::Tile) {
                 const Color fill = lit ? kHot : item.on ? kOn : item.fill;
                 if (item.clickable()) pen.draw(roundRect(1, 1, w - 2, h - 2, 9), inked(fill, 0, item.on ? 2.8f : 2));
                 else pen.draw(roundRect(1, 1, w - 2, h - 2, 9), {rgb(0xf4f3f7), rgb(0xb7b4c2), 1.8f});
@@ -188,7 +192,9 @@ void Layout::paint(Canvas& canvas, Letters& letters, int hot, int tail, const st
                     if (item.on) pen.line({{5, h / 2}, {9, h / 2 + 4.5f}, {17, h / 2 - 7}}, kInk, 2.8f);
                 }
             }
-            if (item.icon != Entry::Icon::None) pen.at(item.kind == Entry::Kind::Check ? 10 : 19, h / 2, 0, 0.92f, 0.92f, [&] { drawIcon(pen, item); });
+            if (item.icon == Entry::Icon::None) return;
+            if (item.kind == Entry::Kind::Tile) pen.at(w / 2, h / 2 - 11, 0, lit ? 1.65f : 1.5f, lit ? 1.65f : 1.5f, [&] { drawIcon(pen, item); });
+            else pen.at(item.kind == Entry::Kind::Check ? 10 : 19, h / 2, 0, 0.92f, 0.92f, [&] { drawIcon(pen, item); });
         });
     }
     canvas.resize(width_, height_);
@@ -196,9 +202,10 @@ void Layout::paint(Canvas& canvas, Letters& letters, int hot, int tail, const st
 
     for (std::size_t i = 0; i < boxes_.size(); ++i) {
         const Entry& item = sheet_.items[i];
-        const bool dull = (item.kind == Entry::Kind::Button || item.kind == Entry::Kind::Check) && !item.clickable();
+        const bool dull = (item.kind == Entry::Kind::Button || item.kind == Entry::Kind::Tile || item.kind == Entry::Kind::Check) && !item.clickable();
         RECT box = boxes_[i];
         if (item.kind == Entry::Kind::Button) box.left += item.icon == Entry::Icon::None ? px(5) : px(34), box.right -= px(5);
+        if (item.kind == Entry::Kind::Tile) box.left += px(5), box.right -= px(5), box.top = box.bottom - px(28);
         if (item.kind == Entry::Kind::Check) box.left += px(28);
         Letters::Hand hand = handOf(item, sheet_.isSpeech, scale);
         if (item.kind != Entry::Kind::Field) {

@@ -35,7 +35,7 @@ if(WIN32)
   target_include_directories(gribouille PRIVATE ${CMAKE_CURRENT_BINARY_DIR} res)
   target_compile_definitions(gribouille PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
   target_compile_options(gribouille PRIVATE -Wall -Wextra)
-  target_link_libraries(gribouille PRIVATE core engine gdi32 ole32 windowscodecs shcore uuid runtimeobject winhttp)
+  target_link_libraries(gribouille PRIVATE core engine gdi32 ole32 windowscodecs shcore uuid runtimeobject winhttp dwmapi)
   # Un seul fichier, sans DLL à installer, et identique d'une compilation à l'autre.
   target_link_options(gribouille PRIVATE -static -municode -s -Wl,--no-insert-timestamp)
 else()

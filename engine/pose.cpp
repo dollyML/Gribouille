@@ -9,24 +9,37 @@ float spring(float t, float a, float b) {
     return p == 0 || p == 1 ? p : 1 - std::exp(-6 * p) * std::cos(p * 11);
 }
 
-Pose mix(const Pose& a, const Pose& b, float t) {
-    if (t <= 0) return a;
-    if (t >= 1) return b;
-    auto m = [t](float p, float q) { return p + (q - p) * t; };
-    auto mp = [&](Pt p, Pt q) { return Pt{m(p.x, q.x), m(p.y, q.y)}; };
-    Pose r = t < 0.5f ? a : b;  // bouche et objet tenu changent à mi-chemin
-    r.x = m(a.x, b.x), r.y = m(a.y, b.y);
-    r.squash = m(a.squash, b.squash), r.lean = m(a.lean, b.lean), r.turn = m(a.turn, b.turn);
-    r.hip = m(a.hip, b.hip), r.torso = m(a.torso, b.torso);
-    for (int i = 0; i < 2; ++i) r.hands[i] = mp(a.hands[i], b.hands[i]), r.feet[i] = mp(a.feet[i], b.feet[i]);
-    r.headX = m(a.headX, b.headX), r.headY = m(a.headY, b.headY), r.tilt = m(a.tilt, b.tilt);
-    r.sway = m(a.sway, b.sway);
-    r.open = m(a.open, b.open), r.lookX = m(a.lookX, b.lookX), r.lookY = m(a.lookY, b.lookY);
-    r.brow = m(a.brow, b.brow), r.joy = m(a.joy, b.joy), r.puff = m(a.puff, b.puff), r.blush = m(a.blush, b.blush);
-    for (int i = 0; i < FxCount; ++i) r.fx[i] = m(a.fx[i], b.fx[i]);
-    r.blanket = m(a.blanket, b.blanket), r.lie = m(a.lie, b.lie);
-    r.bug = m(a.bug, b.bug), r.bugX = m(a.bugX, b.bugX), r.bugY = m(a.bugY, b.bugY);
-    return r;
+namespace {
+
+// Tous les nombres d'une pose, un par un, en parallèle avec deux autres poses.
+template <typename Each>
+void numbers(Pose& a, Pose& b, const Pose& c, Each&& each) {
+    for (float Pose::*n : {&Pose::x, &Pose::y, &Pose::squash, &Pose::lean, &Pose::turn, &Pose::hip, &Pose::torso, &Pose::headX, &Pose::headY, &Pose::tilt,
+                           &Pose::sway, &Pose::open, &Pose::lookX, &Pose::lookY, &Pose::brow, &Pose::joy, &Pose::puff, &Pose::blush, &Pose::blanket,
+                           &Pose::lie, &Pose::bug, &Pose::bugX, &Pose::bugY, &Pose::grip})
+        each(a.*n, b.*n, c.*n);
+    for (int i = 0; i < 2; ++i) {
+        each(a.hands[i].x, b.hands[i].x, c.hands[i].x), each(a.hands[i].y, b.hands[i].y, c.hands[i].y);
+        each(a.feet[i].x, b.feet[i].x, c.feet[i].x), each(a.feet[i].y, b.feet[i].y, c.feet[i].y);
+    }
+    for (int i = 0; i < FxCount; ++i) each(a.fx[i], b.fx[i], c.fx[i]);
+}
+
+}  // namespace
+
+void follow(Pose& pose, Pose& speed, const Pose& target, float stiffness, float seconds) {
+    const float fade = std::exp(-stiffness * seconds);
+    numbers(pose, speed, target, [&](float& value, float& v, float goal) {
+        const float gap = value - goal, push = (v + stiffness * gap) * seconds;
+        v = (v - stiffness * push) * fade;
+        value = goal + (gap + push) * fade;
+    });
+}
+
+Pose still() {
+    Pose p, unused;
+    numbers(p, unused, unused, [](float& value, float&, float) { value = 0; });
+    return p;
 }
 
 Pose standing() { return {}; }

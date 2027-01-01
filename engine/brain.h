@@ -76,7 +76,7 @@ public:
     float x() const { return x_; }
     float height() const { return height_; }  // au-dessus du bord
     float sunk() const { return sunk_; }      // caché derrière la barre : rien ne se dessine sous le bord
-    float time() const { return float(now_ - born_); }
+    float time() const;  // pour ce qui bouge tout seul ; repart de zéro de temps en temps, sans que ça se voie
     bool gone() const { return gone_; }
     bool asleep() const;
     bool away() const { return act_.act == Act::Walk || act_.act == Act::Run || roaming_; }
@@ -136,8 +136,9 @@ private:
     float step_ = 0;  // durée du dernier pas de temps
     Step act_;
     std::vector<Step> plan_;
-    Pose pose_, from_;
-    float blend_ = 0, blendFor_ = 0.2f;
+    Pose pose_, speed_ = still();
+    float blend_ = 0, blendFor_ = 0.2f;  // début d'un geste : il y entre plus doucement
+    float pace_ = 0;                     // vitesse de marche
     bool hop_ = false;
     Wear wear_;
 

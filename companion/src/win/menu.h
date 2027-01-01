@@ -10,9 +10,9 @@
 
 // Le contenu d'une bulle : une liste de lignes, de haut en bas. Plusieurs petits éléments partagent une ligne.
 struct Entry {
-    enum class Kind { Title, Text, Button, Check, Field, Hearts, Gap };
+    enum class Kind { Title, Text, Tile, Button, Check, Field, Hearts };  // Tile : un gros dessin, un mot dessous
     // Petits dessins des boutons. Les objets viennent du moteur (grib::Hold).
-    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Thing };
+    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Dots, Thing };
 
     Kind kind = Kind::Text;
     std::wstring text;

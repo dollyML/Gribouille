@@ -269,7 +269,7 @@ export const TABS: Tab[] = [
   { id: 'hat', name: t('Chapeaux', 'Hats'), groups: [
     { slot: 'hat', name: t('Sur la tête', 'On the head'), options: [...NOTHING, ...HATS], view: 'head', colors: 'cloth', tints: 2, main: 'e5243b', second: 'ffffff' },
   ] },
-  { id: 'glasses', name: t('Lunettes et bijoux', 'Glasses and jewellery'), groups: [
+  { id: 'glasses', name: t('Bijoux', 'Jewellery'), groups: [
     { slot: 'glasses', name: t('Lunettes', 'Glasses'), options: [...NOTHING, ...list('glasses:Carrées:Square\nround:Rondes:Round\ncatseye:Papillon:Cat-eye\nsunglasses:De soleil:Sunglasses\nheartglasses:Cœurs:Hearts\nstarglasses:Étoiles:Stars\ngoggles:D’aviateur:Goggles\nmonocle:Monocle:Monocle\neyepatch:Cache-œil:Eyepatch\nmask:Masque:Mask')], view: 'head', colors: 'cloth', tints: 1, main: '35303d' },
     { slot: 'ears', name: t('Boucles d’oreilles', 'Earrings'), options: [...NOTHING, ...list('studs:Perles:Studs\nhoops:Anneaux:Hoops\nstars:Étoiles:Stars')], view: 'head', colors: 'cloth', tints: 1, main: 'ffd23e', only: 'human' },
     { slot: 'neck', name: t('Autour du cou', 'Around the neck'), options: [...NOTHING, ...list('scarf:Foulard:Scarf\nbandana:Bandana:Bandana\ntie:Cravate:Tie\nbowtie:Nœud papillon:Bow tie\nnecklace:Collier de perles:Pearl necklace\nchain:Chaîne:Chain\nmedal:Médaille:Medal\nflowers:Collier de fleurs:Flower necklace\nbell:Grelot:Bell')], view: 'torso', colors: 'cloth', tints: 1, main: 'ffd23e' },
@@ -279,11 +279,11 @@ export const TABS: Tab[] = [
     { slot: 'pattern', name: t('Motif du maillot', 'Jersey pattern'), options: list('plain:Uni:Plain\nstripes:Rayures:Stripes\nhoops:Cerceaux:Hoops\nhalves:Deux moitiés:Halves\nsash:En travers:Sash\nchest:Bande:Band\nchecks:Damier:Checks\nsleeves:Manches:Sleeves'), view: 'torso', tints: 0, main: '', only: 'jersey' },
     { slot: 'number', name: t('Numéro du maillot', 'Jersey number'), options: [], view: 'torso', tints: 0, main: '', only: 'jersey' },
   ] },
-  { id: 'bottom', name: t('Bas et souliers', 'Bottoms and shoes'), groups: [
+  { id: 'bottom', name: t('Bas', 'Bottoms'), groups: [
     { slot: 'bottom', name: t('Bas', 'Bottoms'), options: BOTTOMS, view: 'legs', colors: 'cloth', tints: 1, main: '4a63a8', only: 'human' },
     { slot: 'shoes', name: t('Aux pieds', 'On the feet'), options: SHOES, view: 'legs', colors: 'cloth', tints: 2, main: 'ffffff', second: '4a63a8', only: 'human' },
   ] },
-  { id: 'things', name: t('Accessoires', 'Accessories'), groups: [
+  { id: 'things', name: t('Objets', 'Things'), groups: [
     { slot: 'hand', name: t('Dans la main', 'In the hand'), options: [...NOTHING, ...HAND], view: 'sitting', colors: 'cloth', tints: 1, main: 'e5243b' },
     { slot: 'back', name: t('Dans le dos', 'On the back'), options: [...NOTHING, ...list('cape:Cape:Cape\nbackpack:Sac à dos:Backpack\nwings:Ailes d’ange:Angel wings\nbatwings:Ailes de chauve-souris:Bat wings\nsword:Épée:Sword\nguitar:Guitare:Guitar\nboard:Planche:Board')], view: 'sitting', colors: 'cloth', tints: 2, main: 'e5243b' },
   ] },

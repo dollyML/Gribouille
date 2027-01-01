@@ -20,6 +20,9 @@ constexpr float kOffscreen = 110;
 float wave(float t, float speed) { return std::sin(t * speed); }
 int dateOf(const World& w) { return w.month * 100 + w.day; }
 
+float strideOf(float pace) { return std::clamp(pace * 0.2f, 9.f, 22.f); }
+bool nothing(Hold hold) { return hold == Hold::Nothing; }
+
 // Le centre du corps reste en place pendant qu'il tourne.
 void spinAround(Pose& p, float angle, float middle) {
     p.lean = angle;
@@ -119,6 +122,9 @@ void Brain::say(Say what, float probability) {
     lastTalk_ = now_;
 }
 
+// Après des jours, un float ne distingue plus deux images qui se suivent : on boucle sur une durée où toutes les vagues retombent juste.
+float Brain::time() const { return float(std::fmod(now_ - born_, 200 * double(3.14159265358979))); }
+
 Say Brain::takeWords() { return std::exchange(words_, Say::None); }
 bool Brain::takeMoved() { return std::exchange(moved_, false); }
 
@@ -134,7 +140,7 @@ void Brain::start(const World& world) {
     const Say hello = dateOf(world) == 101 ? Say::NewYear : h >= 5 && h < 11 ? Say::Morning : h >= 18 || h < 5 ? Say::Evening : Say::Hello;
     if (firstToday) memory_.sulking = false, memory_.anger = 0;  // une nuit passe, il oublie
     dress();
-    pose_ = from_ = standing();
+    pose_ = standing(), speed_ = still();
     now({{Act::PopUp, 2}, {Act::Wave, 2.2f, 0, hello}});
     if (firstToday) befriend(2), feel(0.2f);
 }
@@ -167,8 +173,7 @@ bool Brain::seated(Act act) const {
 
 void Brain::begin(const Step& step) {
     const bool wasSeated = seated(act_.act), sharp = step.act == Act::Held || step.act == Act::PopUp;
-    from_ = pose_;
-    from_.lean = std::remainder(from_.lean, 2 * kPi);  // un tour complet ne se déroule pas à l'envers
+    pose_.lean = std::remainder(pose_.lean, 2 * kPi);  // un tour complet ne se déroule pas à l'envers
     blend_ = 0;
     hop_ = wasSeated != seated(step.act) && !sharp && act_.act != Act::Held && act_.act != Act::Air;
     blendFor_ = step.act == Act::Startle || sharp ? 0.1f : hop_ ? 0.42f : asleep() || step.act == Act::Nap || step.act == Act::Bed ? 0.6f : 0.24f;
@@ -176,6 +181,7 @@ void Brain::begin(const Step& step) {
     actStart_ = now_;
     if (!seated(step.act)) lastStand_ = now_;
     if (step.act != Act::PopUp && step.act != Act::Bye) sunk_ = 0;
+    if (step.act == Act::Walk || step.act == Act::PopUp || step.act == Act::Held || step.act == Act::Air) pace_ = 0;
     if (step.act == Act::Walk || step.act == Act::Run) facing_ = step.to < x_ ? -1.f : 1.f;
     if (step.act == Act::PopUp) x_ = world_.home, height_ = 0, sunk_ = 150;
     if (step.act == Act::Bed || step.act == Act::Nap) blanketOff_ = -1;
@@ -628,12 +634,21 @@ void Brain::update(const World& world) {
         const float stroll = nature_ == Nature::Lively ? 62.f : nature_ == Nature::Lazy ? 34.f : 48.f;
         // Parti de loin, il trotte : rentrer ne prend jamais plus d'une dizaine de secondes.
         const float walk = roaming_ ? stroll : std::max(stroll, std::min(210.f, std::fabs(act_.to - x_) / 6));
-        const float speed = act_.act == Act::Run ? run * ease(t, -0.05f, 0.35f) : walk;
-        const float left = act_.to - x_, pace = std::min(std::fabs(left), speed * step_);
+        const float left = act_.to - x_;
+        // Il accélère en partant et ralentit avant d'arriver.
+        if (act_.act == Act::Run) pace_ = run * ease(t, -0.05f, 0.35f);
+        else pace_ += (std::min(walk, std::fabs(left) * 4 + 9) - pace_) * (1 - std::exp(-step_ * 7));
+        const float pace = std::min(std::fabs(left), pace_ * step_);
         x_ += left < 0 ? -pace : pace;
-        gait_ += pace / (act_.act == Act::Run ? 60.f : 24.f);
+        // Le pied posé recule aussi vite que le corps avance : il ne glisse pas.
+        gait_ += pace / (act_.act == Act::Run ? 60.f : strideOf(pace_));
         if (std::fabs(act_.to - x_) < 0.5f) next();
-    } else if (act_.act == Act::Held) {
+    } else if (pace_ > 1 && act_.act != Act::Held && act_.act != Act::Air && act_.act != Act::PopUp) {
+        // Interrompu en marchant, il finit son élan au lieu de s'arrêter net.
+        x_ += facing_ * pace_ * step_;
+        pace_ *= std::exp(-step_ * 12);
+    }
+    if (act_.act == Act::Held) {
         // Il pend à la souris, avec un peu de retard.
         const float k = 1 - std::exp(-step_ * 22), px = x_, ph = height_;
         x_ += (cursorX_ - gripX_ - x_) * k;
@@ -663,7 +678,7 @@ void Brain::update(const World& world) {
                 land(-speedY_);
             }
         }
-    } else if (t >= act_.seconds) {
+    } else if (!travelling && t >= act_.seconds) {
         if (act_.act == Act::Bye) {
             gone_ = true;
             return;
@@ -684,14 +699,25 @@ void Brain::update(const World& world) {
     lastX_ = x_;
 
     Pose target = play(float(now_ - actStart_));
-    breathe(target, float(now_ - born_));
+    breathe(target, time());
     blend_ = std::min(1.f, blend_ + step_ / blendFor_);
-    pose_ = mix(from_, target, ease(blend_, 0, 1));
     if (hop_ && blend_ < 1) {
-        const float up = std::sin(blend_ * kPi);
-        pose_.y -= up * 13;
-        pose_.squash *= 1 + 0.1f * std::sin(blend_ * kPi * 2);
+        target.y -= std::sin(blend_ * kPi) * 16;
+        target.squash *= 1 + 0.12f * std::sin(blend_ * kPi * 2);
     }
+    // Ce qu'il tient rapetisse avant d'être remplacé par autre chose.
+    const Hold wanted = target.hold;
+    if (wanted != pose_.hold) {
+        if (pose_.grip < 0.15f || nothing(pose_.hold)) pose_.hold = wanted, pose_.grip = 0, speed_.grip = 0;
+        else target.grip = 0;
+    }
+    const Hold held = pose_.hold;
+    const bool flying = act_.act == Act::Air || act_.act == Act::Held || act_.act == Act::Flip;
+    const float firm = flying ? 60.f : act_.act == Act::Run || act_.act == Act::PopUp ? 55.f : act_.act == Act::Walk ? 42.f : 30.f;
+    const float soft = std::min(firm, 4.2f / blendFor_);
+    follow(pose_, speed_, target, soft + (firm - soft) * ease(blend_, 0.3f, 1), step_);
+    if (act_.act == Act::Air || act_.act == Act::Flip) pose_.lean = target.lean, pose_.x = target.x, pose_.y = target.y, speed_.lean = speed_.x = speed_.y = 0;
+    pose_.mouth = target.mouth, pose_.hold = held;
     if (pull_ > 0 && pulling_ && pull_ < 1) pose_.blanket *= 1 - pull_ * 0.8f;
 }
 
@@ -704,7 +730,7 @@ void Brain::breathe(Pose& p, float t) {
     p.torso *= 1 + breath * 0.016f;
     p.headY -= breath * 0.5f;
 
-    if (now_ > nextBlink_ + 0.16) nextBlink_ = now_ + (chance(0.2f) ? 0.12 : double(between(1.8f, 5.5f)));
+    if (now_ > nextBlink_ + 0.17) nextBlink_ = now_ + (chance(0.2f) ? 0.12 : double(between(1.8f, 5.5f)));
     else if (now_ > nextBlink_) p.open = std::min(p.open, 0.05f);
 
     // Le regard suit la souris, et la tête s'y met si elle est loin sur le côté.
@@ -971,10 +997,10 @@ Pose Brain::play(float t) {
             break;
         }
         case Act::Walk: {
-            const float s = std::sin(gait_ * kPi / 2);
+            const float s = std::sin(gait_ * kPi / 2), stride = strideOf(pace_);
             for (int i = 0; i < 2; ++i) {
                 const float ph = gait_ * kPi / 2 + float(i) * kPi;
-                p.feet[i] = {std::cos(ph) * 13 * -facing_, -std::max(0.f, std::sin(ph)) * 7};
+                p.feet[i] = {std::cos(ph) * stride * -facing_, -std::max(0.f, std::sin(ph)) * 7};
                 p.hands[i] = {std::cos(ph) * 15 * facing_ * (i ? 1.f : 1.f), 21 - std::fabs(std::cos(ph)) * 3};
             }
             p.turn = facing_ * 0.85f, p.y = -std::fabs(s) * 2.6f, p.lean = facing_ * 0.04f, p.tilt = s * 0.03f, p.mouth = Mouth::Smile, p.hold = Hold::Nothing;
@@ -1071,7 +1097,7 @@ Pose Brain::play(float t) {
 
 void drawScene(Raster& raster, const Look& look, const Brain& brain, float scale, float ox, float oy) {
     const float time = brain.time();
-    Pen pen(raster, {scale, 0, 0, scale, ox, oy}, int(time * 5) % 3);
+    Pen pen(raster, {scale, 0, 0, scale, ox, oy}, 0);
     const Look worn = dressed(look, brain.wear());
     if (brain.sunk() <= 0) return drawFigure(pen, worn, brain.pose(), time);
     pen.inside(poly({{-400, -600}, {400, -600}, {400, 0}, {-400, 0}}), [&] { pen.at(0, brain.sunk(), 0, 1, 1, [&] { drawFigure(pen, worn, brain.pose(), time); }); });

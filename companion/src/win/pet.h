@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 
+#include <functional>
 #include <string>
 
 #include "../../../engine/brain.h"
@@ -22,6 +23,9 @@ public:
     Pet(const Pet&) = delete;
     Pet& operator=(const Pet&) = delete;
 
+    // Fait avancer sa vie d'une image. Renvoie le temps à attendre avant la suivante, en millisecondes.
+    int tick();
+
     // S'adressent aux compagnons des autres processus.
     static void greet(const std::string& id);
     static void sendGuestsAway();
@@ -30,7 +34,6 @@ private:
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle(UINT, WPARAM, LPARAM);
 
-    void tick();
     void lookAtDesktop();
     void findSeat();
     void followWeather();
@@ -45,7 +48,10 @@ private:
     void open(Sheet sheet, int forMs = 0);
     void speak(const std::wstring& words, int forMs);
     void askAutostart();
+    std::function<void()> asking(grib::Ask what);
+    Entry backTo(void (Pet::*page)());
     void openMenu();
+    void openMore();
     void openSnacks();
     void openGames();
     void openFriendship();
@@ -80,5 +86,4 @@ private:
     std::int64_t nextLook_ = 0, nextAsk_ = 0, nextSave_ = 0, bubbleUntil_ = 0;
     std::string saved_;
     unsigned turn_ = 0;
-    UINT tickMs_ = 0;
 };

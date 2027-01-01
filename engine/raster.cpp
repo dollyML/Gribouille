@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace grib {
 
@@ -277,6 +278,10 @@ void Raster::picture(const Picture& picture, const Matrix& m, float alpha) {
 void Raster::write(std::uint8_t* out, bool bgra, bool premultiplied) const {
     for (std::size_t i = 0; i < haloMask_.size(); ++i) {
         const float* p = &pixels_[i * 4];
+        if (p[3] <= 0 && haloMask_[i] <= 0) {  // le vide autour de lui : plus de la moitié de l'image
+            std::memset(&out[i * 4], 0, 4);
+            continue;
+        }
         const float under = haloMask_[i] * (1 - p[3]);  // le blanc passe derrière le dessin
         const float a = p[3] + under;
         const float k = premultiplied || a <= 0 ? 255.f : 255.f / a;

@@ -1,7 +1,7 @@
 #pragma once
 #include "raster.h"
 
-// Une pose complète. Tout est nombre : on passe d'une pose à l'autre en mélangeant, sans à-coup.
+// Une pose complète. Tout est nombre : on passe d'une pose à l'autre sans à-coup (voir follow).
 namespace grib {
 
 enum class Mouth : std::uint8_t { Smile, Happy, Flat, Grump, Oh, Sleep, Yawn, Sad, Chew, Wavy, Tongue };
@@ -34,13 +34,17 @@ struct Pose {
     float puff = 0, blush = 0;
     Mouth mouth = Mouth::Smile;
     Hold hold = Hold::Own;
+    float grip = 1;  // taille de ce qu'il tient : ça apparaît dans sa main en grandissant
     float fx[FxCount] = {};
     float blanket = 0;  // couverture : 0 absente, 1 bien bordée
     float bug = 0, bugX = 0, bugY = 0;  // un papillon, depuis le milieu de la tête
     float lie = 0;      // 1 : couché sur le côté, la tête sur l'oreiller
 };
 
-Pose mix(const Pose& from, const Pose& to, float amount);
+// Avance vers `target` comme au bout d'un ressort bien amorti : ni la position ni la vitesse ne sautent jamais,
+// même quand il change d'idée au milieu d'un geste. `speed` garde la vitesse de chaque nombre de la pose.
+void follow(Pose& pose, Pose& speed, const Pose& target, float stiffness, float seconds);
+Pose still();  // une vitesse nulle partout
 
 Pose standing();
 Pose sitting();

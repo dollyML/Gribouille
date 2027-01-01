@@ -19,6 +19,9 @@ public:
     void hide();
     // `above` : le point au-dessus de sa tête. Une page du menu ne bouge plus une fois ouverte.
     void follow(POINT above, const RECT& screen);
+    // Elle apparaît en montant un peu, et s'efface en douceur.
+    bool moving() const { return shown_ ? rise_ < 1 : rise_ > 0; }
+    void animate();
     bool visible() const { return shown_; }
     bool speaking() const { return shown_ && layout_.sheet().isSpeech; }
     const std::wstring& typed() const { return typed_; }
@@ -38,4 +41,7 @@ private:
     int hot_ = -1, pressed_ = -1;
     int x_ = 0, y_ = 0, tail_ = 0;
     bool shown_ = false, focus_ = false;
+    float rise_ = 0;  // de 0, invisible, à 1, en place
+    ULONGLONG moved_ = 0;
+    void present() const;
 };

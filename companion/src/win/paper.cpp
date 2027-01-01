@@ -54,10 +54,10 @@ void Canvas::keepColumns(int from, int to) {
     }
 }
 
-void Canvas::present(HWND window, int x, int y) const {
+void Canvas::present(HWND window, int x, int y, float opacity) const {
     POINT to{x, y}, from{0, 0};
     SIZE size{width_, height_};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, BYTE(opacity * 255 + 0.5f), AC_SRC_ALPHA};
     UpdateLayeredWindow(window, nullptr, &to, &size, dc_, &from, 0, &blend, ULW_ALPHA);
 }
 

@@ -6,12 +6,14 @@ import { type PageMaker, go, link } from '../router';
 import { state } from '../state';
 import { Stage, Thumb, onBar } from '../ui/actor';
 import { h } from '../ui/dom';
+import { type IconName, icon } from '../ui/icons';
 import { sketch } from '../ui/sketch';
 import { button, heading } from './parts';
 
 /** On retrouve l'onglet où on était en changeant de langue ou en revenant. */
 let lastTab = 'outfits';
 let outfitColor = '3f8ae0';
+const COLORS: Record<string, string> = { outfits: '#ff9db5', who: '#ffb066', face: '#ffe0c2', hair: '#9b6a4a', hat: '#ff7a6b', glasses: '#9bcdff', top: '#ffd95c', bottom: '#7f9be0', things: '#8fdca6' };
 const GESTURES = ['hello', 'dance', 'flip', 'highfive', 'compliment'] as const;
 
 export const workshop: PageMaker = ([from = '']) => {
@@ -78,7 +80,8 @@ export const workshop: PageMaker = ([from = '']) => {
     const tab = shown.find((one) => one.id === id) ?? shown[0]!;
     lastTab = tab.id;
     strip.replaceChildren(...shown.map((one) =>
-      h('button', { type: 'button', role: 'tab', class: 'tab', 'aria-selected': String(one === tab), tabindex: one === tab ? '0' : '-1', onclick: () => open(one.id) }, one.name)));
+      h('button', { type: 'button', role: 'tab', class: 'tab', 'aria-selected': String(one === tab), tabindex: one === tab ? '0' : '-1', onclick: () => open(one.id) },
+        icon(one.id as IconName, 40, COLORS[one.id]), h('span', {}, one.name))));
     strip.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     refresh = [];
     panel.replaceChildren(...(tab.id === 'outfits' ? outfitsPanel() : tab.groups.filter((group) => fits(group, parts, Boolean(photo))).flatMap(groupPanel)));
@@ -131,15 +134,15 @@ export const workshop: PageMaker = ([from = '']) => {
       else for (const update of refresh) update();
     };
     return [
-      h('h2', {}, t.chooseColor), swatches('outfit-color', t.chooseColor, tintList('cloth'), () => outfitColor, recolor),
-      h('h2', {}, t.chooseClothes), h('div', { class: 'clothes', role: 'radiogroup', 'aria-label': t.chooseClothes }, ...cards),
+      swatches('outfit-color', t.chooseColor, tintList('cloth'), () => outfitColor, recolor),
+      h('div', { class: 'clothes', role: 'radiogroup', 'aria-label': t.chooseClothes }, ...cards),
     ];
   }
 
-  function groupPanel(group: Group): Node[] {
+  function groupPanel(group: Group, _: number, all: Group[]): Node[] {
     const { slot } = group;
     const title = tr(group.name);
-    const out: Node[] = [h('h2', {}, title)];
+    const out: Node[] = all.length > 1 ? [h('h2', {}, title)] : []; // seul sous son onglet, il n'a pas besoin de titre
     const now = (): Part | undefined => (slot === 'mark' ? undefined : parts[slot]);
 
     if (slot === 'number') {

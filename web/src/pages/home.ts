@@ -17,6 +17,7 @@ interface Mood {
   sky: Scenery;
   world: Partial<World>;
 }
+const GAMES = ['ball', 'dance', 'juggle', 'flip'] as const;
 const at = (month: number, hour: number, minute = 0): Date => new Date(new Date().getFullYear(), month - 1, 12, hour, minute);
 
 /** Un bout de bureau Windows dessiné, avec un compagnon qui y vit pour de vrai. */
@@ -45,15 +46,19 @@ function desk(): { el: HTMLElement; leave: () => void } {
   const press = (el: HTMLElement, on: boolean) => el.setAttribute('aria-pressed', String(on));
   const pressed = (el: HTMLElement) => el.getAttribute('aria-pressed') === 'true';
 
-  const weather = moods.map((mood, i): HTMLButtonElement =>
-    chip(mood.label, () => {
-      const on = !pressed(weather[i]!);
-      weather.forEach((one, j) => press(one, on && i === j));
-      for (const key of ['date', 'sky', 'celsius'] as const) delete stage.world[key];
-      if (on) Object.assign(stage.world, mood.world);
-      scenery(on ? mood.sky : 'plain');
-      tick();
-    }, true));
+  // Un seul bouton pour le ciel : chaque clic montre le temps suivant, puis on revient au vrai.
+  let sight = -1;
+  const weather = chip(t.demoWeather, () => {
+    sight = sight + 1 < moods.length ? sight + 1 : -1;
+    const mood = moods[sight];
+    for (const key of ['date', 'sky', 'celsius'] as const) delete stage.world[key];
+    if (mood) Object.assign(stage.world, mood.world);
+    scenery(mood?.sky ?? 'plain');
+    weather.title = mood?.label ?? '';
+    tick();
+  });
+  let game = 0;
+  const play = chip(t.demoPlay, () => stage.ask(GAMES[game++ % GAMES.length]!));
   const scenery = (name: Scenery) => {
     el.dataset.sky = name;
     paintSky(sky, name);
@@ -93,12 +98,11 @@ function desk(): { el: HTMLElement; leave: () => void } {
   return {
     el: h('div', {}, el,
       h('div', { class: 'chips', role: 'group', 'aria-label': t.demoTry },
-        ...weather, low, away,
+        weather,
         chip(t.demoCookie, () => stage.feed('cookie')),
-        chip(t.demoBall, () => stage.ask('ball')),
-        chip(t.demoDance, () => stage.ask('dance')),
+        play,
         chip(t.demoHug, () => stage.ask('hug')),
-        another)),
+        away, low, another)),
     leave: () => clearInterval(timer),
   };
 }

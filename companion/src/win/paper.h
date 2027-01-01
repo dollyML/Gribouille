@@ -20,7 +20,7 @@ public:
     void resize(int width, int height);
     void take(const grib::Raster& raster);  // de la même taille
     void keepColumns(int from, int to);     // efface ce qui dépasse, par exemple sur l'écran d'à côté
-    void present(HWND window, int x, int y) const;
+    void present(HWND window, int x, int y, float opacity = 1) const;
     std::uint8_t* row(int y) { return bits_ + std::size_t(y) * std::size_t(width_) * 4; }
     HDC dc() const { return dc_; }
     int width() const { return width_; }

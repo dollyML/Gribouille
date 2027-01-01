@@ -303,7 +303,37 @@ static void lookTests() {
     drawFigure(pen, look, pose, 1);
 }
 
+// Une heure de vie à 60 images par seconde, dérangée sans arrêt : rien ne doit sauter d'une image à l'autre.
+static void smoothTests() {
+    for (const Nature nature : {Nature::Shy, Nature::Lively, Nature::Lazy, Nature::Drama}) {
+        Life life(nature);
+        life.world.seasonal = true, life.world.month = 12, life.world.minute = 22 * 60;
+        life.pass(4, true, 1 / 60.f);
+        Pose last = life.brain.pose();
+        float x = life.brain.x(), slide = 0;
+        float hand = 0, head = 0, hips = 0, brake = 0;
+        life.each = [&] {
+            const Pose& p = life.brain.pose();
+            for (int i = 0; i < 2; ++i) hand = std::max(hand, std::hypot(p.hands[i].x - last.hands[i].x, p.hands[i].y - last.hands[i].y));
+            head = std::max(head, std::fabs(p.headY - last.headY) + std::fabs(p.headX - last.headX));
+            hips = std::max(hips, std::fabs(p.hip - last.hip));
+            const float moved = life.brain.x() - x;
+            if (life.brain.act() != Act::Run && life.brain.act() != Act::PopUp) brake = std::max(brake, std::fabs(moved - slide));
+            x = life.brain.x(), slide = life.brain.act() == Act::PopUp ? 0 : moved, last = p;
+        };
+        for (int i = 0; i < 400; ++i) {
+            if (i % 3 == 0) life.brain.ask(Ask(i % 15));
+            if (i % 7 == 0) life.brain.feed(Snack(i % 6));
+            if (i % 11 == 0) life.tap();
+            life.pass(i % 20 == 5 ? 4.f : 1.3f, true, 1 / 60.f);
+        }
+        CHECK(hand < 12 && head < 4.5f && hips < 4 && brake < 1);
+        if (!(hand < 12 && head < 4.5f && hips < 4 && brake < 1)) std::printf("  %g %g %g %g\n", double(hand), double(head), double(hips), double(brake));
+    }
+}
+
 int main() {
+    smoothTests();
     memoryTests(), moodTests(), awayTests(), napTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");

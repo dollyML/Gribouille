@@ -22,9 +22,10 @@ sleep 2; caress; sleep 0.5; shot 4-caresse
 w "$exe"; sleep 1; shot 5-resalut
 check "l'ouvrir deux fois n'en crée qu'un" '[ "$(seated "$name")" = 1 ]'
 sleep 2; menu; shot 6-menu
-click 790 285; shot 7-collations
-click 790 331; sleep 2; shot 8-miam # un cookie
-sleep 3; menu; click 790 368; shot 9-reglages
+click 919 311; sleep 0.3; shot 7-collations
+click 760 314; sleep 2; shot 8-miam # un cookie
+sleep 3; menu; click 790 450; sleep 0.3; shot 9-plus
+click 855 370; sleep 0.3; shot 9-reglages # avec ou sans la ligne de la couverture
 click 800 208; shot 10-demarrage
 check "la case l'ajoute au démarrage" 'autostart >/dev/null'
 click 800 208
@@ -38,9 +39,14 @@ check "petit aussi" '[ "$(setting Size)" = 0x0 ]'
 xdotool key Escape; sleep 0.3
 sleep 1
 # Lancé, il revient tout seul à sa place. Posé doucement, il s'installe là.
+place() { xdotool search --onlyvisible --name "^$name$" getwindowgeometry --shell | sed -n 's/^X=//p'; }
+settled() { local far=$(($(place) - home)); [ ${far#-} -le 12 ]; }
+home=$(place)
 drag() { xdotool mousemove 966 556 mousedown 1; for x in $1; do xdotool mousemove "$x" "$2"; sleep "$3"; done; }
 drag '940 900 850 790 720' 420 0.03; shot 12-lance
-xdotool mouseup 1; sleep 0.25; shot 13-vole; sleep 20; shot 14-rentre
+xdotool mouseup 1; sleep 0.25; shot 13-vole
+for _ in $(seq 40); do sleep 1; settled && break; done; sleep 1; shot 14-rentre
+check "il rentre à sa place" settled
 check "lancé, il ne déménage pas" '! w reg query "$key" /s /v Offset | grep -q 0x'
 drag '950 930 900 850 800 750 700 650 620 600 600 600 600 600 600 600 600' 540 0.08
 xdotool mouseup 1; sleep 3; shot 15-pose
