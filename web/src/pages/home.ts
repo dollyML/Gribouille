@@ -97,21 +97,20 @@ function desk(): { el: HTMLElement; leave: () => void } {
       h('span', { class: 'app app-1' }), h('span', { class: 'app app-2' }), h('span', { class: 'app app-3' }),
       h('span', { class: 'tray' }, clock)), { radius: 10 }),
     stage.el);
-  el.addEventListener('pointerdown', () => (hint.hidden ||= !away.disabled));
   scenery('plain');
   tick();
   const timer = setInterval(tick, 5000);
-  return {
-    el: h('div', {}, el,
-      h('div', { class: 'chips', role: 'group', 'aria-label': t.demoTry },
-        music,
-        chip(t.demoClimb, () => stage.ask('climb')),
-        pet, play,
-        chip(t.demoCookie, () => stage.feed('cookie')),
-        chip(t.demoHug, () => stage.ask('hug')),
-        weather, away, another)),
-    leave: () => (clearInterval(timer), tune.stop()),
-  };
+  const scene = h('div', {}, el,
+    h('div', { class: 'chips', role: 'group', 'aria-label': t.demoTry },
+      music,
+      chip(t.demoClimb, () => stage.ask('climb')),
+      pet, play,
+      chip(t.demoCookie, () => stage.feed('cookie')),
+      chip(t.demoHug, () => stage.ask('hug')),
+      weather, away, another));
+  // Dès qu'on a touché à quelque chose, on a compris : le petit mot s'efface.
+  scene.addEventListener('pointerdown', () => (hint.hidden ||= !away.disabled));
+  return { el: scene, leave: () => (clearInterval(timer), tune.stop()) };
 }
 
 export const home: PageMaker = () => {

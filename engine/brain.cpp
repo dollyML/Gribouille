@@ -1050,8 +1050,7 @@ void Brain::walkPet() {
     w.gliding = a == Act::Glide;
     w.still = a == Act::PopUp && now_ - actStart_ < 0.1;
     w.asleep = asleep(), w.lying = a == Act::Bed, w.sad = mood() == Mood::Sad;
-    if (aloft_) w.roomLeft = x_ - ledge_.left, w.roomRight = ledge_.right - x_;
-    else w.roomLeft = x_ - world_.left, w.roomRight = world_.right - x_;
+    w.roomLeft = roomLeft(), w.roomRight = roomRight();
     if (a == Act::Climb) w.roomRight = 0;  // le mur est de ce côté
     w.cursor = world_.cursor, w.cursorX = world_.cursorX - x_, w.cursorY = -world_.cursorY - height_;
     w.music = world_.music, w.beat = world_.beat;
@@ -1758,6 +1757,9 @@ Pose Brain::play(float t) {
             p.lie = 1, p.blanket = 1, p.open = 0, p.mouth = Mouth::Sleep, p.hip = -14, p.headX = -36, p.headY = 18, p.tilt = -0.3f, p.torso = 0.7f;
             p.feet[0] = {34, 0}, p.feet[1] = {42, 0}, p.hands[0] = {2, 22}, p.hands[1] = {10, 24}, p.hold = Hold::Nothing;
             p.fx[FxZzz] = ease(t, 0.8f, 1.6f), p.joy = now_ - petAt_ < 3 ? 1.f : 0.f;
+            // Couché, il prend plus de place : il se décale pour que le lit ne dépasse pas de l'écran.
+            if (const float left = roomLeft(), right = roomRight(); right < 76) p.x = std::max(right - 76, -40.f);
+            else if (left < 88) p.x = std::min(88 - left, 40.f);
             break;
         }
         case Act::WakeUp: {

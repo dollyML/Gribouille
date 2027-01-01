@@ -161,6 +161,30 @@ static void awayTests() {
     CHECK(night.brain.act() == Act::Bed);
 }
 
+// Couché tout au bord, son lit et l'animal au pied du lit restent entiers à l'écran.
+static void bedTests() {
+    const Look look = Look::parse("skin=fbdcc4;hair=spiky,3f3566;top=hoodie,ffb52e;bottom=jeans,46506b");
+    for (const bool right : {true, false}) {
+        Memory memory;
+        memory.friendship = 2000;
+        Life life(Nature::Lively, memory);
+        life.world.home = right ? life.world.right - 56 : life.world.left + 50;
+        life.pass(40), life.brain.ask(Ask::Nap), life.pass(12);
+        CHECK(life.brain.act() == Act::Bed);
+        Raster raster;
+        raster.resize(300, 200);
+        Pen pen(raster, {1, 0, 0, 1, 150, 180});
+        drawFigure(pen, look, life.brain.pose(), 0);
+        const int edge = 150 + int(right ? life.world.right - life.brain.x() : life.world.left - life.brain.x());
+        std::vector<std::uint8_t> pixels(std::size_t(raster.width() * raster.height() * 4));
+        raster.write(pixels.data(), false, true);
+        int out = 0;
+        for (int y = 0; y < raster.height(); ++y)
+            for (int x = right ? edge : 0; x < (right ? raster.width() : edge); ++x) out += pixels[std::size_t(y * raster.width() + x) * 4 + 3] > 8;
+        CHECK(out == 0);
+    }
+}
+
 static void napTests() {
     Life life(Nature::Shy);
     bool slept = false;
@@ -816,7 +840,7 @@ int main() {
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), napTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;

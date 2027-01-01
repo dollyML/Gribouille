@@ -36,7 +36,7 @@ constexpr const char* kSpeciesNames[kSpecies][2] = {{"Chat", "Cat"}, {"Chien", "
 
 constexpr const char* kCoatNames[][2] = {{"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Rose", "Pink"}, {"Ciel", "Sky"}, {"Menthe", "Mint"},
     {"Lilas", "Lilac"}, {"Soleil", "Sunny"}, {"Arc-en-ciel", "Rainbow"}, {"Galaxie", "Galaxy"}, {"Doré", "Golden"}};
-constexpr const char* kPatternNames[][2] = {{"Uni", "Plain"}, {"Rayures", "Stripes"}, {"Taches", "Patches"}, {"Pois", "Dots"}, {"Tache sur l'œil", "Eye patch"}, {"Chaussettes", "Socks"},
+constexpr const char* kPatternNames[][2] = {{"Uni", "Plain"}, {"Rayures", "Stripes"}, {"Taches", "Patches"}, {"Pois", "Dots"}, {"Tache sur l’œil", "Eye patch"}, {"Chaussettes", "Socks"},
     {"Cœur", "Heart"}, {"Étoiles", "Stars"}};
 constexpr const char* kHatNames[][2] = {{"Rien", "None"}, {"Nœud", "Bow"}, {"Fleur", "Flower"}, {"Petite pousse", "Little sprout"}, {"Bonnet", "Beanie"}, {"Casquette", "Cap"}, {"Béret", "Beret"},
     {"Chapeau de fête", "Party hat"}, {"Haut-de-forme", "Top hat"}, {"Chapeau pointu", "Pointy hat"}, {"Casque audio", "Headphones"}, {"Couronne", "Crown"}};
