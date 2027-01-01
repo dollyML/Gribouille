@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "senses.h"
+
 namespace {
 
 constexpr int kTallest = 456;  // la plus grande page du menu, en pixels logiques
@@ -44,15 +46,23 @@ void Bubble::show(Sheet sheet, bool focus, const core::Him& him, const core::Box
     render();
     ShowWindow(window_, focus ? SW_SHOW : SW_SHOWNOACTIVATE);
     SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    if (focus) SetForegroundWindow(window_);
+    if (!focus) return giveBack();
+    if (const HWND front = GetForegroundWindow(); front != window_) front_ = front;
+    SetForegroundWindow(window_);
 }
 
-void Bubble::hide() {
+void Bubble::hide(bool give) {
     if (!shown_) return;
     shown_ = false;
     moved_ = GetTickCount64();
     // Dès maintenant, les clics passent au travers.
     SetWindowLongPtrW(window_, GWL_EXSTYLE, GetWindowLongPtrW(window_, GWL_EXSTYLE) | WS_EX_TRANSPARENT);
+    if (give) giveBack();
+}
+
+// Sans ça, Windows nous laisse le clavier jusqu'à ce que la bulle s'efface, puis le donne au bouton Démarrer.
+void Bubble::giveBack() {
+    if (GetForegroundWindow() == window_) SetForegroundWindow(senses::behind(front_));
 }
 
 void Bubble::animate() {
@@ -152,7 +162,7 @@ LRESULT Bubble::handle(UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         case WM_ACTIVATE:
-            if (LOWORD(w) == WA_INACTIVE && focus_) hide();
+            if (LOWORD(w) == WA_INACTIVE && focus_) hide(false);  // on a cliqué ailleurs : le clavier y est déjà
             return 0;
     }
     return DefWindowProcW(window_, message, w, l);

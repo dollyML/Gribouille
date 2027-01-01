@@ -55,6 +55,13 @@ public static class Win {
     static void Send(IntPtr w, uint m, int x, int y) { PostMessageW(w, m, IntPtr.Zero, (IntPtr)(y << 16 | x)); }
     public static void Click(IntPtr w, int x, int y) { Send(w, 0x201, x, y); System.Threading.Thread.Sleep(100); Send(w, 0x202, x, y); }
     public static void RightClick(IntPtr w) { Send(w, 0x205, 70, 111); }
+    // De vrais clics, au contraire des messages au-dessus : eux seuls donnent le clavier à une fenêtre.
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    static void Touch(int x, int y, uint down) { SetCursorPos(x, y); System.Threading.Thread.Sleep(150); mouse_event(down, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(80); mouse_event(down * 2, 0, 0, 0, UIntPtr.Zero); }
+    public static void TouchUp(IntPtr w, int x, int up) { Rect r; GetWindowRect(w, out r); Touch(r.Left + x, r.Bottom - up, 2); }
+    public static void TouchRight(IntPtr w) { Rect r; GetWindowRect(w, out r); Touch((r.Left + r.Right) / 2, r.Top + 93, 8); }
+    public static string Front() { var k = new StringBuilder(99); GetClassNameW(GetForegroundWindow(), k, 99); return k.ToString(); }
     public static void Stroke(IntPtr w) { for (int i = 0; i < 40; i++) { Send(w, 0x200, i / 4 % 2 == 0 ? 50 + i % 4 * 12 : 86 - i % 4 * 12, 111); System.Threading.Thread.Sleep(30); } }
 }
 '@
@@ -87,8 +94,10 @@ function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sle
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
-$play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$hug = 77, 183; $play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
+# Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
+function Hug { [Win]::TouchRight((Pet 'Kiro')); Start-Sleep 1; [Win]::Front(); [Win]::TouchUp((Bubble), $hug[0], $hug[1]); Start-Sleep -Milliseconds 400 }
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
 $identity = Get-Content "$PSScriptRoot/identity.json" | ConvertFrom-Json
@@ -171,7 +180,10 @@ Check 'décocher oublie la ville et la météo' { -not (Setting 'City') -and -no
 Start-Process notepad; Start-Sleep 5
 $note = [Win]::First('Notepad'); [Win]::Place($note, 900, 420, 800, 560); Start-Sleep 2
 $floor = [Win]::Bottom((Pet 'Kiro'))
-Menu 'Kiro'; Press @play; Press @climb
+# On écrivait : son menu refermé, le clavier revient à notre texte, sans recliquer dedans.
+[Win]::TouchUp($note, 300, 200); Start-Sleep 1; $open = Hug
+Check "son menu refermé, le clavier revient à la fenêtre d'avant" { $open -eq 'GribouilleBubble' -and [Win]::Front() -eq 'Notepad' } 0.7
+Start-Sleep 6; Menu 'Kiro'; Press @play; Press @climb
 Check 'il grimpe sur le Bloc-notes' { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 400 } 40
 Start-Sleep 2; Shot '13-grimpe'
 $before = [Win]::Middle((Pet 'Kiro'))
@@ -184,8 +196,12 @@ Check 'perché tout en haut, son menu se range à côté de lui' { -not [Win]::C
 [Win]::Escape((Bubble)); Start-Sleep 1
 [Win]::Close($note)
 Check 'il retombe quand on la ferme' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 20
+Start-Sleep 12
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; $open = Hug
+Check 'sans fenêtre ouverte, il rend le clavier au bureau, pas au bouton Démarrer' { $open -eq 'GribouilleBubble' -and [Win]::Front() -in 'Progman', 'WorkerW' } 0.7
+(New-Object -ComObject Shell.Application).UndoMinimizeALL(); Start-Sleep 6
 # Il ne reste que le navigateur, agrandi : rien où s'asseoir, mais il y a le bord de l'écran.
-Start-Sleep 12; Menu 'Kiro'; Press @play; Press @climb
+Menu 'Kiro'; Press @play; Press @climb
 Check "sans fenêtre où s'asseoir, il escalade le bord de l'écran" { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 450 } 40
 Start-Sleep 2; Shot '13-bord'
 Check 'et il redescend en parapluie' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 25

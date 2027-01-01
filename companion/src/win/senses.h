@@ -14,6 +14,9 @@ std::vector<core::Pane> openWindows();
 // La fenêtre telle qu'on la voit, sans son ombre ; faux si elle a disparu.
 bool boxOf(HWND window, core::Box& box);
 
+// À qui rendre le clavier quand son menu se ferme : la fenêtre d'avant, sinon la première qui est ouverte, sinon le bureau.
+HWND behind(HWND before);
+
 DWORD frontProcess();
 std::string pathOf(DWORD process);  // l'adresse du programme, vide si Windows refuse de la donner
 // Une application d'appels, ou une page web qui en fait partie.

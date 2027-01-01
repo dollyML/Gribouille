@@ -25,6 +25,17 @@ bool hiddenByWindows(HWND window) {
     return SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) && cloaked;
 }
 
+std::wstring kindOf(HWND window) {
+    wchar_t name[64]{};
+    GetClassNameW(window, name, int(std::size(name)));
+    return name;
+}
+
+// Ni lui, ni la barre des tâches, ni le bureau.
+bool isOurs(std::wstring_view kind) { return kind.starts_with(L"Gribouille"); }
+bool isBar(std::wstring_view kind) { return kind == L"Shell_TrayWnd" || kind == L"Shell_SecondaryTrayWnd"; }
+bool isDesk(std::wstring_view kind) { return kind == L"Progman" || kind == L"WorkerW"; }
+
 // Le programme qui a lancé celui-ci.
 DWORD parentOf(DWORD process) {
     const HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -74,10 +85,7 @@ std::vector<core::Pane> openWindows() {
         auto& list = *reinterpret_cast<std::vector<core::Pane>*>(data);
         core::Pane pane;
         if (!boxOf(window, pane.box) || pane.box.right <= pane.box.left || pane.box.bottom <= pane.box.top || hiddenByWindows(window)) return TRUE;
-        wchar_t name[64]{};
-        GetClassNameW(window, name, int(std::size(name)));
-        const std::wstring_view kind = name;
-        if (kind.starts_with(L"Gribouille") || kind == L"Progman" || kind == L"WorkerW" || kind == L"Shell_TrayWnd" || kind == L"Shell_SecondaryTrayWnd") return TRUE;
+        if (const std::wstring kind = kindOf(window); isOurs(kind) || isBar(kind) || isDesk(kind)) return TRUE;
         const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
         // Les calques transparents posés par-dessus tout (outils, superpositions) ne cachent rien.
         if (style & WS_EX_TRANSPARENT || ((style & WS_EX_LAYERED) && (style & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)))) return TRUE;
@@ -89,12 +97,21 @@ std::vector<core::Pane> openWindows() {
     return panes;
 }
 
+HWND behind(HWND before) {
+    const std::wstring kind = kindOf(before);
+    if (IsWindowVisible(before) && !IsIconic(before) && !hiddenByWindows(before) && !isOurs(kind) && !isBar(kind)) return before;
+    for (const core::Pane& pane : openWindows()) {
+        const HWND window = HWND(std::intptr_t(pane.id));
+        if (!(GetWindowLongPtrW(window, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) && GetWindowTextLengthW(window) > 0) return window;
+    }
+    const HWND desk = GetShellWindow();
+    return desk ? desk : GetDesktopWindow();
+}
+
 DWORD frontProcess() {
     const HWND front = GetForegroundWindow();
     if (!front) return 0;
-    wchar_t name[64]{};
-    GetClassNameW(front, name, int(std::size(name)));
-    return std::wstring_view(name) == L"ApplicationFrameWindow" ? insideFrame(front) : processOf(front);
+    return kindOf(front) == L"ApplicationFrameWindow" ? insideFrame(front) : processOf(front);
 }
 
 std::string pathOf(DWORD process) {
