@@ -104,8 +104,9 @@ $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
 function Hug { [Win]::TouchRight((Pet 'Kiro')); Start-Sleep 1; [Win]::Front(); [Win]::TouchUp((Bubble), $hug[0], $hug[1]); Start-Sleep -Milliseconds 400 }
 # L'atelier : on lit sa page et on s'en sert comme le ferait un navigateur piloté.
-$policy = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-New-Item $policy -Force | Out-Null; Set-ItemProperty $policy 'Gribouille.exe' '--remote-debugging-port=9333'
+# Ici tout tourne en administrateur, et WebView2 n'écoute alors que les réglages de la machine.
+$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+New-Item $policy -Force | Out-Null; Set-ItemProperty $policy '*' '--remote-debugging-port=9333'
 function Page($script) {
     try {
         $target = @(Invoke-RestMethod 'http://127.0.0.1:9333/json' -TimeoutSec 3 | Where-Object type -eq 'page')[0]
@@ -137,7 +138,7 @@ function TaskState { (Get-ItemProperty $task -ErrorAction Ignore).State } # 2 : 
 try {
     Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
     Check 'le menu Démarrer ouvre la mascotte' { (Seated 'Gribouille') -eq 1 }
-    Check "et son atelier s'ouvre dans l'application" { (Ateliers) -eq 1 -and (Title) } 40 $said
+    Check "et son atelier s'ouvre dans l'application" { (Ateliers) -eq 1 -and (Title) -and (Title) -notlike 'pas de page*' } 40 $said
     Page "document.documentElement.lang === 'fr' || document.querySelector('.lang').click()" | Out-Null
     Check 'où l''on choisit qui va venir' { (Title) -like 'Qui va vivre*' } 10 $said
     Start-Sleep 3; Shot '1-atelier'
