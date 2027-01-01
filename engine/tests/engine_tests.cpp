@@ -762,6 +762,19 @@ static void likeYouTests() {
     study.seen.clear();
     study.pass(600);
     CHECK(study.did(Act::Work) && study.did(Act::Read) && !study.did(Act::Dance) && !study.did(Act::Ball) && !study.did(Act::Music));
+    // « Étudier » : il s'y met tout de suite, même s'il boudait.
+    for (const bool cross : {false, true})
+        for (std::uint32_t seed = 1; seed < 12; ++seed) {
+            Life now(Nature::Lazy, {}, seed);
+            now.pass(20);
+            for (int i = 0; cross && i < 3; ++i) now.brain.press(1500, -60), now.brain.release(), now.pass(0.3f);
+            CHECK(now.brain.memory().sulking == cross);
+            now.world.studying = true, now.brain.ask(Ask::Study), now.pass(1);
+            CHECK((now.brain.act() == Act::Work || now.brain.act() == Act::Read) && now.said.count(Say::Study) && !now.brain.memory().sulking);
+            // « Arrêter » : il range son ordinateur aussitôt.
+            now.world.studying = false, now.pass(1);
+            CHECK(now.brain.act() != Act::Work);
+        }
     // La fin du travail se fête, même s'il boudait.
     for (int i = 0; i < 3; ++i) study.brain.press(1500, -60), study.brain.release(), study.pass(0.3f);
     CHECK(study.brain.memory().sulking);

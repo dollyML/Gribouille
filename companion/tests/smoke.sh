@@ -35,6 +35,10 @@ click 557 16; sleep 2
 menu; shot 6-menu
 press 919 311; sleep 0.3; shot 7-collations
 press 760 314; sleep 2; shot 8-miam # un cookie
+# « Étudier », 25 minutes : la page se ferme, et il le dit dans une petite bulle.
+talking() { local WIDTH=999; eval "$(xdotool search --onlyvisible --name '^Gribouille$' getwindowgeometry --shell 2>/dev/null)"; [ "$WIDTH" -lt 200 ]; }
+sleep 3; menu; press 790 450; press 919 232; press 855 409; sleep 0.3; shot 9-etudier
+check "on étudie ensemble : il s'y met tout de suite" talking
 sleep 3; menu; press 790 450; sleep 0.3; shot 9-plus
 press 855 370; sleep 0.3; shot 9-reglages # avec ou sans la ligne de la couverture
 press 800 208; shot 10-demarrage
