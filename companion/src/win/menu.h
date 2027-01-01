@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../../../engine/figure.h"
+#include "../core/placement.h"
 #include "paper.h"
 
 // Le contenu d'une bulle : une liste de lignes, de haut en bas. Plusieurs petits éléments partagent une ligne.
@@ -41,18 +42,20 @@ public:
     Layout() = default;
     Layout(Sheet sheet, Letters& letters, int dpi);
 
-    int width() const { return width_; }
+    int width() const { return width_; }    // la bulle sans sa pointe
     int height() const { return height_; }
+    int tail() const;                       // la longueur de la pointe
     const Sheet& sheet() const { return sheet_; }
-    int at(POINT point) const;             // l'élément cliquable sous la souris, ou -1
+    int at(POINT point, core::Side side) const;  // l'élément cliquable sous la souris, ou -1
     int next(int from, int step) const;    // le suivant au clavier
     const Entry& item(int index) const { return sheet_.items[std::size_t(index)]; }
 
-    // `tail` : où pointe la bulle, depuis son bord gauche. `typed` : ce qui est écrit dans le champ.
-    void paint(Canvas& canvas, Letters& letters, int hot, int tail, const std::wstring& typed) const;
+    // `side` : de quel côté de lui est la bulle. `tail` : où est sa pointe, le long de ce bord. `typed` : ce qui est écrit dans le champ.
+    void paint(Canvas& canvas, Letters& letters, int hot, core::Side side, int tail, const std::wstring& typed) const;
 
 private:
     int px(float logical) const { return int(logical * float(dpi_) / 96 + 0.5f); }
+    int shift(core::Side side) const { return side == core::Side::Right ? tail() : 0; }  // sa pointe est à gauche
 
     Sheet sheet_;
     std::vector<RECT> boxes_;

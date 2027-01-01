@@ -39,6 +39,9 @@ public static class Win {
     // Le bas d'une fenêtre : plus il est haut dans l'écran, plus il a grimpé.
     public static int Bottom(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Bottom; }
     public static int Middle(IntPtr w) { Rect r; GetWindowRect(w, out r); return (r.Left + r.Right) / 2; }
+    public static int Width(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Right - r.Left; }
+    // La bulle est-elle sur son visage ?
+    public static bool Covers(IntPtr bubble, IntPtr pet) { Rect b, p; GetWindowRect(bubble, out b); GetWindowRect(pet, out p); int x = (p.Left + p.Right) / 2, y = p.Bottom - 74; return x > b.Left && x < b.Right && y > b.Top && y < b.Bottom; }
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
     public static void Place(IntPtr w, int x, int y, int cx, int cy) { SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0); }
     public static void Close(IntPtr w) { PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); }
@@ -82,7 +85,7 @@ function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sle
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
-$play = 77, 104; $climb = 75, 364; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
@@ -172,13 +175,24 @@ Start-Sleep 2; Shot '13-grimpe'
 $before = [Win]::Middle((Pet 'Kiro'))
 for ($i = 1; $i -le 20; $i++) { [Win]::Place($note, 900 - 15 * $i, 420 - 4 * $i, 800, 560); Start-Sleep -Milliseconds 30 }
 Check 'il part avec la fenêtre qu''on déplace' { $before - [Win]::Middle((Pet 'Kiro')) -gt 200 -and $floor - [Win]::Bottom((Pet 'Kiro')) -gt 450 } 5
+# Tout en haut de l'écran, il n'y a plus de place au-dessus de lui.
+for ($i = 1; $i -le 20; $i++) { [Win]::Place($note, 600, 340 - 9 * $i, 800, 560); Start-Sleep -Milliseconds 30 }
+Start-Sleep 2; Menu 'Kiro'; Shot '13-menu'
+Check 'perché tout en haut, son menu se range à côté de lui' { -not [Win]::Covers((Bubble), (Pet 'Kiro')) } 2
+[Win]::Escape((Bubble)); Start-Sleep 1
 [Win]::Close($note)
 Check 'il retombe quand on la ferme' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 20
+# Il ne reste que le navigateur, agrandi : rien où s'asseoir, mais il y a le bord de l'écran.
+Start-Sleep 12; Menu 'Kiro'; Press @play; Press @climb
+Check "sans fenêtre où s'asseoir, il escalade le bord de l'écran" { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 450 } 40
+Start-Sleep 2; Shot '13-bord'
+Check 'et il redescend en parapluie' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 25
 
 # De la musique, si la machine a de quoi l'entendre.
 if (Get-CimInstance Win32_SoundDevice) {
     $song = [System.Media.SoundPlayer]::new("$store/musique.wav"); $song.PlayLooping()
-    Check 'il entend la musique, et demande s''il peut danser' { [Win]::Find('GribouilleBubble', 'Gribouille').Count -eq 1 } 45
+    # Une question est bien plus large que ses petites phrases.
+    Check 'il entend la musique, et demande s''il peut danser' { @([Win]::Find('GribouilleBubble', 'Gribouille') | Where-Object { [Win]::Width($_) -gt 235 }).Count -eq 1 } 60
     Shot '14-question'
     Press @yes
     Check '« Oui » le laisse danser' { (Setting 'Dance') -eq 1 }

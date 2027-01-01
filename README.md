@@ -13,7 +13,7 @@ Sur le site, on choisit un personnage, sa propre photo, ou on compose son avatar
 ![Kiro reçoit une caresse, mange un biscuit puis se fait attraper, filmé sur un vrai Windows](docs/demo.gif)
 
 - **Il vit.** Il balance les jambes, bâille, s'étire, suit la souris des yeux, s'assoit ou se lève, lit, dessine, jongle.
-- **Il grimpe sur les fenêtres.** Il monte par le côté, s'assoit au bord, s'accroche quand on déplace la fenêtre, et tombe si on la ferme.
+- **Il grimpe sur les fenêtres.** Il monte par le côté, s'assoit au bord, s'accroche quand on déplace la fenêtre, et tombe si on la ferme. Si elles sont toutes agrandies, il escalade le bord de l'écran et redescend en parapluie.
 - **Il danse sur la musique de l'ordinateur.** Il demande d'abord la permission, puis trouve le rythme tout seul, quel que soit le lecteur. Son instrument suit aussi.
 - **Il fait comme nous.** On code, il code ; on dessine, il dessine ; on joue, il sort sa manette. Quand un appel arrive, il avertit, puis il se tait.
 - **Il étudie avec nous** pendant 15, 25 ou 50 minutes, et félicite à la fin.
@@ -90,7 +90,7 @@ cd web && npm test && npm run build && npm run e2e
 
 - Le `.exe` n'est pas signé (un certificat est payant) : Windows affiche un avertissement, et les PC où le Contrôle intelligent des applications est activé le refusent. C'est la raison de l'application du Microsoft Store.
 - Windows 10 et 11 seulement, en 64 bits.
-- Une fenêtre agrandie, ou collée en haut de l'écran, n'a pas de place où s'asseoir.
+- Une fenêtre agrandie, ou collée en haut de l'écran, n'a pas de place où s'asseoir : il escalade alors le bord de l'écran.
 - Un appel qui sonne dans un onglet du navigateur ne se remarque qu'une fois décroché, quand le micro s'ouvre.
 - Une application absente de la liste est ignorée : il continue simplement sa vie.
 

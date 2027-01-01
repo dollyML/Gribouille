@@ -17,6 +17,7 @@ constexpr float kStroke = 20;        // un va-et-vient de caresse
 constexpr float kDrag = 9;           // au-delà, c'est qu'on l'attrape
 constexpr float kOffscreen = 110;
 constexpr float kWall = 27;          // entre son milieu et le mur qu'il escalade
+constexpr float kAside = 45;         // … et le bord de l'écran
 constexpr float kReach = 62;         // ses mains touchent le haut
 constexpr float kSettle = 0.9f;      // il s'installe avant la première note
 
@@ -185,7 +186,7 @@ bool Brain::takeMoved() { return std::exchange(moved_, false); }
 void Brain::start(const World& world) {
     world_ = world;
     now_ = born_ = actStart_ = lastTouch_ = lastStand_ = lastBug_ = calmAt_ = world.now;
-    nextBlink_ = now_ + 3, nextSong_ = now_ + 75, nextClimb_ = now_ + 150;
+    nextBlink_ = now_ + 3, nextSong_ = now_ + 75, nextClimb_ = now_ + 150, nextEdge_ = now_ + 420;
     started_ = true;
     x_ = lastX_ = world.home;
     const bool firstToday = memory_.lastDay != dateOf(world);
@@ -237,7 +238,8 @@ void Brain::begin(const Step& step) {
     actStart_ = now_;
     if (step.act == Act::Climb || step.act == Act::Leap) {
         // La fenêtre a pu partir pendant qu'il marchait vers elle.
-        const auto& ledges = world_.ledges;
+        std::vector<Ledge> ledges = world_.ledges;
+        if (world_.wall > 0) ledges.push_back(screenEdge());
         const auto found = std::find_if(ledges.begin(), ledges.end(), [&](const Ledge& l) {
             return l.id == target_ && (step.act == Act::Leap ? l.from + step.to > l.left && l.from + step.to < l.right : l.climbable && std::fabs(l.from - kWall - x_) < 12);
         });
@@ -323,6 +325,10 @@ void Brain::choose() {
         return then({Act::Happy, 2});
     }
     if (now_ > nextClimb_ && feeling != Mood::Sad && feeling != Mood::Angry && climbNear(Say::None)) return;
+    if (now_ > nextEdge_ && feeling != Mood::Sad && feeling != Mood::Angry && !lazy) {
+        nextEdge_ = now_ + between(900, 1800);
+        if (world_.ledges.empty() && climbScreen(Say::None)) return;
+    }
     if (world_.concerts && now_ > nextSong_ && feeling != Mood::Sad && feeling != Mood::Angry) {
         then(concert(Say::None));
         return then({Act::Sit, calm});
@@ -410,6 +416,20 @@ bool Brain::climbNear(Say say) {
     return true;
 }
 
+// Tout est agrandi, ou fermé : il escalade le bord de l'écran, regarde la vue, et redescend en parapluie.
+bool Brain::climbScreen(Say say) {
+    if (world_.wall < 500) return false;
+    target_ = kScreen;
+    then({Act::Walk, 60, screenEdge().from - kWall, say});
+    then({Act::Climb, 1e9f});
+    return true;
+}
+
+Ledge Brain::screenEdge() const {
+    const float from = world_.right - kAside + kWall;  // pas trop près du bord : on doit voir tout son visage
+    return {kScreen, from, from + 200, std::clamp(world_.wall * 0.55f, 260.f, 900.f), from, from + 200, true};
+}
+
 // Assis là-haut, les jambes dans le vide.
 void Brain::chooseAloft() {
     if (now_ > downAt_ || app_ == App::Call) return then({Act::Glide, 1e9f});
@@ -438,7 +458,7 @@ void Brain::fall(Say what) {
 // Sa fenêtre bouge : il part avec elle, glisse si on la secoue, et tombe s'il n'a plus rien sous lui.
 void Brain::rideWindow() {
     drift_ = 0;
-    if (!perch_) return;
+    if (!perch_ || perch_ == kScreen) return;
     const Ledge* mine = nullptr;
     for (const Ledge& ledge : world_.ledges)
         if (ledge.id == perch_) mine = &ledge;
@@ -475,6 +495,7 @@ void Brain::chooseRoaming() {
         return then({Act::Bed, 1e9f});
     }
     if (chance(0.25f) && climbNear(Say::None)) return;
+    if (world_.wall > 0 && chance(0.06f) && climbScreen(Say::None)) return;
     const float from = world_.left + 60, to = std::max(from + 1, world_.right - 60);
     const float reach = between(160, 620) * (chance(0.5f) ? -1.f : 1.f);
     float there = x_ + reach;
@@ -539,6 +560,7 @@ void Brain::watchWorld() {
         else now({{Act::Gasp, 0.45f}, {Act::Run, 8, edge}, {Act::PopUp, 2}});
         if (found_) then({Act::Show, 3.4f, 0, Say::Treasure}), feel(0.3f), advance(Goal::Treasure);
         else if (!near) then({Act::Wave, 2, 0, Say::Caught});
+        if (near && !perch_) then({Act::Walk, 60, world_.home});  // même à un pas, il reprend exactement sa place
         return;
     }
     if (roaming_ || asleep() || memory_.sulking) return;
@@ -1093,7 +1115,7 @@ void Brain::ask(Ask what) {
         case Ask::Climb:
             if (aloft_) return now({{Act::Glide, 1e9f}});
             plan_.clear();
-            if (!climbNear(Say::Climb)) return now({{Act::Look, 3.2f, 0, Say::NoWindow}});
+            if (!climbNear(Say::Climb) && !climbScreen(Say::Climb)) return now({{Act::Look, 3.2f, 0, Say::NoWindow}});
             befriend(1);
             return next();
         case Ask::Praise:
@@ -1169,7 +1191,7 @@ void Brain::update(const World& world) {
         x_ += left < 0 ? -pace : pace;
         // Le pied posé recule aussi vite que le corps avance : il ne glisse pas.
         gait_ += pace / (act_.act == Act::Run ? 60.f : strideOf(pace_));
-        if (std::fabs(act_.to - x_) < 0.5f) next();
+        if (std::fabs(act_.to - x_) < 0.5f) x_ = act_.to, pace_ = 0, next();
     } else if (pace_ > 1 && act_.act != Act::Held && act_.act != Act::Air && act_.act != Act::PopUp) {
         // Interrompu en marchant, il finit son élan au lieu de s'arrêter net.
         x_ += facing_ * pace_ * step_;
@@ -1219,6 +1241,10 @@ void Brain::update(const World& world) {
         if (height_ < top - kReach && mantle_ == 0) {
             height_ = std::min(top - kReach, height_ + std::max(190.f, top / 6) * ease(t, 0, 0.5f) * step_);
             x_ += (wall - x_) * (1 - std::exp(-step_ * 12));
+        } else if (perch_ == kScreen) {
+            if (mantle_ == 0) say(Say::OnTop);
+            mantle_ += step_ / 3.6f;
+            if (mantle_ >= 1) now({{Act::Glide, 1e9f}}), advance(Goal::Climb);
         } else {
             mantle_ = std::min(1.f, mantle_ + step_ / 0.8f);
             height_ = top - kReach * (1 - ease(mantle_, 0, 0.75f));
@@ -1593,11 +1619,22 @@ Pose Brain::play(float t) {
             break;
         }
         case Act::Climb: {
-            const float s = std::sin(height_ / 22), up = ease(mantle_, 0, 0.7f);
+            const bool screen = perch_ == kScreen;
+            const float s = std::sin(height_ / 22), up = screen ? 0 : ease(mantle_, 0, 0.7f);
             p.turn = 0.8f, p.mouth = Mouth::Tongue, p.lookY = -0.6f, p.hold = Hold::Nothing;
             for (int i = 0; i < 2; ++i) {
                 const float way = i ? s : -s;
                 p.hands[i] = {27 - up * 9, -14 - way * 13 + up * 36}, p.feet[i] = {17 - up * 24 + float(i) * up * 16, -10 + way * 9 * (1 - up) + up * 10};
+            }
+            if (screen) {
+                for (int i = 0; i < 2; ++i) p.hands[i].x += kAside - kWall - 1, p.feet[i].x += 13;
+                // Une main tient le bord, l'autre en visière : tout l'écran est à ses pieds.
+                const float view = pulse(mantle_, 0.02f, 0.14f, 0.84f, 0.96f);
+                p.turn -= 1.4f * view, p.lookX = -view, p.lookY += 1.1f * view, p.lean = -0.2f * view, p.tilt = 0.08f * std::sin(t * 2) * view;
+                p.hands[0].x += (-16 - p.hands[0].x) * view, p.hands[0].y += (-29 - p.hands[0].y) * view;
+                if (view > 0.3f) p.mouth = Mouth::Happy;
+                p.fx[FxSweat] = ease(t, 1, 2) * (1 - view);
+                break;
             }
             p.lean = 0.07f * s * (1 - up) + 0.35f * pulse(mantle_, 0.1f, 0.4f, 0.6f, 0.95f), p.hip = -36 + 8 * pulse(mantle_, 0.2f, 0.5f, 0.6f, 1), p.fx[FxSweat] = ease(t, 1, 2) * (1 - up);
             break;

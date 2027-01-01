@@ -54,6 +54,7 @@ struct World {
     bool seasonal = true;  // « vêtements du jour »
     bool concerts = true;  // il sort son instrument de temps en temps
     std::vector<Ledge> ledges;  // vide s'il n'a pas le droit d'y grimper
+    float wall = 0;             // la hauteur du bord de l'écran, qu'il escalade s'il n'y a pas de fenêtre ; 0 : il n'y touche pas
     bool music = false;         // l'ordinateur joue de la musique
     double beat = 0;            // le nombre de temps battus, avec la fraction en cours
     float tempo = 0.5f;         // la durée d'un temps
@@ -137,7 +138,7 @@ public:
     float time() const;  // pour ce qui bouge tout seul ; repart de zéro de temps en temps, sans que ça se voie
     bool gone() const { return gone_; }
     bool asleep() const;
-    std::int64_t perch() const { return perch_; }  // la fenêtre où il est, ou vers laquelle il va ; 0 : la barre
+    std::int64_t perch() const { return perch_ == kScreen ? 0 : perch_; }  // la fenêtre où il est, ou vers laquelle il va ; 0 : la barre
     bool away() const { return act_.act == Act::Walk || act_.act == Act::Run || roaming_; }
     Mood mood() const;
     const Memory& memory() const { return memory_; }
@@ -181,6 +182,8 @@ private:
     Step pastime();
     void goHome();
     bool climbNear(Say say);
+    bool climbScreen(Say say);
+    Ledge screenEdge() const;
     void rideWindow();
     void fall(Say say);
     const Ledge* ledgeOf(std::int64_t id, float x) const;
@@ -244,13 +247,14 @@ private:
     float hoverTurn_ = 0;
     int hoverWay_ = 0, hoverTurns_ = 0;
 
+    static constexpr std::int64_t kScreen = -1;  // à la place d'une fenêtre : le bord de l'écran
     std::int64_t perch_ = 0, target_ = 0;  // la fenêtre où il est ou qu'il escalade, et celle où il veut aller
     bool aloft_ = false;                   // arrivé en haut
     Ledge ledge_;                          // sa fenêtre, à l'image d'avant
     float windSpeed_ = 0, slip_ = 0;  // vitesse de la fenêtre, et la sienne par rapport à elle
     float drift_ = 0;                 // de combien elle l'a emporté à cette image
     float startY_ = 0, mantle_ = 0;   // d'où part un saut ; son rétablissement en haut du mur
-    double nextClimb_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
+    double nextClimb_ = 0, nextEdge_ = 0, downAt_ = 0, appAt_ = 0, lastApp_ = -9999, lastGroove_ = -9999, lastBusy_ = -9999;
     App app_ = App::None, seenApp_ = App::None;
     bool grooving_ = false, fell_ = false;
     float songTime_ = 0;

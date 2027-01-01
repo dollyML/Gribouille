@@ -6,7 +6,7 @@
 
 #include "menu.h"
 
-// La bulle posée au-dessus du compagnon : ce qu'il dit, ou une page du menu.
+// La bulle posée au-dessus du compagnon, ou à côté de lui : ce qu'il dit, ou une page du menu.
 class Bubble {
 public:
     Bubble(HINSTANCE instance, Letters& letters);
@@ -15,10 +15,10 @@ public:
     Bubble& operator=(const Bubble&) = delete;
 
     // `focus` : la bulle prend le clavier et se ferme quand on clique ailleurs.
-    void show(Sheet sheet, bool focus, POINT above, const RECT& screen, int dpi);
+    void show(Sheet sheet, bool focus, const core::Him& him, const core::Box& area, int dpi);
     void hide();
-    // `above` : le point au-dessus de sa tête. Une page du menu ne bouge plus une fois ouverte.
-    void follow(POINT above, const RECT& screen);
+    // `area` : l'écran, jusqu'à la barre des tâches. Une page du menu ne bouge plus une fois ouverte.
+    void follow(const core::Him& him, const core::Box& area);
     // Elle apparaît en montant un peu, et s'efface en douceur.
     bool moving() const { return shown_ ? rise_ < 1 : rise_ > 0; }
     void animate();
@@ -40,7 +40,8 @@ private:
     Canvas canvas_;
     std::wstring typed_;
     int hot_ = -1, pressed_ = -1;
-    int x_ = 0, y_ = 0, tail_ = 0;
+    core::Spot spot_;
+    int dpi_ = 96;
     bool shown_ = false, focus_ = false;
     float rise_ = 0;  // de 0, invisible, à 1, en place
     ULONGLONG moved_ = 0;

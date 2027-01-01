@@ -17,7 +17,7 @@ constexpr Known kKnown[] = {
     {"devenv", Program::Code}, {"idea64", Program::Code}, {"pycharm64", Program::Code}, {"clion64", Program::Code}, {"webstorm64", Program::Code}, {"rider64", Program::Code},
     {"phpstorm64", Program::Code}, {"goland64", Program::Code}, {"rustrover64", Program::Code}, {"datagrip64", Program::Code}, {"studio64", Program::Code}, {"eclipse", Program::Code},
     {"sublime_text", Program::Code}, {"notepad++", Program::Code}, {"atom", Program::Code}, {"codeblocks", Program::Code}, {"qtcreator", Program::Code}, {"matlab", Program::Code},
-    {"arduino ide", Program::Code}, {"arduino", Program::Code}, {"rstudio", Program::Code}, {"spyder", Program::Code}, {"windowsterminal", Program::Code}, {"powershell_ise", Program::Code},
+    {"arduino ide", Program::Code}, {"arduino", Program::Code}, {"rstudio", Program::Code}, {"spyder", Program::Code}, {"windowsterminal", Program::Code},
     {"wezterm-gui", Program::Code}, {"alacritty", Program::Code}, {"gitkraken", Program::Code}, {"githubdesktop", Program::Code}, {"nvim-qt", Program::Code}, {"gvim", Program::Code},
     // Regarder un film
     {"vlc", Program::Film}, {"mpc-hc", Program::Film}, {"mpc-hc64", Program::Film}, {"mpc-be64", Program::Film}, {"potplayer", Program::Film}, {"potplayermini64", Program::Film},
