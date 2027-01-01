@@ -2,16 +2,16 @@ import { findCharacter } from '../data/characters';
 import { SPECIES, type World } from '../engine/engine';
 import { lang, t } from '../i18n';
 import { isWindows } from '../platform';
-import { type PageMaker, link } from '../router';
+import type { PageMaker } from '../router';
+import { STORE_URL, isShowcase } from '../store';
 import { Stage } from '../ui/actor';
 import { h } from '../ui/dom';
-import { icon } from '../ui/icons';
 import { Pane } from '../ui/pane';
 import { arrow, sketch } from '../ui/sketch';
 import { type Scenery, paintSky } from '../ui/sky';
 import { Tune } from '../ui/tune';
 import { beasts, moments } from './life';
-import { choice, petChoice } from './parts';
+import { threeWays } from './app';
 
 const CAST = ['anime-kiro', 'life-tuque', 'animals-ruse', 'music-kaya-flow', 'cinema-clochette', 'animals-braise', 'games-combo', 'cinema-barbe-miel', 'music-maalem-idir', 'animals-bambou'];
 
@@ -113,6 +113,11 @@ function desk(): { el: HTMLElement; leave: () => void } {
   return { el: scene, leave: () => (clearInterval(timer), tune.stop()) };
 }
 
+/** Le seul bouton de la vitrine. */
+const getIt = (): HTMLElement =>
+  h('div', { class: 'get' }, sketch(h('a', { class: 'button main', href: STORE_URL, target: '_blank', rel: 'noopener' }, h('span', {}, t.getIt)), { radius: 18 }),
+    h('p', { class: 'small' }, isWindows() ? t.getItText : t.getItElsewhere));
+
 export const home: PageMaker = () => {
   const { el: scene, leave } = desk();
   return {
@@ -121,18 +126,11 @@ export const home: PageMaker = () => {
       'div',
       { class: 'home' },
       scene,
-      h('div', { class: 'home-text' }, h('h1', { tabindex: '-1' }, t.headline), h('p', {}, t.intro)),
-      !isWindows() && h('p', { class: 'note' }, t.notWindows),
-      h(
-        'div',
-        { class: 'choices three home-choices' },
-        choice({ big: true, href: link('photo'), color: '#ffd95c', picture: icon('photo', 104, '#9bcdff'), title: t.myPhoto, text: t.myPhotoText }),
-        petChoice({ big: true, href: link('personnages'), color: '#ff9db5', look: findCharacter('animals-moustache')!.look, title: t.aCharacter, text: t.aCharacterText }),
-        choice({ big: true, href: link('atelier'), color: '#8fe0d6', picture: icon('brush', 104, '#8fe0d6'), title: t.workshop, text: t.workshopText }),
-      ),
-      h('p', { class: 'small' }, t.footer),
+      h('div', { class: 'home-text' }, h('h1', { tabindex: '-1' }, t.headline), h('p', {}, isShowcase() ? t.introStore : t.intro)),
+      ...(isShowcase() ? [getIt()] : [!isWindows() && h('p', { class: 'note' }, t.notWindows), threeWays(), h('p', { class: 'small' }, t.footer)]),
       moments(),
       beasts(),
+      isShowcase() && getIt(),
     ),
   };
 };

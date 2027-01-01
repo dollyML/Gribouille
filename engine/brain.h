@@ -128,6 +128,8 @@ public:
     void perform(Instrument instrument);  // le lui donne, et il en joue
     void wearGift(int level);  // 0 pour l'enlever
     void wearOutfit(int number);  // 0 pour l'enlever
+    void showOff();               // il vient de changer de tenue
+    void setNature(Nature nature) { nature_ = nature; }
     bool unlocked(Ask trick) const;
     void adopt(Species species);  // ou le rappelle, s'il l'a déjà
     void dressPet(Slot slot, int what, int tint);

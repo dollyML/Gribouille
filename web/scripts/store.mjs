@@ -1,6 +1,6 @@
 // Prépare build/store/app, le contenu de l'application du Microsoft Store. Voir store/README.md.
 // L'empaquetage lui-même demande Windows : .github/workflows/site.yml s'en charge.
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -33,6 +33,9 @@ try {
   // Même programme, deux noms : c'est ainsi qu'il sait que Windows vient de démarrer.
   await writeFile(resolve(app, 'GribouilleReveil.exe'), Buffer.from(files['Gribouille.exe'], 'base64'));
   await writeFile(resolve(app, 'AppxManifest.xml'), manifest);
+  // L'atelier, ce sont les pages du site. L'application n'a pas besoin du programme à personnaliser.
+  await cp(resolve(web, 'dist'), resolve(app, 'atelier'), { recursive: true, filter: (from) => !from.endsWith('gribouille-base.bin') });
+  for (const name of ['WebView2Loader.dll', 'WebView2-LICENSE.txt']) await copyFile(resolve(web, '../build/win', name), resolve(app, name));
 } finally {
   await browser.close();
   await server.close();

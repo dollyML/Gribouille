@@ -16,6 +16,23 @@ export function crc32(bytes: Uint8Array): number {
 
 export type Entries = Map<string, Uint8Array>;
 
+/** Relit un fichier de compagnon. Lève une erreur s'il est abîmé. */
+export function readPayload(file: Uint8Array): Entries {
+  const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const end = file.length - 16;
+  const size = end >= 0 && new TextDecoder().decode(file.subarray(end + 8)) === MAGIC ? view.getUint32(end, true) : Infinity;
+  if (size > end || crc32(file.subarray(end - size, end)) !== view.getUint32(end + 4, true)) throw new Error('fichier abîmé');
+  const entries: Entries = new Map();
+  for (let at = end - size; at < end; ) {
+    const name = at + 6;
+    const data = name + view.getUint16(at, true);
+    const next = data + view.getUint32(at + 2, true);
+    entries.set(new TextDecoder().decode(file.subarray(name, data)), file.slice(data, next));
+    at = next;
+  }
+  return entries;
+}
+
 /** Colle les entrées à la fin du .exe de base. */
 export function appendPayload(exe: Uint8Array, entries: Entries): Uint8Array<ArrayBuffer> {
   const names = [...entries].map(([name, data]) => ({ name: new TextEncoder().encode(name), data }));

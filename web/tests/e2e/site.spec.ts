@@ -57,26 +57,144 @@ test('un personnage : catégories, genre, nom, téléchargement', async ({ page 
   await expect(page.getByRole('radio', { name: 'Timide' })).toBeChecked();
 });
 
-test('avec l’application du Store : l’installer, puis recevoir son fichier', async ({ page, context }) => {
+test('la vitrine ne fabrique rien : elle mène au Store', async ({ page, context }) => {
   await context.route('https://apps.microsoft.com/**', (route) => route.fulfill({ body: 'Microsoft Store' }));
-  await page.route('**/gribouille-base.bin', () => {
-    throw new Error('le programme de base ne sert à rien ici');
-  });
   await page.goto('?apercu#/nom/anime-kiro');
-  await page.getByRole('button', { name: 'Fabriquer' }).click();
-  const install = page.getByRole('link', { name: 'Installer Gribouille' });
-  const receive = page.getByRole('link', { name: 'Recevoir Kiro' });
-  await expect(install).toHaveClass(/main/, { timeout: 40_000 }); // le temps de tout dessiner
-  await expect(receive).not.toHaveClass(/main/);
-  const [store] = await Promise.all([page.waitForEvent('popup'), install.click()]);
+  await expect(page.getByRole('heading', { name: 'Un petit compagnon vit sur ta barre des tâches' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ma photo' })).toHaveCount(0);
+  const get = page.getByRole('link', { name: 'Obtenir Gribouille' });
+  await expect(get).toHaveCount(2);
+  const [store] = await Promise.all([page.waitForEvent('popup'), get.first().click()]);
   expect(store.url()).toContain('https://apps.microsoft.com/');
-  await expect(page.getByText('C’est fait ! Passe à l’étape 2.')).toBeVisible();
-  await expect(receive).toHaveClass(/main/);
-  await checkFile(page, () => receive.click(), 'Kiro', 'Kiro.gribouille');
-  await expect(page.getByText('Maintenant, ouvre Kiro.gribouille')).toBeVisible();
-  // La prochaine fois, le site se souvient que l'application est déjà là.
-  await page.goto('?apercu#/pret/animals-ruse/Rusé');
-  await expect(page.getByRole('link', { name: 'Recevoir Rusé' })).toHaveClass(/main/, { timeout: 40_000 });
+});
+
+test.describe('dans la fenêtre de l’application', () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => {
+    // Ce que fait companion/src/win/atelier.cpp. La mémoire de l'onglet remplace les fichiers du PC.
+    const heard: ((event: { data: string }) => void)[] = [];
+    const answer = (data: string) => setTimeout(() => heard.forEach((listen) => listen({ data })));
+    const kept = (key: string) => sessionStorage.getItem(key) ?? '';
+    const webview = {
+      addEventListener: (_: string, listen: (event: { data: string }) => void) => heard.push(listen),
+      postMessage(text: string) {
+        const [what = '', ...rest] = text.split('\n');
+        if (what === 'bonjour') return answer(`bonjour\n${kept('voila')}\n${kept('tenues').replaceAll('\n', '|')}|`);
+        sessionStorage.setItem(what, rest.join('\n'));
+        if (what === 'voila') answer(kept('panne') ? 'rate' : 'voila');
+      },
+    };
+    Object.assign(window, { chrome: { webview } });
+  }));
+  const sent = (page: Page, what: string) => page.evaluate((key) => sessionStorage.getItem(key), what);
+  /** Ce que dit le fichier reçu par l'application. */
+  const manifest = async (page: Page) => {
+    const text = Buffer.from((await sent(page, 'voila')) ?? '', 'base64').toString();
+    return Object.fromEntries(['id', 'name', 'nature', 'look'].map((key) => [key, new RegExp(`\n${key}=([^\n]*?)(?=\n|\0|$|GRIBOUI)`).exec(text)?.[1]]));
+  };
+  const create = async (page: Page, who: string, name: string) => {
+    await page.goto(`#/nom/${who}`);
+    await page.getByRole('button', { name: 'C’est parti !' }).click();
+    await expect(page.getByRole('heading', { name: `${name} est sur ta barre des tâches !` })).toBeVisible({ timeout: 20_000 });
+  };
+
+  test('le premier arrive sans télécharger, puis on ferme', async ({ page }) => {
+    page.on('download', () => {
+      throw new Error('rien à télécharger ici');
+    });
+    await page.goto('');
+    await expect(page.getByRole('heading', { name: 'Qui va vivre sur ta barre des tâches ?' })).toBeVisible();
+    await page.getByRole('link', { name: 'L’atelier' }).click();
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByLabel('Son nom').fill('Zoé');
+    await page.getByRole('button', { name: 'C’est parti !' }).click();
+    await page.getByRole('button', { name: 'Fermer l’atelier' }).click({ timeout: 20_000 });
+    expect(await manifest(page)).toMatchObject({ name: 'Zoé', nature: 'surprise' });
+    expect(await sent(page, 'fermer')).toBe('');
+  });
+
+  test('on le change : il reste le même, et ses tenues sont gardées', async ({ page }) => {
+    await create(page, 'anime-kiro', 'Kiro');
+    const before = await manifest(page);
+    await page.goto('');
+    await page.reload();
+    await page.getByRole('button', { name: 'Le changer' }).click();
+    await page.getByRole('tab', { name: 'Tenues' }).click();
+    await expect(page.locator('.kept .cloth')).toHaveCount(1); // celle du départ
+    await page.getByRole('radio', { name: 'Astronaute' }).check();
+    await page.getByRole('button', { name: 'C’est bon !' }).click();
+    await expect(page.getByText('C’est fait, regarde-le !')).toBeVisible();
+    const after = await manifest(page);
+    expect(after).toMatchObject({ id: before.id, name: 'Kiro' });
+    expect(after.look).not.toBe(before.look);
+    await expect(page.locator('.kept .cloth')).toHaveCount(2);
+    await page.getByRole('radio', { name: 'Tenue 2' }).check();
+    await page.getByRole('button', { name: 'C’est bon !' }).click();
+    await expect.poll(async () => (await manifest(page)).look).toBe(before.look);
+    await page.getByRole('radio', { name: 'Tenue 2' }).hover();
+    await page.getByRole('button', { name: 'Jeter cette tenue (Tenue 2)' }).click();
+    await expect(page.locator('.kept .cloth')).toHaveCount(1);
+    expect((await sent(page, 'tenues'))!.split('\n')).toHaveLength(1);
+    await page.getByRole('button', { name: 'Nom et caractère' }).click();
+    await page.getByLabel('Son nom').fill('Kirito');
+    await page.getByRole('button', { name: 'C’est bon !' }).click();
+    await expect(page.getByRole('heading', { name: 'Kirito est sur ta barre des tâches !' })).toBeVisible();
+    expect(await manifest(page)).toMatchObject({ id: before.id, name: 'Kirito' });
+  });
+
+  for (const [choice, same] of [['Il remplace Kiro', true], ['Il vient avec Kiro', false]] as const)
+    test(`un deuxième : ${choice}`, async ({ page }) => {
+      await create(page, 'anime-kiro', 'Kiro');
+      const { id } = await manifest(page);
+      await page.goto('');
+      await page.goto('#/nom/animals-ruse');
+      await page.getByRole('button', { name: 'C’est parti !' }).click();
+      await page.getByRole('button', { name: choice }).click();
+      await expect(page.getByRole('heading', { name: 'Rusé est sur ta barre des tâches !' })).toBeVisible({ timeout: 20_000 });
+      expect((await manifest(page)).id === id).toBe(same);
+    });
+
+  test('une photo se change sans la redonner', async ({ page }) => {
+    await page.goto('#/photo');
+    await page.locator('input[type=file]').first().setInputFiles(await picture(page));
+    await page.getByRole('button', { name: 'C’est bon' }).click({ timeout: 40_000 });
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByRole('button', { name: 'C’est parti !' }).click();
+    await expect(page.getByRole('heading', { name: 'Mini-moi est sur ta barre des tâches !' })).toBeVisible({ timeout: 20_000 });
+    const before = await manifest(page);
+    await page.goto('');
+    await page.reload();
+    await page.getByRole('button', { name: 'Le changer' }).click();
+    await expect(page.getByRole('button', { name: 'Mieux placer la tête' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Tenues' }).click();
+    await page.getByRole('radio', { name: 'Astronaute' }).check();
+    await page.getByRole('button', { name: 'C’est bon !' }).click();
+    await expect(page.getByText('C’est fait, regarde-le !')).toBeVisible();
+    const after = await manifest(page);
+    const shape = (look = '') => /;photo=[\d,]+/.exec(look)?.[0];
+    expect(after.id).toBe(before.id);
+    expect(shape(after.look)).toBe(shape(before.look));
+  });
+
+  test('si l’application n’arrive pas à le ranger, on le dit', async ({ page }) => {
+    await page.goto('#/nom/anime-kiro');
+    await page.evaluate(() => sessionStorage.setItem('panne', 'oui'));
+    await page.getByRole('button', { name: 'C’est parti !' }).click();
+    await expect(page.getByRole('alert')).toContainText('n’a pas pu s’installer', { timeout: 20_000 });
+    await page.evaluate(() => sessionStorage.removeItem('panne'));
+    await page.getByRole('button', { name: 'Réessayer' }).click();
+    await expect(page.getByRole('heading', { name: 'Kiro est sur ta barre des tâches !' })).toBeVisible({ timeout: 20_000 });
+  });
+});
+
+test('la garde-robe du site dure d’une visite à l’autre', async ({ page }) => {
+  await page.goto('#/atelier/skin=fbdcc4;hair=short,5b3a29;top=tee,ff7a3d,fff3c9');
+  await page.getByRole('button', { name: 'Garder cette tenue' }).click();
+  await expect(page.getByRole('button', { name: 'Tenue gardée' })).toBeDisabled();
+  await page.goto('#/atelier/body=cat;skin=f29a4a');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Tenues' }).click();
+  await page.getByRole('radio', { name: 'Tenue 1', exact: true }).check();
+  await expect(page).toHaveURL(/body=cat.*top=tee,ff7a3d/);
 });
 
 test('sans la publication, rien ne parle du Store', async ({ page }) => {

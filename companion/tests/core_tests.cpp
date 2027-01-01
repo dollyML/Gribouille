@@ -4,6 +4,7 @@
 #include <string>
 
 #include "../src/core/manifest.h"
+#include "../src/core/outfit.h"
 #include "../src/core/payload.h"
 #include "../src/core/placement.h"
 #include "../src/core/senses.h"
@@ -68,6 +69,37 @@ static void manifestTests() {
     CHECK(!Manifest::parse("id=a\nname=x\ncell=1,1,1\nsleep=1,1\n"));  // un fichier de la première génération
     CHECK(Manifest::firstGeneration("id=a\nname=x\ncell=1,1,1\nsleep=1,1\n"));
     CHECK(!Manifest::firstGeneration("") && !Manifest::firstGeneration("version=2\nid=a\nname=x\nlook=a"));
+}
+
+static void outfitTests() {
+    const std::string look = "skin=fbdcc4;eyes=star,3f8ae0;hat=band,e5243b;ears=hoop,ffd23e;top=jersey,3f8ae0,ffffff;number=7;photo=0100,0200,0300,0400";
+    CHECK(outfitOf(look) == "hat=band,e5243b;top=jersey,3f8ae0,ffffff;number=7");
+    CHECK(outfitOf("top=tee,3f8ae0;hat=band,e5243b") == "hat=band,e5243b;top=tee,3f8ae0");
+    CHECK(outfitOf("skin=fbdcc4") == "" && outfitOf("") == "" && outfitOf("hat=") == "" && outfitOf("hat=a\"b") == "");
+    // Il garde son corps, son visage et sa photo ; l'ancienne tenue s'en va toute entière.
+    CHECK(wearing(look, "top=dress,ff9db5") == "skin=fbdcc4;eyes=star,3f8ae0;ears=hoop,ffd23e;photo=0100,0200,0300,0400;top=dress,ff9db5");
+    CHECK(wearing(look, "skin=000000;hat=cap,ffffff") == "skin=fbdcc4;eyes=star,3f8ae0;ears=hoop,ffd23e;photo=0100,0200,0300,0400;hat=cap,ffffff");
+
+    auto kept = readOutfits("hat=cap,ffffff\r\n\nn'importe quoi\ntop=tee,3f8ae0\nhat=cap,ffffff\n");
+    CHECK(kept.size() == 2 && kept[0] == "hat=cap,ffffff");
+    keepOutfit(kept, "top=tee,3f8ae0");
+    CHECK(kept.size() == 2 && kept[0] == "top=tee,3f8ae0" && readOutfits(writeOutfits(kept)) == kept);
+    for (int i = 0; i < 99; ++i) keepOutfit(kept, "number=" + std::to_string(i));
+    keepOutfit(kept, "");
+    CHECK(kept.size() == kOutfits && kept[0] == "number=98");
+
+    // Changer de tenue réécrit son fichier, sans toucher à sa photo.
+    const std::string before = file(entry("manifest", "version=2\nid=a\nlook=hat=cap,ffffff\nname=Zoé") + entry("photo", std::string("\0png", 4)));
+    const auto payload = Payload::parse(bytes(before));
+    CHECK(payload);
+    if (!payload) return;
+    const auto after = payload->with("manifest", Manifest::dressed("version=2\nid=a\nlook=hat=cap,ffffff\nname=Zoé", "top=tee"));
+    const auto again = Payload::parse(after);
+    CHECK(again && again->find("photo") && again->find("photo")->size() == 4);
+    if (!again) return;
+    const Bytes text = *again->find("manifest");
+    const auto m = Manifest::parse({reinterpret_cast<const char*>(text.data()), text.size()});
+    CHECK(m && m->look == "top=tee" && m->name == "Zoé" && m->id == "a");
 }
 
 static void weatherTests() {
@@ -187,6 +219,7 @@ int main() {
     edgeTests(), programTests(), bellTests();
     payloadTests();
     manifestTests();
+    outfitTests();
     weatherTests();
     placementTests(), bubbleTests();
     std::printf(failures ? "%d vérification(s) ratée(s)\n" : "Tous les tests passent\n", failures);

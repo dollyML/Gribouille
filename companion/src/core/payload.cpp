@@ -64,4 +64,19 @@ std::optional<Bytes> Payload::find(std::string_view name) const {
     return std::nullopt;
 }
 
+std::vector<std::uint8_t> Payload::with(std::string_view name, std::string_view data) const {
+    std::vector<std::uint8_t> file;
+    const auto number = [&](std::size_t value, int bytes) { for (int i = 0; i < bytes; ++i) file.push_back(std::uint8_t(value >> 8 * i)); };
+    const auto text = [&](std::string_view s) { file.insert(file.end(), s.begin(), s.end()); };
+    for (const Entry& entry : entries_) {
+        const Bytes kept = entry.name == name ? Bytes{reinterpret_cast<const std::uint8_t*>(data.data()), data.size()} : entry.data;
+        number(entry.name.size(), 2), number(kept.size(), 4), text(entry.name);
+        file.insert(file.end(), kept.begin(), kept.end());
+    }
+    const std::size_t size = file.size();
+    const std::uint32_t sum = crc32(file);
+    number(size, 4), number(sum, 4), text(kMagic);
+    return file;
+}
+
 }  // namespace core

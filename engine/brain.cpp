@@ -900,8 +900,12 @@ void Brain::wearOutfit(int number) {
     memory_.outfit = number && owned() ? number : 0;
     dress();
     if (!memory_.outfit) return;
-    if (!asleep() && !memory_.sulking && !held_ && !climbing() && act_.act != Act::Air) now({{Act::Show, 2.4f, 1, Say::Outfit}});
+    showOff();
     advance(Goal::Wear);
+}
+
+void Brain::showOff() {
+    if (!asleep() && !memory_.sulking && !held_ && !climbing() && act_.act != Act::Air && act_.act != Act::Bye) now({{Act::Show, 2.4f, 1, Say::Outfit}});
 }
 
 // ————— Missions —————
