@@ -93,7 +93,10 @@ Art drawingOf(grib::Slot slot, int what, int tint) {
                 pen.draw(fur, grib::line(grib::kInk, 1.8f));
                 break;
             }
-            case grib::Slot::Hat: pen.at(0, 12, 0, 0.72f, 0.72f, [&] { grib::drawPetHat(pen, what ? what : 4, tint, 2.2f, 0, 0, 0); }); break;
+            case grib::Slot::Hat:
+                // Le nœud et la fleur se portent sur le côté : ici, on les remet au milieu.
+                pen.at(what == 1 ? -6.5f : what == 2 ? -7.2f : 0, 12, 0, 0.72f, 0.72f, [&] { grib::drawPetHat(pen, what ? what : 4, tint, 2.2f, 0, 0, 0); });
+                break;
             case grib::Slot::Glasses: pen.at(0, 0, 0, 0.72f, 0.72f, [&] { grib::drawPetGlasses(pen, what ? what : 1, tint, 2.2f, 0, 7.6f); }); break;
             case grib::Slot::Neck: pen.at(0, -4, 0, 0.95f, 0.95f, [&] { grib::drawPetNeck(pen, what ? what : 1, tint, 1.9f, 0); }); break;
             case grib::Slot::Back:
@@ -383,7 +386,7 @@ void Pet::doMission(grib::Goal goal) {
 void Pet::openAlbum(int page) {
     constexpr int kPerPage = 9, kLast = (grib::kRewards - 1) / kPerPage;
     const grib::Memory& memory = brain_.memory();
-    Sheet sheet{{title(std::wstring(L"Album : ") + std::to_wstring(memory.stars) + (memory.stars == 1 ? say(L" étoile", L" star") : say(L" étoiles", L" stars")))}, kPageWidth};
+    Sheet sheet{{title(std::wstring(say(L"Album : ", L"Album: ")) + std::to_wstring(memory.stars) + (memory.stars == 1 ? say(L" étoile", L" star") : say(L" étoiles", L" stars")))}, kPageWidth};
     bool next = page == 0 || grib::reward(page * kPerPage - 1).stars <= memory.stars;
     for (int i = page * kPerPage; i < std::min(grib::kRewards, (page + 1) * kPerPage); ++i) {
         const grib::Reward& one = grib::reward(i);
@@ -396,7 +399,7 @@ void Pet::openAlbum(int page) {
         if (locked) item.locked = true, item.on = false, item.text = std::to_wstring(one.stars) + say(L" étoiles", L" stars"), item.action = [this] { openMissions(); };
         sheet.items.push_back(item);
     }
-    sheet.items.push_back(words(say(L"Trois missions par jour, une étoile chacune.", L"Three missions a day, one star each."), true));
+    sheet.items.push_back(words(say(L"Trois missions par jour,\nune étoile chacune.", L"Three missions a day,\none star each."), true));
     sheet.items.push_back(backTo(&Pet::openMissions));
     sheet.items.back().share = 2;
     sheet.items.push_back(button(page == kLast ? say(L"Début", L"Start") : say(L"Suite", L"Next"), Icon::None, [this, page] { openAlbum(page == kLast ? 0 : page + 1); }, 2));
