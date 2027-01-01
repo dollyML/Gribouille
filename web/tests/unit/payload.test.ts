@@ -5,13 +5,9 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fileName, manifest } from '../../src/exe/build';
 import { ICON_SIZES, findIcon, writeIcon } from '../../src/exe/icon';
-<<<<<<< HEAD
-import { appendPayload, crc32 } from '../../src/exe/payload';
-=======
 import { appendPayload, crc32, readPayload } from '../../src/exe/payload';
 import { MOST, keepOutfit, outfitOf, readOutfits } from '../../src/outfits';
 import { readParts } from '../../src/look';
->>>>>>> ancien-compagnon
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
