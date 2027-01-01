@@ -82,7 +82,7 @@ function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sle
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
-$play = 77, 104; $climb = 75, 364; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
