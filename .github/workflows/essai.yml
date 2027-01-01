@@ -15,13 +15,13 @@ jobs:
         with:
           name: gribouille-microsoft-store
           path: build/store
-          run-id: 53084091656
+          run-id: 53086068804
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v8
         with:
           name: contenu-application
           path: build/store
-          run-id: 53084091656
+          run-id: 53086068804
           github-token: ${{ github.token }}
       - shell: pwsh
         continue-on-error: true
@@ -45,7 +45,7 @@ jobs:
           $id = Get-Content store/identity.json | ConvertFrom-Json
           $msix = (Resolve-Path build/store/Gribouille.msix).Path
           $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\LocalMachine\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}'
-          Export-Certificate $cert -FilePath c.cer | Out-Null
+          Export-Certificate -Cert $cert -FilePath c.cer | Out-Null
           Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
           Import-Certificate c.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           $sdk = Get-ChildItem 'C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/signtool.exe' | Select-Object -Last 1
