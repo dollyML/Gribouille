@@ -30,12 +30,18 @@ Try-It 'attrape' {
     Start-Sleep 1; Away 0.8; Start-Sleep 5
     Stop-Film; Close-Notes
 }
+Try-It 'bord' {
+    Fresh Kiro $stars; Away
+    Start-Film 'bord'
+    Start-Sleep 1; Menu; Press 77 104 0.9; Press 75 364 0.2; Mark 'grimper'; Away 0.9; Start-Sleep 22
+    Stop-Film
+}
 Try-It 'ecrit' {
     Fresh Kiro $stars; Away
     $note = Notes 'fr'; [W]::Place($note, 620, 330, 820, 600); [void][W]::SetForegroundWindow($note)
     Start-Film 'ecrit'
     Start-Sleep 1; Mark 'devant'
-    [System.Windows.Forms.SendKeys]::SendWait('^{END}'); foreach ($c in '  - jouer avec Kiro'.ToCharArray()) { [System.Windows.Forms.SendKeys]::SendWait([string]$c); Start-Sleep -Milliseconds 140 }
+    [System.Windows.Forms.SendKeys]::SendWait('^{END}'); foreach ($c in '  - jouer avec Kiro'.ToCharArray()) { [System.Windows.Forms.SendKeys]::SendWait([string]$c); [W]::Dress($note, $script:title); Start-Sleep -Milliseconds 140 }
     Start-Sleep 14
     Stop-Film; Close-Notes
 }
@@ -116,12 +122,13 @@ foreach ($lang in 'fr', 'en') {
         Shut; Start-Sleep 5
         $song.PlayLooping(); Start-Sleep 9; foreach ($i in 1..10) { Start-Sleep -Milliseconds 1700; Shot "$lang-danse-$i" }; $song.Stop(); Start-Sleep 7
         $call = Start-Process build/Discord.exe "$pwd/build/sonnerie.wav", 6, 3 -WindowStyle Hidden -PassThru
-        Start-Sleep 3; foreach ($i in 1..3) { Start-Sleep -Milliseconds 700; Shot "$lang-appel-$i" }; $call.WaitForExit(); Start-Sleep 2
+        Start-Sleep 3; foreach ($i in 1..3) { Start-Sleep -Milliseconds 700; Shot "$lang-appel-$i" }; $call.WaitForExit(); Start-Sleep 6
+        Menu; Press 77 44; Press 206 262; Away; Shot "$lang-etudier-0"; Press 142 85 0.3; Away; foreach ($i in 1..4) { Start-Sleep -Milliseconds 1500; Shot "$lang-etudier-$i" }
     }
     Try-It "site $lang" {
         Fresh $who $stars 4
         Edge '' $lang; Away; Shot "$lang-site"
-        Edge '#/atelier' $lang; Away; Shot "$lang-atelier"
+        Stop-Him; Edge '#/atelier' $lang; Away; foreach ($i in 1..8) { Go 228 824; [W]::Click(); Away; Start-Sleep -Milliseconds 900; Shot "$lang-atelier-$i" }
         Get-Process msedge -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1
     }
     Try-It "nuit $lang" {

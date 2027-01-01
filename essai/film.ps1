@@ -40,6 +40,15 @@ public static class W {
         EnumWindows((w, _) => { var k = new StringBuilder(99); GetClassNameW(w, k, 99); if (k.ToString() != kind || !IsWindowVisible(w)) return true; found = w; return false; }, IntPtr.Zero);
         return found;
     }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr w, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetWindowTextW(IntPtr w, string s);
+    [DllImport("user32.dll")] static extern bool SetMenu(IntPtr w, IntPtr menu);
+    // Le titre comme sur un PC dans cette langue, et sans la barre de menus anglaise.
+    public static void Dress(IntPtr w, string title) { SetMenu(w, IntPtr.Zero); SetWindowTextW(w, title); }
+    // La machine affiche parfois un message sur son fichier d'échange : on le ferme.
+    public static void Sweep() { EnumWindows((w, _) => { var k = new StringBuilder(99); var t = new StringBuilder(99); GetClassNameW(w, k, 99); GetWindowTextW(w, t, 99); if (k.ToString() == "#32770" && t.ToString() == "System Properties") PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); return true; }, IntPtr.Zero); }
+    // Comme sur un PC ordinaire : une fenêtre qu'on déplace se voit en entier.
+    public static void DragFull() { SystemParametersInfoW(0x25, 1, null, 3); }
     public static void Place(IntPtr w, int x, int y, int cx, int cy) { SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0x40); }
     public static void Post(IntPtr w, uint m, int a) { PostMessageW(w, m, (IntPtr)a, IntPtr.Zero); }
     public static void Wallpaper(string path) { SystemParametersInfoW(20, 0, path, 3); }
@@ -67,7 +76,7 @@ public static class W {
     public static void Right() { mouse_event(8, 0, 0, 0, IntPtr.Zero); Thread.Sleep(70); mouse_event(16, 0, 0, 0, IntPtr.Zero); }
 }
 '@
-[W]::Aware()
+[W]::Aware(); [W]::DragFull()
 $out = (New-Item -ItemType Directory -Force out).FullName
 function Say($what) { $line = "$(Get-Date -Format HH:mm:ss) $what"; Write-Host $line; $line | Add-Content "$out/journal.txt" }
 function Try-It($what, [scriptblock]$do) { try { Say "== $what"; & $do } catch { Say "RATÉ $what : $_ (ligne $($_.InvocationInfo.ScriptLineNumber))"; Write-Host "::warning title=$what::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; Stop-Film } }
@@ -97,6 +106,7 @@ Say "barre : $($bar.Top) à $($bar.Bottom), échelle $k"
 # ————— Filmer, photographier —————
 $script:film = $null
 function Start-Film($name) {
+    [W]::Sweep()
     $info = [System.Diagnostics.ProcessStartInfo]::new('ffmpeg', "-y -hide_banner -loglevel error -f gdigrab -framerate 30 -draw_mouse 1 -i desktop -c:v libx264 -preset ultrafast -crf 10 -pix_fmt yuv420p build/$name.mkv")
     $info.RedirectStandardInput = $true; $info.UseShellExecute = $false; $info.CreateNoWindow = $true; $info.WorkingDirectory = "$pwd"
     $script:film = [System.Diagnostics.Process]::Start($info); $script:take = $name
@@ -132,7 +142,7 @@ $today = { (Get-Date).Month * 100 + (Get-Date).Day }
 function Stop-Him { Get-Process Kiro, En -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 # $memory : son état avant qu'il arrive. `{0}` : la date du jour.
 function Fresh($who, $memory, $wait = 7) {
-    Stop-Him
+    Stop-Him; [W]::Sweep()
     $id = @{ Kiro = 'test-kiro'; En = 'test-en' }[$who]
     Remove-Item $key -Recurse -ErrorAction Ignore
     New-Item "$key\$id" -Force | Out-Null
@@ -147,7 +157,8 @@ function Notes($lang) {
     $text = if ($lang -eq 'fr') { "`r`n  Aujourd'hui :`r`n`r`n  - finir mon devoir`r`n  - appeler mamie`r`n  - arroser le basilic`r`n" } else { "`r`n  Today:`r`n`r`n  - finish my homework`r`n  - call grandma`r`n  - water the basil`r`n" }
     [IO.File]::WriteAllText("$pwd/build/$file.txt", $text, [Text.UTF8Encoding]::new($true))
     Start-Process notepad "`"$pwd/build/$file.txt`""; Start-Sleep 4
-    [W]::First('Notepad')
+    $script:title = "$file.txt - $(if ($lang -eq 'fr') { 'Bloc-notes' } else { 'Notepad' })"
+    $note = [W]::First('Notepad'); [W]::Dress($note, $script:title); $note
 }
 function Close-Notes { Get-Process notepad -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 # Attend qu'il soit monté, assis et tranquille.

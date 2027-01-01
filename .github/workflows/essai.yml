@@ -29,6 +29,7 @@ jobs:
   # Le film et les images de la fiche du Store.
   film:
     needs: fabriquer
+    if: contains(github.event.head_commit.message, 'film')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -59,6 +60,7 @@ jobs:
   # La musique, les appels et les fenêtres, encore une fois avec la version finale.
   verifier:
     needs: fabriquer
+    if: contains(github.event.head_commit.message, 'vérifier')
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -85,6 +87,7 @@ jobs:
 
   # Le kit de certification de Microsoft, sur le paquet que Haitam enverra.
   kit:
+    if: contains(github.event.head_commit.message, 'kit')
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

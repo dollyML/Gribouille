@@ -32,7 +32,10 @@ int main(int argc, char** argv) {
     WNDCLASSW kind{};
     kind.lpfnWndProc = proc, kind.hInstance = GetModuleHandleW(nullptr), kind.lpszClassName = L"Fond";
     RegisterClassW(&kind);
-    HWND w = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"Fond", L"", WS_POPUP, 0, 0, 1920, 1080, nullptr, nullptr, kind.hInstance, nullptr);
-    SetWindowPos(w, HWND_BOTTOM, 0, 0, 1920, 1080, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // Jusqu'à la barre des tâches seulement : par-dessus, Windows croirait à un plein écran et la rangerait.
+    RECT area;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+    HWND w = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"Fond", L"", WS_POPUP, 0, 0, 1920, area.bottom, nullptr, nullptr, kind.hInstance, nullptr);
+    SetWindowPos(w, HWND_BOTTOM, 0, 0, 1920, area.bottom, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     for (MSG m; GetMessageW(&m, nullptr, 0, 0) > 0;) DispatchMessageW(&m);
 }
