@@ -29,7 +29,7 @@ if(WIN32)
   set_source_files_properties(res/gribouille.rc PROPERTIES OBJECT_DEPENDS "${ICON};${CMAKE_CURRENT_SOURCE_DIR}/res/gribouille.manifest;${CMAKE_CURRENT_SOURCE_DIR}/res/fonts/shantell-regular.ttf;${CMAKE_CURRENT_SOURCE_DIR}/res/fonts/shantell-bold.ttf")
 
   add_executable(gribouille WIN32
-    src/win/main.cpp src/win/pet.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
+    src/win/main.cpp src/win/pet.cpp src/win/pages.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
     src/win/settings.cpp src/win/senses.cpp src/win/ears.cpp src/win/shelf.cpp src/win/speaker.cpp src/win/startup.cpp src/win/weather.cpp
     res/gribouille.rc ${ICON})
   target_include_directories(gribouille PRIVATE ${CMAKE_CURRENT_BINARY_DIR} res)

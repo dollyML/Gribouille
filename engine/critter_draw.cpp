@@ -742,6 +742,8 @@ float critterHeight(Species species, const Dress& dress, int stage) {
     return (b.neck + b.crown + std::max(b.top, kTall[dress.of(Slot::Hat)])) * b.sizes[std::clamp(stage, 0, kStages - 1)];
 }
 
+float critterFace(Species species, int stage) { return buildOf(species).neck * buildOf(species).sizes[std::clamp(stage, 0, kStages - 1)]; }
+
 // Cape, sac, tutu, bouée et ailes. `at` et `size` : le tronc ; `neck` : sous le menton.
 void drawPetBack(Pen& pen, int back, int tint, float ink, Pt at, Pt size, Pt neck, float walk, float sway, float time, bool front) {
     const auto fill = [&](Color color, float shadow = 0.16f) { return inked(color, shadow, ink); };

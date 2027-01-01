@@ -35,6 +35,8 @@ public:
     static void sendGuestsAway();
 
 private:
+    // Ce que les autres processus et les recherches en ligne lui envoient.
+    static constexpr UINT kGreet = WM_APP, kCityFound = WM_APP + 1, kWeatherCame = WM_APP + 2;
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle(UINT, WPARAM, LPARAM);
 
@@ -55,6 +57,7 @@ private:
     const wchar_t* say(const wchar_t* french, const wchar_t* english) const { return manifest_.french ? french : english; }
     void open(Sheet sheet, int forMs = 0);
     void speak(const std::wstring& words, int forMs);
+    void welcome();
     void askAutostart();
     std::function<void()> asking(grib::Ask what);
     Entry backTo(void (Pet::*page)());
@@ -70,6 +73,9 @@ private:
     void openPet();
     void openPetChoice();
     void openPetName();
+    void openWardrobe();
+    void openChoice(grib::Slot slot, const std::wstring& note = {});
+    std::wstring petName(grib::Species species) const;
     void openStudy();
     void openSenses();
     void openSettings();

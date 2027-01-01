@@ -115,6 +115,7 @@ private:
 // Un animal tout seul, assis, pour les boutons et les vignettes. Sa hauteur compte ses oreilles et son chapeau.
 void drawCritter(Pen& pen, Species species, const Dress& dress, int stage, float time = 0);
 float critterHeight(Species species, const Dress& dress, int stage);
+float critterFace(Species species, int stage);  // à quelle hauteur sont ses yeux
 
 // La garde-robe, dans le repère de la tête ou du tronc.
 struct Coat {

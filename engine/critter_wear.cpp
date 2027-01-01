@@ -34,7 +34,7 @@ constexpr Coat kFancy[] = {
 constexpr const char* kSpeciesNames[kSpecies][2] = {{"Chat", "Cat"}, {"Chien", "Dog"}, {"Lapin", "Bunny"}, {"Hamster", "Hamster"}, {"Renard", "Fox"}, {"Panda", "Panda"},
     {"Pingouin", "Penguin"}, {"Hibou", "Owl"}, {"Tortue", "Turtle"}, {"Axolotl", "Axolotl"}, {"Licorne", "Unicorn"}, {"Dragon", "Dragon"}};
 
-constexpr const char* kCoatNames[][2] = {{"Nature", "Natural"}, {"Nature", "Natural"}, {"Nature", "Natural"}, {"Nature", "Natural"}, {"Rose", "Pink"}, {"Ciel", "Sky"}, {"Menthe", "Mint"},
+constexpr const char* kCoatNames[][2] = {{"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Rose", "Pink"}, {"Ciel", "Sky"}, {"Menthe", "Mint"},
     {"Lilas", "Lilac"}, {"Soleil", "Sunny"}, {"Arc-en-ciel", "Rainbow"}, {"Galaxie", "Galaxy"}, {"Doré", "Golden"}};
 constexpr const char* kPatternNames[][2] = {{"Uni", "Plain"}, {"Rayures", "Stripes"}, {"Taches", "Patches"}, {"Pois", "Dots"}, {"Tache sur l'œil", "Eye patch"}, {"Chaussettes", "Socks"},
     {"Cœur", "Heart"}, {"Étoiles", "Stars"}};

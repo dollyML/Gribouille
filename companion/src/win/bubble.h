@@ -25,6 +25,7 @@ public:
     bool visible() const { return shown_; }
     bool speaking() const { return shown_ && layout_.sheet().isSpeech; }
     const std::wstring& typed() const { return typed_; }
+    void type(std::wstring text) { typed_ = std::move(text); }  // avant d'ouvrir une page avec un champ
 
 private:
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);
