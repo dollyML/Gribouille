@@ -281,6 +281,7 @@ bool Brain::hot() const {
 // Rien de prévu : de quoi a-t-il envie ?
 void Brain::choose() {
     if (memory_.sulking) return then({Act::Sulk, 4});
+    if (world_.talking && !roaming_) return then({Act::Sit, 1.5f});
     if (aloft_) return chooseAloft();
     if (roaming_) return chooseRoaming();
     if (std::fabs(x_ - world_.home) > 30) return goHome();  // sa place a changé
@@ -542,6 +543,7 @@ void Brain::watchWorld() {
         return now({{Act::Ring, 40, 0, Say::Ring}});
     }
     if (a == Act::Ring) return;
+    if (world_.talking && a == Act::Walk && !roaming_) return now({{Act::Sit, 1.5f}});
     // On étudie dans un livre, on regarde un film, on parle : sans toucher à rien, on est bien là.
     const bool here = world_.studying || app_ == App::Film || app_ == App::Call;
     if (!roaming_ && world_.idle > kAway && !here && !memory_.sulking) {

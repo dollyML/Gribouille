@@ -475,6 +475,30 @@ struct Window {
     }
 };
 
+// Son menu est ouvert : il reste là et il écoute, il ne s'en va pas passer devant.
+static void talkTests() {
+    Life walker;
+    walker.world.home = 700;
+    while (walker.brain.act() != Act::Walk) walker.pass(0.04f);
+    walker.pass(1);
+    walker.world.talking = true, walker.pass(1);
+    float still = walker.brain.x();
+    CHECK(still > 750);
+    walker.pass(60);
+    CHECK(std::fabs(walker.brain.x() - still) < 0.01f && walker.brain.act() != Act::Walk);
+    walker.world.talking = false, walker.pass(20);
+    CHECK(std::fabs(walker.brain.x() - 700) < 31);
+
+    Life life;
+    Window window(life, 800, 1300, 620);
+    window.climb();
+    life.world.talking = true, life.pass(1);
+    still = life.brain.x(), life.pass(300);
+    CHECK(std::fabs(life.brain.x() - still) < 0.01f && life.brain.height() == 620);
+    life.world.talking = false, life.pass(60);
+    CHECK(life.brain.height() == 0);
+}
+
 static void windowTests() {
     for (const bool side : {true, false}) {
         // Par le côté, ou d'un bond : il finit toujours assis en haut, puis redescend en parapluie et rentre.
@@ -840,7 +864,7 @@ int main() {
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;

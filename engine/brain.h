@@ -62,6 +62,7 @@ struct World {
     bool studying = false;  // on travaille ensemble : il reste concentré
     bool busy = false;      // le processeur est au maximum
     bool ringing = false;   // un appel arrive
+    bool talking = false;   // son menu est ouvert : il reste là et il écoute
     bool climbs = true, listens = true;  // ce qu'il a le droit de faire : pas de mission impossible
     bool missions = true;                // le site s'en passe
 };

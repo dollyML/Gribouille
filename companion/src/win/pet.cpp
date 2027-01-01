@@ -257,6 +257,7 @@ grib::World Pet::world() const {
     w.seasonal = seasonal_, w.concerts = concerts_;
     w.wall = climbs_ ? float(desktop_.ground - desktop_.screen.top) / scale_ : 0;
     w.climbs = climbs_, w.listens = dance_ == shared::Dance::Yes;
+    w.talking = bubble_.visible() && !bubble_.speaking();
     for (const core::Edge& edge : edges_) {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
