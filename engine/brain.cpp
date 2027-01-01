@@ -1,0 +1,1069 @@
+#include "brain.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace grib {
+namespace {
+
+constexpr float kPi = 3.14159265f;
+constexpr float kAway = 180;         // sans souris ni clavier : il part se promener
+constexpr float kBedtime = 900;      // toujours personne : il se couche pour de bon
+constexpr float kNapAfter = 300;     // personne ne s'occupe de lui : petite sieste
+constexpr float kNapFor = 30;
+constexpr float kGravity = 1700;
+constexpr float kStroke = 20;        // un va-et-vient de caresse
+constexpr float kDrag = 9;           // au-delà, c'est qu'on l'attrape
+constexpr float kOffscreen = 110;
+
+float wave(float t, float speed) { return std::sin(t * speed); }
+int dateOf(const World& w) { return w.month * 100 + w.day; }
+
+// Le centre du corps reste en place pendant qu'il tourne.
+void spinAround(Pose& p, float angle, float middle) {
+    p.lean = angle;
+    p.x = -middle * std::sin(angle);
+    p.y = -middle + middle * std::cos(angle);
+}
+
+}  // namespace
+
+Nature natureNamed(std::string_view name, std::uint32_t seed) {
+    if (name == "shy") return Nature::Shy;
+    if (name == "lively") return Nature::Lively;
+    if (name == "lazy") return Nature::Lazy;
+    if (name == "drama") return Nature::Drama;
+    return Nature(seed % 4);
+}
+
+// ————— Souvenirs —————
+
+int Memory::level() const {
+    int level = 1;
+    while (level < kLevels && friendship >= kLevelAt[level]) ++level;
+    return level;
+}
+
+std::string Memory::write() const {
+    std::string text;
+    const auto add = [&](const char* name, int value) { text += name + std::to_string(value) + ';'; };
+    add("f=", int(friendship * 10)), add("s=", int(spirits * 100)), add("a=", int(anger * 100)), add("b=", int(sulking));
+    add("t=", treasures), add("g=", gift), add("d=", lastDay);
+    return text;
+}
+
+Memory Memory::read(std::string_view text) {
+    Memory m;
+    std::size_t at = 0;
+    while (at + 2 < text.size()) {
+        const char name = text[at];
+        at += 2;
+        bool minus = false;
+        int value = 0;
+        for (; at < text.size() && text[at] != ';'; ++at) {
+            if (text[at] == '-') minus = true;
+            else if (text[at] >= '0' && text[at] <= '9' && value < 100000000) value = value * 10 + (text[at] - '0');
+        }
+        ++at;
+        if (minus) value = -value;
+        switch (name) {
+            case 'f': m.friendship = std::clamp(float(value) / 10, 0.f, 99999.f); break;
+            case 's': m.spirits = std::clamp(float(value) / 100, -1.f, 1.f); break;
+            case 'a': m.anger = std::clamp(float(value) / 100, 0.f, 1.f); break;
+            case 'b': m.sulking = value == 1; break;
+            case 't': m.treasures = std::max(0, value); break;
+            case 'g': m.gift = std::clamp(value, 0, kLevels); break;
+            case 'd': m.lastDay = value; break;
+            default: break;
+        }
+    }
+    if (m.gift > m.level()) m.gift = 0;
+    return m;
+}
+
+// ————— Début, humeur —————
+
+Brain::Brain(Nature nature, std::uint32_t seed, const Memory& memory) : nature_(nature), seed_(seed), memory_(memory), random_(seed | 1) {}
+
+float Brain::random() {
+    random_ ^= random_ << 13;
+    random_ ^= random_ >> 17;
+    random_ ^= random_ << 5;
+    return float(random_ >> 8) / 16777216.f;
+}
+
+Snack Brain::favourite() const { return Snack(seed_ / 7 % unsigned(Snack::Count)); }
+
+Mood Brain::mood() const {
+    if (memory_.sulking || memory_.anger > 0.45f) return Mood::Angry;
+    if (memory_.spirits < -0.35f) return Mood::Sad;
+    if (act_.act == Act::Shy) return Mood::Shy;
+    return memory_.spirits > 0.35f ? Mood::Happy : Mood::Fine;
+}
+
+void Brain::feel(float spirits, float anger) {
+    memory_.spirits = std::clamp(memory_.spirits + spirits, -1.f, 1.f);
+    memory_.anger = std::clamp(memory_.anger + anger, 0.f, 1.f);
+}
+
+void Brain::befriend(float points) {
+    const int before = memory_.level();
+    memory_.friendship = std::max(0.f, memory_.friendship + points);
+    if (memory_.level() > before) then({Act::Cheer, 2.4f, 0, Say::LevelUp});
+}
+
+void Brain::say(Say what, float probability) {
+    if (what == Say::None || !chance(probability)) return;
+    words_ = what;
+    lastTalk_ = now_;
+}
+
+Say Brain::takeWords() { return std::exchange(words_, Say::None); }
+bool Brain::takeMoved() { return std::exchange(moved_, false); }
+
+void Brain::start(const World& world) {
+    world_ = world;
+    now_ = born_ = actStart_ = lastTouch_ = lastStand_ = lastBug_ = calmAt_ = world.now;
+    nextBlink_ = now_ + 3;
+    started_ = true;
+    x_ = lastX_ = world.home;
+    const bool firstToday = memory_.lastDay != dateOf(world);
+    memory_.lastDay = dateOf(world);
+    const int h = world.minute / 60;
+    const Say hello = dateOf(world) == 101 ? Say::NewYear : h >= 5 && h < 11 ? Say::Morning : h >= 18 || h < 5 ? Say::Evening : Say::Hello;
+    if (firstToday) memory_.sulking = false, memory_.anger = 0;  // une nuit passe, il oublie
+    dress();
+    pose_ = from_ = standing();
+    now({{Act::PopUp, 2}, {Act::Wave, 2.2f, 0, hello}});
+    if (firstToday) befriend(2), feel(0.2f);
+}
+
+bool Brain::asleep() const { return act_.act == Act::Nap || act_.act == Act::Bed; }
+
+// ————— Enchaînements —————
+
+void Brain::now(std::initializer_list<Step> steps) {
+    plan_.assign(steps.begin(), steps.end());
+    next();
+}
+
+void Brain::next() {
+    if (plan_.empty()) choose();
+    const Step step = plan_.front();
+    plan_.erase(plan_.begin());
+    begin(step);
+}
+
+bool Brain::seated(Act act) const {
+    switch (act) {
+        case Act::Stand: case Act::Stretch: case Act::Dance: case Act::Ball: case Act::HighFive: case Act::Flip: case Act::Walk: case Act::Run:
+        case Act::Show: case Act::Find: case Act::PopUp: case Act::Faint: case Act::Held: case Act::Air: case Act::Dizzy: case Act::Bye:
+        case Act::Cheer: case Act::Gasp:
+            return false;
+        default: return true;
+    }
+}
+
+void Brain::begin(const Step& step) {
+    const bool wasSeated = seated(act_.act), sharp = step.act == Act::Held || step.act == Act::PopUp;
+    from_ = pose_;
+    from_.lean = std::remainder(from_.lean, 2 * kPi);  // un tour complet ne se déroule pas à l'envers
+    blend_ = 0;
+    hop_ = wasSeated != seated(step.act) && !sharp && act_.act != Act::Held && act_.act != Act::Air;
+    blendFor_ = step.act == Act::Startle || sharp ? 0.1f : hop_ ? 0.42f : asleep() || step.act == Act::Nap || step.act == Act::Bed ? 0.6f : 0.24f;
+    act_ = step;
+    actStart_ = now_;
+    if (!seated(step.act)) lastStand_ = now_;
+    if (step.act != Act::PopUp && step.act != Act::Bye) sunk_ = 0;
+    if (step.act == Act::Walk || step.act == Act::Run) facing_ = step.to < x_ ? -1.f : 1.f;
+    if (step.act == Act::PopUp) x_ = world_.home, height_ = 0, sunk_ = 150;
+    if (step.act == Act::Bed || step.act == Act::Nap) blanketOff_ = -1;
+    say(step.say);
+}
+
+bool Brain::night() const { return world_.minute >= 21 * 60 + 30 || world_.minute < 6 * 60; }
+bool Brain::cold() const {
+    if (!world_.seasonal) return false;
+    if (world_.celsius < 900) return world_.celsius < 7;
+    return world_.month == 12 || world_.month <= 2 || ((world_.month == 3 || world_.month == 11) && night());
+}
+bool Brain::hot() const {
+    if (!world_.seasonal) return false;
+    if (world_.celsius < 900) return world_.celsius >= 27;
+    return (world_.month == 7 || world_.month == 8) && world_.minute > 11 * 60 && world_.minute < 18 * 60;
+}
+
+// Rien de prévu : de quoi a-t-il envie ?
+void Brain::choose() {
+    if (memory_.sulking) return then({Act::Sulk, 4});
+    if (roaming_) return chooseRoaming();
+    if (std::fabs(x_ - world_.home) > 30) return then({Act::Walk, 60, world_.home});  // sa place a changé
+    const bool lively = nature_ == Nature::Lively || now_ < coffeeUntil_, lazy = nature_ == Nature::Lazy && now_ >= coffeeUntil_;
+    const double alone = now_ - lastTouch_;
+    if (alone > (lazy ? kNapAfter * 0.6f : kNapAfter) && now_ >= coffeeUntil_) {
+        lastTouch_ = now_;
+        then({Act::Yawn, 2.2f});
+        then({cold() || night() ? Act::Bed : Act::Nap, kNapFor});
+        return then({Act::WakeUp, 2.6f});
+    }
+    const Mood feeling = mood();
+    // Un petit geste, puis un moment tranquille.
+    const float calm = lively ? between(4, 9) : lazy ? between(10, 22) : between(6, 14);
+    if (now_ - lastStand_ > (lively ? 35 : lazy ? 150 : 75) && chance(0.4f) && feeling != Mood::Sad) {
+        // Debout ! Il se dégourdit les jambes et revient s'asseoir.
+        then({Act::Stretch, 2.4f});
+        const float dice = random();
+        if (dice < 0.35f) {
+            const float there = std::clamp(world_.home + (chance(0.5f) ? -1.f : 1.f) * between(50, 130), world_.left + 50, world_.right - 50);
+            then({Act::Walk, 30, there});
+            then({Act::Stand, between(2, 5)});
+            then({Act::Walk, 30, world_.home});
+        } else if (dice < 0.6f && !lazy) {
+            then({Act::Ball, between(9, 16)});
+        } else if (dice < 0.8f && !lazy) {
+            then({Act::Dance, between(5, 8)});
+        } else {
+            then({Act::Stand, between(8, 20)});
+        }
+        return then({Act::Sit, calm});
+    }
+    if (now_ - lastBug_ > 1500 && chance(0.06f) && !night() && !cold() && world_.sky != Sky::Rain) {
+        lastBug_ = now_;
+        then({Act::Butterfly, 14, 0, Say::Butterfly});
+        return then({Act::Happy, 2});
+    }
+    const float dice = random();
+    if (feeling == Mood::Sad && dice < 0.6f) return then({Act::Sad, 5});
+    if (cold() && cosy_ < 0.5f && dice < 0.25f) return then({Act::Shiver, 2.6f});
+    if (hot() && dice < 0.2f) return then({Act::Hot, 3.5f});
+    if (night() && dice < 0.3f) return then({Act::Yawn, 2.2f});
+    if (dice < 0.16f) then({chance(0.5f) ? Act::Read : Act::Draw, between(18, 40)});
+    else if (dice < 0.24f && !lazy) then({Act::Juggle, between(8, 14)});
+    else if (dice < 0.34f) then({Act::Look, 3.2f});
+    else if (dice < 0.42f || (lazy && dice < 0.6f)) then({Act::Yawn, 2.2f});
+    else if (dice < 0.54f) then({Act::Hum, 5});
+    else if (dice < 0.6f && world_.minute > 6 * 60 && world_.minute < 11 * 60) then({Act::Drink, 6, float(Snack::Coffee)});
+    else if (dice < 0.84f) then({Act::Swing, between(5, 11)});
+    then({Act::Sit, calm});
+}
+
+// Personne devant l'ordinateur : la barre des tâches est à lui.
+void Brain::chooseRoaming() {
+    if (world_.idle > kBedtime || (nature_ == Nature::Lazy && world_.idle > kBedtime / 2)) {
+        then({Act::Yawn, 2.2f});
+        return then({Act::Bed, 1e9f});
+    }
+    const float from = world_.left + 60, to = std::max(from + 1, world_.right - 60);
+    const float reach = between(160, 620) * (chance(0.5f) ? -1.f : 1.f);
+    float there = x_ + reach;
+    if (there < from || there > to) there = x_ - reach;
+    then({Act::Walk, 60, std::clamp(there, from, to)});
+    const float dice = random();
+    if (!found_ && dice < 0.14f) {
+        found_ = true;
+        ++memory_.treasures;
+        then({Act::Find, 3});
+    } else if (dice < 0.3f) then({Act::Look, 3.2f});
+    else if (dice < 0.42f && nature_ != Nature::Lazy) then({Act::Dance, 5});
+    else if (dice < 0.55f) then({Act::Ball, 9});
+    else if (dice < 0.75f) then({Act::Swing, between(5, 10)});
+    else if (dice < 0.85f && memory_.level() >= 4) then({Act::Flip, 1.3f});
+    else then({Act::Stand, between(1, 4)});
+}
+
+// ————— Ce qui se passe autour —————
+
+void Brain::watchWorld() {
+    const Act a = act_.act;
+    const bool busy = held_ || a == Act::Air || a == Act::Dizzy || a == Act::PopUp || a == Act::Bye || a == Act::Faint;
+    if (busy) return;
+    if (!roaming_ && world_.idle > kAway && !memory_.sulking) {
+        roaming_ = true;
+        found_ = false;
+        now({{Act::Look, 3.2f}, {Act::Stretch, 2.2f}});
+        return;
+    }
+    if (roaming_ && world_.idle < 2) {
+        // Il se sauve avant d'être vu, et reprend sa place comme si de rien n'était.
+        roaming_ = false;
+        lastTouch_ = now_;
+        const bool near = std::fabs(x_ - world_.home) < 90;
+        const float edge = x_ - world_.left < world_.right - x_ ? world_.left - kOffscreen : world_.right + kOffscreen;
+        if (near) now({{Act::Startle, 0.7f, 0, Say::Startled}, {Act::Wave, 1.8f, 0, Say::Hello}});
+        else now({{Act::Gasp, 0.45f}, {Act::Run, 8, edge}, {Act::PopUp, 2}});
+        if (found_) then({Act::Show, 3.4f, 0, Say::Treasure}), feel(0.3f);
+        else if (!near) then({Act::Wave, 2, 0, Say::Caught});
+        return;
+    }
+    if (roaming_ || asleep() || memory_.sulking) return;
+    const bool calm = a == Act::Sit || a == Act::Swing || a == Act::Hum || a == Act::Look || a == Act::Stand;
+    if (!calm) return;
+    if (world_.battery >= 0 && !world_.charging && world_.battery <= 20 && now_ - lastBattery_ > 600) {
+        lastBattery_ = now_;
+        lowTold_ = true;
+        now({{Act::Battery, 7, 0, world_.battery <= 10 ? Say::BatteryEmpty : Say::BatteryLow}});
+    } else if (lowTold_ && world_.charging) {
+        lowTold_ = false;
+        lastBattery_ = -9999;
+        now({{Act::Relief, 2.4f, 0, Say::Charging}});
+    } else if (world_.seasonal && now_ - lastSky_ > 3 * 3600 && now_ - born_ > 20 && (world_.sky == Sky::Rain || world_.sky == Sky::Snow || hot())) {
+        lastSky_ = now_;
+        if (world_.sky == Sky::Snow) now({{Act::Happy, 2.4f, 0, Say::Snow}});
+        else if (world_.sky == Sky::Rain) now({{Act::Look, 3, 0, Say::Rain}});
+        else now({{Act::Hot, 4, 0, Say::Hot}});
+    }
+}
+
+// Ce qu'il met : la fête du jour, le temps qu'il fait, l'heure, puis le cadeau d'amitié.
+void Brain::dress() {
+    Wear w;
+    const auto item = [](std::string_view name, std::uint32_t main, std::uint32_t second) { return Item{key(name), rgb(main), rgb(second)}; };
+    switch (memory_.gift) {
+        case 2: w.neck = item("bowtie", 0xe5243b, 0xffc933); break;
+        case 3: w.glasses = item("starglasses", 0xff6f91, 0xffc933); break;
+        case 4: w.back = item("cape", 0x7a4dff, 0xffc933); break;
+        case 5: w.hat = item("crown", 0xffc933, 0xe5243b); break;
+        default: break;
+    }
+    if (world_.seasonal) {
+        const int date = dateOf(world_);
+        const bool day = world_.minute > 9 * 60 && world_.minute < 18 * 60;
+        const bool rain = world_.sky == Sky::Rain, known = world_.celsius < 900;
+        if (cold() || world_.sky == Sky::Snow) {
+            w.hat = item("tuque", 0xe5243b, 0xfff3c9);
+            w.neck = item("scarf", 0xe5243b, 0xfff3c9);
+            if (known && world_.celsius < -8) w.top = item("puffer", 0x3f7de0, 0xffc933);
+        } else if (rain) {
+            w.top = item("raincoat", 0xffc933, 0x2c2a35);
+        } else if (day && (known ? world_.celsius > 19 && world_.sky == Sky::Clear : world_.month >= 6 && world_.month <= 8)) {
+            w.glasses = item("sunglasses", 0x2c2a35, 0x2c2a35);
+            if (hot()) w.hat = item("straw", 0xf3d489, 0xe5243b);
+        }
+        if (date >= 1210 && date <= 1226) w.hat = item("santa", 0xe5243b, 0xffffff);
+        if (date == 1231 || date == 101) w.hat = item("party", 0x7a4dff, 0xffc933);
+        if (date >= 1025 && date <= 1031) w.hat = item("pumpkin", 0xff8a1f, 0x3f8f45);
+        if (date == 214) w.glasses = item("heartglasses", 0xff6f91, 0xffffff);
+        if (night() && date != 1231 && date != 101) w.hat = item("nightcap", 0x6f8fe0, 0xfff3c9), w.glasses = {};
+    }
+    wear_ = w;
+}
+
+// ————— Gestes de l'utilisateur —————
+
+void Brain::hover(float x) {
+    if (now_ - hoverAt_ > 0.5) hoverTurns_ = hoverWay_ = 0, hoverTurn_ = x;
+    hoverAt_ = now_;
+    const float travelled = x - hoverTurn_;
+    if (hoverWay_ && travelled * float(hoverWay_) > 0) hoverTurn_ = x;
+    else if (std::fabs(travelled) >= kStroke) {
+        hoverWay_ = travelled > 0 ? 1 : -1;
+        hoverTurn_ = x;
+        ++hoverTurns_;
+    }
+    if (hoverTurns_ < 4) return;
+    hoverTurns_ = 0;
+    // Une caresse !
+    if (act_.act == Act::Bye || act_.act == Act::PopUp || act_.act == Act::Air || act_.act == Act::Run || act_.act == Act::Butterfly) return;
+    lastTouch_ = now_;
+    if (asleep()) {
+        if (now_ - petAt_ > 8) say(Say::PettedAsleep);
+        petAt_ = now_;
+        return;
+    }
+    if (act_.act == Act::Petted) {
+        actStart_ = std::max(actStart_, now_ - 1.2);  // tant qu'on continue, il en profite
+        return;
+    }
+    const bool sulked = memory_.sulking || memory_.anger > 0.4f;
+    memory_.sulking = false;
+    taps_ = 0;
+    feel(0.25f, -0.6f);
+    now({{Act::Petted, 2.8f, 0, sulked ? Say::Forgiven : Say::Petted}});
+    if (now_ - lastPet_ > 45) befriend(1), lastPet_ = now_;
+}
+
+void Brain::press(float x, float y) {
+    if (act_.act == Act::Bye || gone_) return;
+    pressed_ = true;
+    pressX_ = cursorX_ = x, pressY_ = cursorY_ = y;
+    gripX_ = x - x_, gripY_ = y + height_;
+    hoverTurns_ = 0;
+}
+
+void Brain::move(float x, float y) {
+    if (!pressed_) return hover(x);
+    cursorX_ = x, cursorY_ = y;
+    if (!held_ && !pulling_ && std::hypot(x - pressX_, y - pressY_) > kDrag) {
+        if (pose_.blanket > 0.5f) {
+            pulling_ = true;
+        } else if (act_.act != Act::PopUp) {
+            held_ = true;
+            roaming_ = false;
+            memory_.sulking = false;
+            lastTouch_ = now_;
+            speedX_ = speedY_ = 0;
+            now({{Act::Held, 1e9f}});
+        }
+    }
+    if (pulling_ && pull_ < 1) {
+        pull_ = clamp01((std::hypot(x - pressX_, y - pressY_) - kDrag) / 45);
+        if (pull_ >= 1) blanketGone();
+    }
+}
+
+void Brain::release() {
+    if (!pressed_) return;
+    pressed_ = false;
+    if (pulling_) {
+        pulling_ = false;
+        pull_ = 0;
+    } else if (held_) {
+        held_ = false;
+        const float speed = std::hypot(speedX_, speedY_);
+        thrown_ = speed > 650;
+        bounces_ = 0, impact_ = 0;
+        now({{Act::Air, 1e9f, 0, thrown_ && chance(0.6f) ? Say::Wheee : Say::None}});
+    } else {
+        tap();
+    }
+}
+
+void Brain::tap() {
+    const Act a = act_.act;
+    if (a == Act::PopUp || a == Act::Air || a == Act::Dizzy) return;
+    lastTouch_ = now_;
+    if (a == Act::HighFive) {
+        feel(0.3f, -0.3f);
+        now({{Act::Cheer, 1.8f, 0, Say::HighFiveYes}});
+        return befriend(2);
+    }
+    if (a == Act::Butterfly) {
+        feel(-0.3f);
+        return now({{Act::Sad, 3.5f, 0, Say::ButterflyGone}});
+    }
+    if (asleep()) {
+        roaming_ = false;
+        feel(-0.1f, 0.25f);
+        now({{Act::Startle, 0.7f}, {Act::Annoyed, 2, 0, Say::Grumpy}});
+        if (std::fabs(x_ - world_.home) > 30) then({Act::Walk, 60, world_.home});
+        return;
+    }
+    if (memory_.sulking) {
+        actStart_ = now_;  // il se retourne de plus belle
+        return say(Say::Sulking, now_ - lastTalk_ > 3 ? 1.f : 0.f);
+    }
+    if (now_ - firstTap_ > 3) firstTap_ = now_, taps_ = 0;
+    ++taps_;
+    const float patience = 1 - 0.1f * float(memory_.level());  // un ami se vexe moins vite
+    feel(-0.06f, 0.16f * patience);
+    if (taps_ >= 3 || memory_.anger >= 0.95f) {
+        taps_ = 0;
+        befriend(-0.5f);
+        memory_.anger = 0.9f;
+        memory_.sulking = true;
+        sulkSince_ = now_;
+        if (nature_ == Nature::Drama) return now({{Act::Faint, 4.5f, 0, Say::Faint}, {Act::Sulk, 4, 0, Say::Sulking}});
+        return now({{Act::Annoyed, 0.9f}, {Act::Sulk, 4, 0, Say::Sulking}});
+    }
+    if (nature_ == Nature::Shy) return now({{Act::Shy, 2.6f, 0, taps_ == 1 ? Say::Ouch : Say::Stop}});
+    now({{Act::Annoyed, 1.9f, 0, taps_ == 1 ? Say::Ouch : Say::Stop}});
+}
+
+void Brain::blanketGone() {
+    ++blanketPulls_;
+    pull_ = 1;
+    cosy_ = 0;
+    blanketOff_ = now_;
+    lastTouch_ = now_;
+    roaming_ = false;
+    feel(-0.12f, 0.2f);
+    if (blanketPulls_ >= 3) {
+        blanketPulls_ = 0;
+        memory_.sulking = true;
+        memory_.anger = 0.9f;
+        sulkSince_ = now_;
+        return now({{Act::Annoyed, 1.4f, 0, Say::BlanketAgain}, {Act::Sulk, 4}});
+    }
+    now({{Act::Startle, 0.5f}, {Act::Annoyed, 1.8f, 0, blanketPulls_ > 1 ? Say::BlanketAgain : Say::Blanket}, {Act::Shiver, 4.5f, 0, chance(0.5f) ? Say::Cold : Say::None}});
+}
+
+void Brain::land(float speed) {
+    lastTouch_ = now_;
+    const bool rough = impact_ > 900 || thrown_;
+    const float half = 40;
+    x_ = std::clamp(x_, world_.left + half, world_.right - half);
+    if (rough) {
+        feel(-0.05f, 0.12f);
+        now({{Act::Dizzy, 2.8f, 0, Say::Dizzy}, {Act::Grumble, 1.8f}});
+        // Lancé, il revient à sa place ; posé de haut, il s'installe là.
+        if (thrown_ && std::fabs(x_ - world_.home) > 30) then({Act::Walk, 60, world_.home});
+    } else {
+        now({{Act::Happy, 1.6f, 0, chance(0.35f) ? Say::LandedSoft : Say::None}});
+    }
+    if (!thrown_) moved_ = true, world_.home = x_;
+    thrown_ = false;
+    (void)speed;
+}
+
+void Brain::feed(Snack snack) {
+    if (act_.act == Act::Bye || held_ || act_.act == Act::Air) return;
+    roaming_ = false;
+    lastTouch_ = now_;
+    if (now_ - lastSnack_ > 240) snacks_ = 0;
+    if (snacks_ >= 4) return now({{Act::Refuse, 2.4f, 0, Say::Full}});
+    ++snacks_;
+    lastSnack_ = now_;
+    const bool loved = snack == favourite(), hated = Snack((unsigned(favourite()) + 3) % unsigned(Snack::Count)) == snack;
+    const bool sulked = memory_.sulking;
+    memory_.sulking = false;
+    feel(loved ? 0.45f : hated ? -0.05f : 0.25f, -0.5f);
+    now({{snack == Snack::Coffee ? Act::Drink : Act::Eat, 4, float(snack), sulked ? Say::Forgiven : Say::None}});
+    if (snack == Snack::Coffee) {
+        coffeeUntil_ = now_ + 600;
+        then({Act::Dance, 4, 0, Say::Coffee});
+    } else if (hated) then({Act::Refuse, 2, 1, Say::Yuck});
+    else then({Act::Happy, 2.2f, loved ? 1.f : 0.f, loved ? Say::Favourite : Say::Yum});
+    if (snack == Snack::IceCream && cold()) then({Act::Shiver, 2.5f, 0, Say::Cold});
+    befriend(loved ? 4.f : 2.f);
+}
+
+void Brain::wearGift(int level) {
+    memory_.gift = level >= 2 && level <= memory_.level() ? level : 0;
+    dress();
+    if (memory_.gift && !asleep() && !memory_.sulking) now({{Act::Show, 2.2f, 1, Say::Gift}});
+}
+
+void Brain::ask(Ask what) {
+    if (act_.act == Act::Bye || held_ || act_.act == Act::Air || !started_) return;
+    roaming_ = false;
+    lastTouch_ = now_;
+    const bool upset = memory_.sulking;
+    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold) {
+        actStart_ = now_;
+        return say(Say::Sulking);
+    }
+    switch (what) {
+        case Ask::Hug:
+            memory_.sulking = false;
+            feel(0.35f, -0.8f);
+            now({{Act::Hug, 3.4f, 0, upset ? Say::Forgiven : Say::Hug}});
+            befriend(1.5f);
+            break;
+        case Ask::Compliment:
+            feel(0.3f, -0.2f);
+            now({{Act::Shy, 3, 1, Say::Compliment}, {Act::Happy, 1.8f}});
+            befriend(1);
+            break;
+        case Ask::Console:
+            memory_.sulking = false;
+            memory_.spirits = std::max(memory_.spirits, 0.1f);
+            feel(0.2f, -1);
+            now({{Act::Petted, 2.6f, 0, upset ? Say::Forgiven : Say::Consoled}});
+            befriend(1);
+            break;
+        case Ask::Scold:
+            memory_.sulking = false;
+            feel(-0.65f, -0.2f);
+            befriend(-1);
+            if (nature_ == Nature::Drama) now({{Act::Faint, 4, 0, Say::Faint}, {Act::Scolded, 4}});
+            else now({{Act::Scolded, 4.5f, 0, Say::Scolded}});
+            break;
+        case Ask::Ball: now({{Act::Ball, 10, 0, Say::Play}}), feel(0.2f), befriend(1); break;
+        case Ask::Dance: now({{Act::Dance, 7, 0, Say::Dance}}), feel(0.2f), befriend(1); break;
+        case Ask::Juggle: now({{Act::Juggle, 9}}), feel(0.1f), befriend(1); break;
+        case Ask::Read: now({{Act::Read, 30}}); break;
+        case Ask::Draw: now({{Act::Draw, 12}, {Act::Show, 3, 2, Say::Drawing}}), befriend(1); break;
+        case Ask::HighFive: now({{Act::HighFive, 6, 0, Say::HighFive}, {Act::Refuse, 1.8f, 0, Say::HighFiveMissed}}); break;
+        case Ask::Flip: now({{Act::Flip, 1.3f, 0, Say::Flip}, {Act::Cheer, 1.4f}}), befriend(1); break;
+        case Ask::Nap: now({{Act::Yawn, 2.2f}, {Act::Bed, 120}, {Act::WakeUp, 2.6f, 0, Say::WakeUp}}); break;
+        case Ask::Wake:
+            if (asleep()) now({{Act::WakeUp, 2.6f, 0, Say::WakeUp}});
+            break;
+        case Ask::Blanket:
+            if (pose_.blanket > 0.4f) blanketGone(), pull_ = 0;
+            break;
+        case Ask::Hello: now({{Act::Wave, 2.2f, 0, Say::Hello}}); break;
+    }
+    if (std::fabs(x_ - world_.home) > 30) then({Act::Walk, 60, world_.home});
+}
+
+void Brain::leave() {
+    if (act_.act != Act::Bye) now({{Act::Bye, 2.6f, 0, Say::Bye}});
+}
+
+// ————— Le temps passe —————
+
+void Brain::update(const World& world) {
+    const float home = world_.home;
+    const bool keepHome = moved_;
+    world_ = world;
+    if (keepHome) world_.home = home;  // pas encore transmis à l'extérieur
+    step_ = std::clamp(float(world.now - now_), 0.f, 0.1f);
+    const bool jumped = world.now - now_ > 5;  // l'ordinateur sortait de veille
+    now_ = world.now;
+    if (gone_ || !started_) return;
+    if (jumped) actStart_ = now_, lastTouch_ = now_;
+
+    // Les humeurs s'usent en quelques minutes.
+    memory_.anger = std::max(0.f, memory_.anger - step_ / 240);
+    memory_.spirits *= 1 - step_ / (memory_.spirits < 0 ? 400.f : 1200.f);
+    if (memory_.sulking && now_ - sulkSince_ > 600) memory_.sulking = false;
+    if (memory_.sulking && memory_.anger < 0.5f) memory_.anger = 0.5f;
+
+    dress();
+    watchWorld();
+
+    const float t = float(now_ - actStart_);
+    const bool travelling = act_.act == Act::Walk || act_.act == Act::Run;
+    if (travelling) {
+        const float run = std::max(900.f, std::fabs(act_.to - lastX_) / 1.2f);
+        const float speed = act_.act == Act::Run ? run * ease(t, -0.05f, 0.35f) : nature_ == Nature::Lively ? 62.f : nature_ == Nature::Lazy ? 34.f : 48.f;
+        const float left = act_.to - x_, pace = std::min(std::fabs(left), speed * step_);
+        x_ += left < 0 ? -pace : pace;
+        gait_ += pace / (act_.act == Act::Run ? 60.f : 24.f);
+        if (std::fabs(act_.to - x_) < 0.5f) next();
+    } else if (act_.act == Act::Held) {
+        // Il pend à la souris, avec un peu de retard.
+        const float k = 1 - std::exp(-step_ * 22), px = x_, ph = height_;
+        x_ += (cursorX_ - gripX_ - x_) * k;
+        height_ += (std::max(0.f, gripY_ - cursorY_) - height_) * k;
+        if (step_ > 0) {
+            const float s = 1 - std::exp(-step_ * 16);
+            speedX_ += ((x_ - px) / step_ - speedX_) * s, speedY_ += ((height_ - ph) / step_ - speedY_) * s;
+        }
+    } else if (act_.act == Act::Air) {
+        speedY_ -= kGravity * step_;
+        x_ += speedX_ * step_, height_ += speedY_ * step_;
+        spin_ += speedX_ * step_ * 0.006f;
+        const float wall = 38;
+        if ((x_ < world_.left + wall && speedX_ < 0) || (x_ > world_.right - wall && speedX_ > 0)) {
+            x_ = std::clamp(x_, world_.left + wall, world_.right - wall);
+            impact_ = std::max(impact_, std::fabs(speedX_));
+            speedX_ *= -0.55f;
+        }
+        if (height_ <= 0 && speedY_ < 0) {
+            height_ = 0;
+            impact_ = std::max(impact_, -speedY_);
+            if (-speedY_ > 260 && bounces_ < 4) {
+                ++bounces_;
+                speedY_ *= -0.45f, speedX_ *= 0.65f;
+            } else {
+                spin_ = 0;
+                land(-speedY_);
+            }
+        }
+    } else if (t >= act_.seconds) {
+        if (act_.act == Act::Bye) {
+            gone_ = true;
+            return;
+        }
+        next();
+    }
+    if (act_.act != Act::Air) spin_ = 0;
+    if (act_.act != Act::Run && act_.act != Act::Held) x_ = std::clamp(x_, world_.left + 30, std::max(world_.left + 30, world_.right - 30));
+    if (act_.act != Act::Held && act_.act != Act::Air) height_ = 0;
+
+    // La couverture sur les épaules : les soirs froids, tant qu'on la lui laisse.
+    const bool wants = cold() && night() && !roaming_ && seated(act_.act) && act_.act != Act::Startle && act_.act != Act::Annoyed && act_.act != Act::Shiver &&
+                       act_.act != Act::Sulk && !(blanketOff_ > 0 && now_ - blanketOff_ < 12) && now_ - born_ > 8;
+    cosy_ += ((wants ? 1.f : 0.f) - cosy_) * (1 - std::exp(-step_ * 4));
+
+    // Vitesse lissée : ce qui pend traîne derrière.
+    if (step_ > 0) sway_ += (std::clamp(-(x_ - lastX_) / step_ * 0.045f, -26.f, 26.f) - sway_) * (1 - std::exp(-step_ * 9));
+    lastX_ = x_;
+
+    Pose target = play(float(now_ - actStart_));
+    breathe(target, float(now_ - born_));
+    blend_ = std::min(1.f, blend_ + step_ / blendFor_);
+    pose_ = mix(from_, target, ease(blend_, 0, 1));
+    if (hop_ && blend_ < 1) {
+        const float up = std::sin(blend_ * kPi);
+        pose_.y -= up * 13;
+        pose_.squash *= 1 + 0.1f * std::sin(blend_ * kPi * 2);
+    }
+    if (pull_ > 0 && pulling_ && pull_ < 1) pose_.blanket *= 1 - pull_ * 0.8f;
+}
+
+// Ce qui ne s'arrête jamais : respirer, cligner des yeux, suivre la souris, l'humeur sur le visage.
+void Brain::breathe(Pose& p, float t) {
+    const Act a = act_.act;
+    p.sway += sway_ + wave(t, 1.1f) * 0.7f;
+    if (a == Act::Held || a == Act::Air) return;
+    const float breath = wave(t, asleep() ? 1.5f : 2.1f);
+    p.torso *= 1 + breath * 0.016f;
+    p.headY -= breath * 0.5f;
+
+    if (now_ > nextBlink_ + 0.16) nextBlink_ = now_ + (chance(0.2f) ? 0.12 : double(between(1.8f, 5.5f)));
+    else if (now_ > nextBlink_) p.open = std::min(p.open, 0.05f);
+
+    // Le regard suit la souris, et la tête s'y met si elle est loin sur le côté.
+    const bool follows = world_.cursor && !asleep() && (seated(a) || a == Act::Stand || a == Act::HighFive) && a != Act::Read && a != Act::Draw && a != Act::Juggle &&
+                         a != Act::Sulk && a != Act::Look && a != Act::Butterfly && a != Act::Scolded && a != Act::Shy;
+    const float k = 1 - std::exp(-step_ * 9);
+    float gx = 0, gy = 0, gt = 0;
+    if (follows) {
+        const float dx = world_.cursorX - x_, dy = world_.cursorY - (p.hip - 58), far = std::hypot(dx, dy);
+        if (far > 20) {
+            gx = dx / (far + 60), gy = dy / (far + 60);
+            gt = std::clamp(dx / 700, -1.f, 1.f) * 0.5f;
+        }
+    }
+    gazeX_ += (gx - gazeX_) * k, gazeY_ += (gy - gazeY_) * k, gazeTurn_ += (gt - gazeTurn_) * k * 0.6f;
+    p.lookX = std::clamp(p.lookX + gazeX_, -1.f, 1.f), p.lookY = std::clamp(p.lookY + gazeY_, -1.f, 1.f);
+    p.turn = std::clamp(p.turn + gazeTurn_, -1.f, 1.f);
+
+    // L'humeur reste sur le visage, même quand il fait autre chose.
+    if (p.brow == 0 && p.joy == 0 && !asleep()) {
+        const Mood m = mood();
+        if (m == Mood::Angry) p.brow = 0.45f, p.mouth = p.mouth == Mouth::Smile ? Mouth::Flat : p.mouth;
+        if (m == Mood::Sad) p.brow = -0.55f, p.mouth = p.mouth == Mouth::Smile ? Mouth::Sad : p.mouth;
+        if (m == Mood::Happy) p.blush = std::max(p.blush, 0.3f);
+    }
+    if (a != Act::Bed) p.blanket = std::max(p.blanket, cosy_);
+    if (!roaming_ && world_.seasonal && a != Act::Run && a != Act::PopUp) {
+        if (world_.sky == Sky::Snow) p.fx[FxSnow] = 1;
+        if (world_.sky == Sky::Rain) p.fx[FxRain] = 0.9f;
+        if (cold() && world_.celsius < 0 && !asleep()) p.fx[FxBreath] = std::max(p.fx[FxBreath], 0.7f);
+    }
+}
+
+// Une pose pour chaque geste, `t` secondes après son début.
+Pose Brain::play(float t) {
+    const Act a = act_.act;
+    Pose p = seated(a) ? sitting() : standing();
+    const float life = act_.seconds;
+    const float in = ease(t, 0, 0.3f), out = 1 - ease(t, life - 0.3f, life), on = std::min(in, out);
+    p.hold = Hold::Own;
+    switch (a) {
+        case Act::Sit: {
+            p.feet[0].y += wave(t, 1.3f) * 0.8f, p.feet[1].y -= wave(t, 1.3f) * 0.8f;
+            break;
+        }
+        case Act::Swing: {
+            // Il balance les jambes.
+            for (int i = 0; i < 2; ++i) {
+                const float s = std::sin(t * 4.6f + float(i) * kPi) * on;
+                p.feet[i].y -= std::max(0.f, s) * 7;
+                p.feet[i].x += s * 2.4f;
+            }
+            p.tilt = wave(t, 2.3f) * 0.05f * on;
+            p.hands[0].x -= 4 * on, p.hands[1].x += 4 * on;
+            p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Look: {
+            const float side = pulse(t, 0.1f, 0.5f, 1.2f, 1.6f) * -1 + pulse(t, 1.6f, 2, 2.7f, 3.1f);
+            p.turn = side * 0.75f, p.lookX = side, p.tilt = side * 0.05f;
+            break;
+        }
+        case Act::Yawn: {
+            const float k = pulse(t, 0.1f, 0.7f, 1.5f, 2.1f);
+            p.hands[1] = {19 - 11 * k, 22 - 32 * k}, p.hands[0] = {-17 - 10 * k, 22 - 34 * k};
+            p.headY = -3 * k, p.tilt = -0.08f * k, p.torso = 1 + 0.07f * k;
+            p.open = 1 - k;
+            p.mouth = k > 0.35f ? Mouth::Yawn : Mouth::Smile;
+            p.hold = Hold::Nothing;
+            if (t > 1.5f) p.fx[FxTears] = 0;
+            break;
+        }
+        case Act::Hum: {
+            p.tilt = wave(t, 4.2f) * 0.11f * on, p.headX = wave(t, 4.2f) * 1.6f * on;
+            p.joy = on, p.fx[FxNotes] = on;
+            p.feet[0].y -= std::max(0.f, wave(t, 8.4f)) * 4 * on;
+            break;
+        }
+        case Act::Wave: {
+            const float k = on;
+            p.hands[1] = {19 + 17 * k + wave(t, 13) * 5 * k, 22 - 42 * k};
+            p.tilt = 0.09f * k, p.mouth = Mouth::Happy, p.hold = Hold::Nothing;
+            p.blush = nature_ == Nature::Shy ? 0.8f : 0;
+            break;
+        }
+        case Act::Annoyed: {
+            const float shake = std::exp(-t * 2.4f) * wave(t, 42);
+            p.brow = on, p.puff = on, p.mouth = Mouth::Grump, p.fx[FxAnger] = on, p.x = shake * 3;
+            p.squash = 1 + 0.12f * std::exp(-t * 9) * std::cos(t * 30);
+            p.hands[0] = {-13, 15}, p.hands[1] = {13, 15}, p.hold = Hold::Nothing;
+            p.feet[0].y -= std::max(0.f, wave(t, 16)) * 5 * on, p.feet[1].y -= std::max(0.f, -wave(t, 16)) * 5 * on;
+            if (nature_ == Nature::Lazy) p.open = 0.45f;
+            break;
+        }
+        case Act::Sulk: {
+            // Bras croisés, il regarde ailleurs.
+            const float away = world_.cursor && world_.cursorX > x_ ? -1.f : 1.f;
+            p.turn = away * 0.85f, p.brow = 0.8f, p.puff = 0.9f, p.mouth = Mouth::Grump;
+            p.hands[0] = {8, 13}, p.hands[1] = {-8, 15}, p.hold = Hold::Nothing;
+            p.open = 0.5f, p.headY = 1.5f, p.fx[FxAnger] = pulse(std::fmod(t, 4), 0.2f, 0.5f, 1.6f, 2);
+            break;
+        }
+        case Act::Petted: {
+            p.joy = on, p.blush = on, p.mouth = Mouth::Happy, p.fx[FxHearts] = on;
+            p.tilt = wave(t, 6) * 0.07f * on, p.headX = wave(t, 6) * 2 * on, p.headY = 2;
+            for (int i = 0; i < 2; ++i) p.feet[i].y -= std::max(0.f, std::sin(t * 9 + float(i) * kPi)) * 5 * on;
+            break;
+        }
+        case Act::Hug: {
+            const float squeeze = ease(t, 0.5f, 0.9f);
+            p.hands[0] = {-28 + 24 * squeeze, 4 + 8 * squeeze}, p.hands[1] = {28 - 24 * squeeze, 4 + 10 * squeeze};
+            p.joy = on, p.blush = on, p.mouth = Mouth::Happy, p.fx[FxHearts] = squeeze * out, p.hold = Hold::Nothing;
+            p.squash = 1 - 0.05f * squeeze * (1 + wave(t, 5)) * out, p.tilt = 0.1f * wave(t, 2.6f) * out;
+            break;
+        }
+        case Act::Shy: {
+            // Il se cache derrière ses mains ; il jette un œil entre ses doigts.
+            const float peek = act_.to > 0 ? 1 : pulse(t, life * 0.55f, life * 0.62f, life * 0.85f, life * 0.95f);
+            p.blush = on, p.brow = -0.3f * on, p.mouth = Mouth::Wavy, p.hold = Hold::Nothing;
+            p.hands[0] = {-11 - 4 * peek, -22 + 12 * peek + 20 * (1 - on)}, p.hands[1] = {11 + 4 * peek, -22 + 12 * peek + 20 * (1 - on)};
+            p.headY = 3 * on, p.tilt = 0.08f * on, p.lookX = 0.7f * on, p.lookY = 0.5f * on;
+            for (int i = 0; i < 2; ++i) p.feet[i].x *= 1 - 0.35f * on;
+            break;
+        }
+        case Act::Sad:
+        case Act::Scolded: {
+            p.brow = -on, p.mouth = Mouth::Sad, p.headY = 4 * on, p.tilt = 0.06f * wave(t, 1.3f) * on, p.lookY = 0.8f * on;
+            p.torso = 1 - 0.07f * on, p.fx[FxCloud] = a == Act::Sad ? on : 0;
+            p.fx[FxTears] = a == Act::Scolded || nature_ == Nature::Drama ? pulse(t, 0.8f, 1.2f, life - 1, life - 0.5f) : 0;
+            p.hands[0] = {-10, 21}, p.hands[1] = {10, 21}, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Happy:
+        case Act::Relief: {
+            const float bounce = std::fabs(wave(t, 8)) * on;
+            p.joy = on, p.mouth = Mouth::Happy, p.y = -bounce * 5, p.hold = Hold::Nothing;
+            p.hands[0] = {-17 - 8 * on, 22 - 34 * on + bounce * 4}, p.hands[1] = {17 + 8 * on, 22 - 34 * on + bounce * 4};
+            p.fx[act_.to > 0 ? FxHearts : a == Act::Relief ? FxBolt : FxSparkle] = on;
+            break;
+        }
+        case Act::Cheer: {
+            const float cycle = std::fmod(t, 0.6f) / 0.6f, jump = std::sin(cycle * kPi);
+            p.y = -jump * 20 * out, p.squash = 1 + 0.1f * (jump - 0.5f), p.joy = on, p.mouth = Mouth::Happy, p.hold = Hold::Nothing;
+            p.hands[0] = {-25, -16}, p.hands[1] = {25, -16}, p.fx[FxSparkle] = on, p.fx[FxHearts] = on;
+            p.feet[0].x -= jump * 4, p.feet[1].x += jump * 4;
+            break;
+        }
+        case Act::Eat: {
+            const Hold food[] = {Hold::Cookie, Hold::Mug, Hold::Apple, Hold::Melon, Hold::IceCream, Hold::Candy};
+            const float bite = std::fabs(wave(t, 5)) * on;
+            p.hold = t < life - 0.5f ? food[std::clamp(int(act_.to), 0, 5)] : Hold::Nothing;
+            p.hands[1] = {17 - 5 * on, 22 - 28 * on + bite * 3}, p.hands[0] = {-14, 18};
+            p.mouth = wave(t, 11) > 0 ? Mouth::Chew : Mouth::Smile, p.fx[FxCrumbs] = pulse(t, 0.4f, 0.7f, life - 0.7f, life - 0.3f);
+            p.joy = pulse(t, 1, 1.4f, life - 1, life - 0.5f), p.puff = 0.25f * on;
+            break;
+        }
+        case Act::Drink: {
+            const float sip = pulse(std::fmod(t, 3), 0.5f, 0.9f, 1.8f, 2.2f) * on;
+            p.hold = Hold::Mug, p.hands[1] = {15 - 5 * sip, 17 - 21 * sip}, p.hands[0] = {-10 + 6 * sip, 17 - 20 * sip};
+            p.open = 1 - 0.9f * sip, p.mouth = sip > 0.4f ? Mouth::Oh : Mouth::Smile, p.tilt = -0.07f * sip, p.fx[FxBreath] = on * (1 - sip);
+            break;
+        }
+        case Act::Refuse: {
+            p.mouth = act_.to > 0 ? Mouth::Tongue : Mouth::Wavy, p.brow = -0.3f * on, p.tilt = wave(t, 9) * 0.09f * on;
+            p.hands[0] = {-7, 20}, p.hands[1] = {7, 20}, p.fx[FxSweat] = on, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Read: {
+            p.hold = Hold::Book, p.hands[0] = {-14, 15}, p.hands[1] = {14, 15}, p.headY = 2;
+            p.lookY = 0.85f, p.lookX = std::fmod(t, 2.2f) / 1.1f - 1;
+            if (std::fmod(t, 9) > 8.4f) p.hands[1] = {4, 9};  // il tourne la page
+            break;
+        }
+        case Act::Draw: {
+            p.hold = Hold::Pad, p.hands[0] = {-15, 16}, p.hands[1] = {9 + wave(t, 7) * 6, 14 + wave(t, 11) * 3};
+            p.headY = 2, p.lookY = 0.8f, p.lookX = wave(t, 7) * 0.4f, p.tilt = 0.07f;
+            p.mouth = Mouth::Tongue;
+            break;
+        }
+        case Act::Juggle: {
+            p.hold = Hold::Juggle, p.lookY = -0.7f, p.lookX = wave(t, 5.6f) * 0.6f, p.mouth = Mouth::Oh;
+            p.hands[0] = {-22, 6 + wave(t, 11) * 5}, p.hands[1] = {22, 6 - wave(t, 11) * 5};
+            p.headY = -1;
+            break;
+        }
+        case Act::Ball: {
+            const float push = std::fabs(std::sin((t) * 5.2f));
+            p.hold = Hold::Ball, p.hands[1] = {27, 24 - push * 20}, p.hands[0] = {-22, 12}, p.lookX = 0.8f, p.lookY = 0.4f, p.turn = 0.4f;
+            p.y = -push * 2, p.mouth = Mouth::Happy;
+            break;
+        }
+        case Act::Battery: {
+            p.hold = Hold::Battery, p.hands[0] = {-15, 15}, p.hands[1] = {15, 15}, p.brow = -0.8f * on, p.mouth = Mouth::Wavy;
+            p.fx[FxSweat] = on, p.x = wave(t, 30) * 0.7f * on, p.lookY = 0.3f;
+            break;
+        }
+        case Act::Shiver: {
+            p.x = wave(t, 46) * 1.3f * on, p.hands[0] = {7, 12}, p.hands[1] = {-7, 14}, p.hold = Hold::Nothing;
+            p.mouth = Mouth::Wavy, p.brow = -0.5f * on, p.torso = 1 - 0.06f * on, p.fx[FxBreath] = on, p.headY = 3 * on;
+            break;
+        }
+        case Act::Hot: {
+            p.fx[FxSweat] = on, p.mouth = Mouth::Tongue, p.open = 0.55f, p.headY = 2, p.hold = Hold::Nothing;
+            p.hands[1] = {20 + wave(t, 15) * 7 * on, -4}, p.hands[0] = {-20, 23};  // il s'évente
+            break;
+        }
+        case Act::Startle:
+        case Act::Gasp: {
+            const float jump = std::sin(clamp01(t / 0.32f) * kPi);
+            p.y = -jump * 16, p.mouth = Mouth::Oh, p.fx[FxSurprise] = on, p.hold = Hold::Nothing;
+            p.hands[0] = {-25, -4}, p.hands[1] = {25, -4}, p.squash = 1 + 0.09f * jump, p.lookX = 0;
+            break;
+        }
+        case Act::Blanket: p.blanket = on; break;
+        case Act::Nap: {
+            // Assis, la tête qui tombe puis se redresse.
+            const float nod = ease(std::fmod(t, 4.4f), 0.4f, 3.6f) - ease(std::fmod(t, 4.4f), 3.7f, 4);
+            p.open = 0, p.mouth = Mouth::Sleep, p.headY = 2 + nod * 4, p.tilt = 0.07f + nod * 0.14f, p.headX = nod * 3, p.fx[FxZzz] = ease(t, 0.8f, 1.6f);
+            p.joy = now_ - petAt_ < 3 ? 1.f : 0.f;
+            p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Bed: {
+            p.lie = 1, p.blanket = 1, p.open = 0, p.mouth = Mouth::Sleep, p.hip = -14, p.headX = -36, p.headY = 18, p.tilt = -0.3f, p.torso = 0.7f;
+            p.feet[0] = {34, 0}, p.feet[1] = {42, 0}, p.hands[0] = {2, 22}, p.hands[1] = {10, 24}, p.hold = Hold::Nothing;
+            p.fx[FxZzz] = ease(t, 0.8f, 1.6f), p.joy = now_ - petAt_ < 3 ? 1.f : 0.f;
+            break;
+        }
+        case Act::WakeUp: {
+            // Il s'étire au réveil, un bras après l'autre.
+            const float k = pulse(t, 0.2f, 0.9f, 1.7f, 2.4f);
+            p.open = t < 0.5f ? 0 : t < 1.8f ? 0.3f : 1;
+            p.hands[0] = {-17 - 18 * k, 22 - 62 * k}, p.hands[1] = {17 + 17 * k, 22 - 52 * k}, p.torso = 1 + 0.16f * k, p.tilt = 0.12f * k;
+            p.mouth = k > 0.4f ? Mouth::Yawn : Mouth::Smile, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Stretch: {
+            const float k = pulse(t, 0.2f, 0.8f, 1.5f, 2.1f);
+            p.hands[0] = {-19 - 15 * k, 23 - 66 * k}, p.hands[1] = {19 + 15 * k, 23 - 66 * k}, p.torso = 1 + 0.18f * k, p.lean = wave(t, 3) * 0.1f * k;
+            p.open = 1 - 0.95f * k, p.mouth = k > 0.5f ? Mouth::Happy : Mouth::Smile, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Stand: {
+            p.lean = wave(t, 0.9f) * 0.02f;
+            if (std::fmod(t, 6) > 4) p.feet[1].y -= std::max(0.f, wave(t, 11)) * 4;  // il tape du pied
+            break;
+        }
+        case Act::Dance: {
+            const float beat = t * 7, side = std::sin(beat);
+            p.x = side * 6 * on, p.lean = side * 0.1f * on, p.y = -std::fabs(std::cos(beat)) * 5 * on, p.turn = std::sin(beat / 2) * 0.5f;
+            p.hands[0] = {-23, 4 + side * 17}, p.hands[1] = {23, 4 - side * 17}, p.feet[side > 0 ? 0 : 1].y -= std::fabs(side) * 7 * on;
+            p.joy = std::fmod(t, 3) > 1.6f ? 1.f : 0.f, p.mouth = Mouth::Happy, p.fx[FxNotes] = on, p.hold = Hold::Nothing, p.sway = -side * 7;
+            break;
+        }
+        case Act::HighFive: {
+            p.hands[1] = {35, -20 + wave(t, 3) * 2 + ease(t, 3, life) * 10}, p.mouth = Mouth::Happy, p.tilt = 0.08f, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Flip: {
+            const float k = clamp01((t - 0.3f) / 0.7f), crouch = pulse(t, 0, 0.2f, 0.25f, 0.35f) + pulse(t, 0.98f, 1.03f, 1.1f, 1.25f);
+            spinAround(p, -facing_ * k * 2 * kPi, 62);
+            p.y -= std::sin(k * kPi) * 62, p.squash = 1 - 0.18f * crouch, p.hold = Hold::Nothing;
+            p.hands[0] = {-15, -6 + 24 * crouch}, p.hands[1] = {15, -6 + 24 * crouch}, p.mouth = Mouth::Happy;
+            break;
+        }
+        case Act::Walk: {
+            const float s = std::sin(gait_ * kPi / 2);
+            for (int i = 0; i < 2; ++i) {
+                const float ph = gait_ * kPi / 2 + float(i) * kPi;
+                p.feet[i] = {std::cos(ph) * 13 * -facing_, -std::max(0.f, std::sin(ph)) * 7};
+                p.hands[i] = {std::cos(ph) * 15 * facing_ * (i ? 1.f : 1.f), 21 - std::fabs(std::cos(ph)) * 3};
+            }
+            p.turn = facing_ * 0.85f, p.y = -std::fabs(s) * 2.6f, p.lean = facing_ * 0.04f, p.tilt = s * 0.03f, p.mouth = Mouth::Smile, p.hold = Hold::Nothing;
+            if (world_.seasonal && world_.sky == Sky::Rain) p.hold = Hold::Umbrella, p.hands[1] = {15, 2};
+            break;
+        }
+        case Act::Run: {
+            for (int i = 0; i < 2; ++i) {
+                const float ph = gait_ * kPi / 2 + float(i) * kPi;
+                p.feet[i] = {std::cos(ph) * 24 * -facing_, -3 - std::max(0.f, std::sin(ph)) * 18};
+                p.hands[i] = {std::cos(ph) * 22 * facing_, 10 - std::sin(ph) * 9};
+            }
+            p.turn = facing_, p.lean = facing_ * 0.26f, p.y = -std::fabs(std::sin(gait_ * kPi / 2)) * 8, p.mouth = Mouth::Oh, p.brow = -0.5f;
+            p.fx[FxDust] = 1, p.fx[FxSweat] = 1, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Show: {
+            p.hands[1] = {24, -8 - std::fabs(wave(t, 5)) * 3}, p.hold = act_.to > 1.5f ? Hold::Pad : act_.to > 0.5f ? Hold::Nothing : Hold::Gem;
+            if (act_.to > 1.5f) p.hands[0] = {-13, 12}, p.hands[1] = {13, 12};
+            p.joy = pulse(t, 0.6f, 0.9f, life - 0.8f, life - 0.4f), p.mouth = Mouth::Happy, p.fx[FxSparkle] = on;
+            if (act_.to == 1) p.turn = wave(t, 3) * 0.6f, p.hands[0] = {-20, 8}, p.hands[1] = {20, 8};
+            break;
+        }
+        case Act::Find: {
+            const float bend = pulse(t, 0.2f, 0.6f, 1, 1.4f);
+            p.hip = -36 + 14 * bend, p.lean = facing_ * 0.22f * bend, p.turn = facing_ * 0.6f * bend, p.fx[FxSurprise] = pulse(t, 0, 0.15f, 0.4f, 0.6f);
+            p.hands[1] = {20, 22 + 8 * bend - 30 * ease(t, 1.2f, 1.7f)}, p.hold = t > 1 ? Hold::Gem : Hold::Nothing;
+            p.mouth = t > 1.2f ? Mouth::Happy : Mouth::Oh, p.fx[FxSparkle] = ease(t, 1.3f, 1.7f);
+            break;
+        }
+        case Act::PopUp: {
+            // Deux yeux au-dessus de la barre, puis hop.
+            const float peek = ease(t, 0.15f, 0.5f), jump = clamp01((t - 1.25f) / 0.5f);
+            sunk_ = jump <= 0 ? 150 - 74 * peek : (1 - spring(jump, 0, 1)) * 76;
+            if (jump >= 1) sunk_ = 0;
+            p.lookX = pulse(t, 0.5f, 0.6f, 0.8f, 0.9f) - pulse(t, 0.85f, 0.95f, 1.15f, 1.25f);
+            p.turn = p.lookX * 0.5f, p.hold = Hold::Nothing;
+            p.y = -std::sin(jump * kPi) * 12, p.squash = 1 + 0.08f * std::sin(jump * kPi * 2);
+            if (jump > 0) p.hands[0] = {-24, -6}, p.hands[1] = {24, -6}, p.mouth = Mouth::Happy;
+            break;
+        }
+        case Act::Faint: {
+            // La main sur le front, et il s'écroule.
+            const float fall = ease(t, 0.9f, 1.25f), up = ease(t, life - 0.5f, life - 0.1f), k = fall * (1 - up);
+            p.hands[1] = {10, -30 + 40 * k}, p.hands[0] = {-22, 14}, p.hold = Hold::Nothing, p.brow = -0.8f;
+            p.lean = -1.5f * k, p.x = 62 * k, p.y = -21 * k;
+            const bool peek = t > life * 0.55f && t < life * 0.75f;  // il vérifie qu'on regarde
+            p.open = t > 0.9f ? (peek ? 0.6f : 0.f) : 1.f, p.mouth = k > 0.5f ? Mouth::Tongue : Mouth::Oh, p.lookX = peek ? 0.8f : 0;
+            break;
+        }
+        case Act::Held: {
+            const float swing = std::clamp(-speedX_ * 0.0011f, -0.7f, 0.7f) + wave(t, 5) * 0.05f;
+            p.lean = swing, p.hands[0] = {-25, -15 + wave(t, 12) * 4}, p.hands[1] = {25, -15 - wave(t, 12) * 4};
+            p.feet[0] = {-9 - swing * 12, 3 + wave(t, 11) * 4}, p.feet[1] = {9 - swing * 12, 3 - wave(t, 11) * 4};
+            p.torso = 1.07f, p.mouth = std::hypot(speedX_, speedY_) > 900 ? Mouth::Happy : Mouth::Oh, p.brow = -0.4f, p.fx[FxSweat] = 1, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Air: {
+            spinAround(p, spin_, 60);
+            p.hands[0] = {-26, -14 + wave(t, 20) * 6}, p.hands[1] = {26, -14 - wave(t, 20) * 6}, p.feet[0] = {-13, 2}, p.feet[1] = {13, 2};
+            p.mouth = Mouth::Oh, p.squash = height_ < 3 && bounces_ ? 0.82f : 1.04f, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Dizzy: {
+            p.lean = wave(t, 4) * 0.13f * out, p.tilt = wave(t, 5) * 0.12f, p.open = 0.45f, p.mouth = Mouth::Wavy, p.fx[FxDizzy] = on;
+            p.hands[0] = {-22, 12}, p.hands[1] = {12, -26}, p.lookX = wave(t, 6), p.lookY = std::cos(t * 6) * 0.8f, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Grumble: {
+            p.brow = 0.9f * on, p.puff = 0.7f * on, p.mouth = Mouth::Grump, p.hands[0] = {-16, 14}, p.hands[1] = {16, 14}, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Butterfly: {
+            // Il ne bouge plus d'un cheveu.
+            const float here = ease(t, 0.4f, 2.6f), off = ease(t, life - 1.8f, life);
+            p.bug = off > 0 || here < 1 ? 1.f : 2.f;
+            p.bugX = (1 - here) * (70 - 30 * wave(t, 5)) - off * 85, p.bugY = -33 - (1 - here) * (40 + wave(t, 7) * 10) - off * 50 + wave(t, 9) * 5 * std::max(1 - here, off);
+            p.lookX = std::clamp(p.bugX / 50, -1.f, 1.f), p.lookY = -1, p.mouth = here < 1 ? Mouth::Oh : Mouth::Smile, p.blush = here, p.hold = Hold::Nothing;
+            break;
+        }
+        case Act::Bye: {
+            // Un dernier signe, puis il tombe à la renverse derrière la barre.
+            const float k = pulse(t, 0, 0.25f, 1.2f, 1.4f), fall = clamp01((t - 1.45f) / 0.85f);
+            p.hands[1] = {19 + 17 * k + wave(t, 13) * 5 * k, 22 - 44 * k}, p.mouth = fall > 0 ? Mouth::Oh : Mouth::Happy, p.hold = Hold::Nothing;
+            if (fall > 0) p.hands[0] = {-26, -12}, p.hands[1] = {26, -12}, p.feet[1].y = -12 * fall;
+            p.lean = -fall * fall * 1.1f;
+            sunk_ = fall * fall * 210;
+            break;
+        }
+    }
+    return p;
+}
+
+void drawScene(Raster& raster, const Look& look, const Brain& brain, float scale, float ox, float oy) {
+    const float time = brain.time();
+    Pen pen(raster, {scale, 0, 0, scale, ox, oy}, int(time * 5) % 3);
+    const Look worn = dressed(look, brain.wear());
+    if (brain.sunk() <= 0) return drawFigure(pen, worn, brain.pose(), time);
+    pen.inside(poly({{-400, -600}, {400, -600}, {400, 0}, {-400, 0}}), [&] { pen.at(0, brain.sunk(), 0, 1, 1, [&] { drawFigure(pen, worn, brain.pose(), time); }); });
+}
+
+}  // namespace grib

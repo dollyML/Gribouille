@@ -147,6 +147,37 @@ void drawEffects(Pen& pen, const Pose& pose, float time, Pt head) {
             show(on, t);
             pen.draw(circle(head.x + pose.turn * 9 + (float(i) - 2) * (4 + t * 5), head.y + 20 + t * t * 26, 1.5f), {rgb(0xc98d4f), kInk, 0.9f});
         }
+    if (const float on = pose.fx[FxDust]; on > 0.02f)
+        for (int i = 0; i < 4; ++i) {
+            const float t = cycle(0.5f, float(i) * 0.25f), dir = pose.turn > 0 ? -1.f : 1.f;
+            show(on, t);
+            pen.draw(blob({{dir * (18 + t * 46) - 5, -4}, {dir * (18 + t * 46), -10 - t * 7}, {dir * (18 + t * 46) + 6, -5}, {dir * (18 + t * 46), 0}}), {rgb(0xf0ead8), rgb(0x9a937f), 1.5f});
+        }
+    if (const float on = pose.fx[FxSnow]; on > 0.02f)
+        for (int i = 0; i < 7; ++i) {
+            const float t = cycle(4.2f, float(i) * 0.143f), x = -70 + float((i * 53) % 140) + std::sin(t * 8 + float(i)) * 6;
+            show(on, t);
+            pen.draw(circle(x, -150 + t * 148, 2.6f + float(i % 2)), {kPaper, rgb(0x9fb4cc), 1.3f});
+        }
+    if (const float on = pose.fx[FxRain]; on > 0.02f)
+        for (int i = 0; i < 9; ++i) {
+            const float t = cycle(0.75f, float(i) * 0.111f), x = -76 + float((i * 47) % 152);
+            show(on * 0.8f, t);
+            pen.line({{x, -150 + t * 146}, {x - 2.5f, -139 + t * 146}}, rgb(0x4f95dd), 2.1f, 0.3f);
+        }
+    if (pose.bug > 0.02f) {
+        pen.alpha = a * clamp01(pose.bug * 3);
+        const float flap = 0.35f + 0.65f * std::fabs(std::sin(time * (pose.bug > 1.5f ? 2.2f : 13)));
+        pen.at(head.x + pose.bugX, head.y + pose.bugY, 0.15f, 1, 1, [&] {
+            for (const float s : {-1.f, 1.f})
+                pen.at(0, 0, 0, s * flap, 1, [&] {
+                    pen.draw(blob({{1, 0}, {5, -11}, {15, -12}, {14, -2}}), inked(rgb(0xff9d3c), 0.16f, 1.8f));
+                    pen.draw(blob({{1, 1}, {12, 1}, {10, 9}, {3, 8}}), inked(rgb(0x7a4dff), 0.16f, 1.8f));
+                });
+            pen.line({{0, -6}, {0, 7}}, kInk, 3);
+            pen.line({{0, -6}, {-4, -12}}, kInk, 1.3f), pen.line({{0, -6}, {4, -12}}, kInk, 1.3f);
+        });
+    }
     pen.alpha = a;
 }
 
@@ -182,6 +213,22 @@ void drawBlanket(Pen& pen, const Pose& pose, float breath) {
     });
     pen.draw(cover, line(kInk, 2.4f));
     if (!lying) pen.line({{0, shoulderOf(pose).y + 4}, {2, -8}, {0, 10}}, kInk, 2, 0.5f);
+}
+
+// Trois balles en l'air, ou un ballon qui rebondit à côté de lui.
+void drawToys(Pen& pen, const Pose& pose, float time, Pt head) {
+    if (pose.hold == Hold::Juggle)
+        for (int i = 0; i < 3; ++i) {
+            const float t = std::fmod(time * 0.9f + float(i) / 3, 1.f), side = std::fmod(time * 0.9f + float(i) / 3, 2.f) < 1 ? 1.f : -1.f;
+            pen.draw(circle(head.x + side * (1 - 2 * t) * 25, head.y + 24 - std::sin(t * 3.1416f) * 82, 6.5f), inked(i == 0 ? kRed : i == 1 ? kBlue : kGold, 0.2f, 2));
+        }
+    if (pose.hold == Hold::Ball) {
+        const float up = std::fabs(std::sin(time * 5.2f));
+        pen.at(pose.x + 36, -9 - up * 26, time * 3, 1, 1, [&] {
+            pen.draw(circle(0, 0, 9.5f), inked(rgb(0xff8a3d), 0.2f));
+            pen.line({{-9, 0}, {0, 2}, {9, 0}}, kInk, 1.5f), pen.line({{0, -9}, {2, 0}, {0, 9}}, kInk, 1.5f);
+        });
+    }
 }
 
 void drawBody(Pen& pen, const Look& look, const Pose& pose, float time) {
@@ -233,6 +280,7 @@ void drawFigure(Pen& pen, const Look& look, const Pose& pose, float time) {
     if (pose.lie > 0.5f) drawPillow(pen, at);
     pen.at(pose.x, pose.y, pose.lean, 1 / std::sqrt(pose.squash), pose.squash, [&] { drawBody(pen, look, pose, time); });
     if (pose.lie > 0.5f) drawBlanket(pen, pose, std::sin(time * 1.8f) * 1.3f);
+    drawToys(pen, pose, time, at);
     drawEffects(pen, pose, time, at);
 }
 

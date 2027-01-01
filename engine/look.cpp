@@ -94,7 +94,10 @@ Look Look::parse(std::string_view text) {
     // Personne ne sort sans vêtements.
     if (!look.body) {
         if (!look.top) look.top = readItem("tee,ff7a3d,fff3c9");
-        if (!look.bottom) look.bottom = readItem("jeans,4a63a8");
+        if (!look.bottom) {
+            const bool gown = look.top.is("dress") || look.top.is("robe") || look.top.is("djellaba");
+            look.bottom = gown ? Item{key("bare"), look.skin, look.skin} : readItem("jeans,4a63a8");
+        }
         if (!look.shoes) look.shoes = readItem("sneakers,ffffff,4a63a8");
     }
     return look;

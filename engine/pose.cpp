@@ -25,6 +25,7 @@ Pose mix(const Pose& a, const Pose& b, float t) {
     r.brow = m(a.brow, b.brow), r.joy = m(a.joy, b.joy), r.puff = m(a.puff, b.puff), r.blush = m(a.blush, b.blush);
     for (int i = 0; i < FxCount; ++i) r.fx[i] = m(a.fx[i], b.fx[i]);
     r.blanket = m(a.blanket, b.blanket), r.lie = m(a.lie, b.lie);
+    r.bug = m(a.bug, b.bug), r.bugX = m(a.bugX, b.bugX), r.bugY = m(a.bugY, b.bugY);
     return r;
 }
 

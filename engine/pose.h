@@ -9,7 +9,7 @@ enum class Mouth : std::uint8_t { Smile, Happy, Flat, Grump, Oh, Sleep, Yawn, Sa
 // Ce qui flotte autour de lui. Chaque valeur est une intensité de 0 à 1.
 enum Fx : int {
     FxHearts, FxZzz, FxAnger, FxSurprise, FxNotes, FxSweat, FxTears, FxDizzy, FxBreath, FxSparkle, FxCloud, FxQuestion,
-    FxBolt, FxCrumbs, FxCount
+    FxBolt, FxCrumbs, FxDust, FxSnow, FxRain, FxCount
 };
 
 // Ce qu'il tient pour un moment, à la place de son objet à lui.
@@ -36,6 +36,7 @@ struct Pose {
     Hold hold = Hold::Own;
     float fx[FxCount] = {};
     float blanket = 0;  // couverture : 0 absente, 1 bien bordée
+    float bug = 0, bugX = 0, bugY = 0;  // un papillon, depuis le milieu de la tête
     float lie = 0;      // 1 : couché sur le côté, la tête sur l'oreiller
 };
 
