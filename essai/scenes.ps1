@@ -118,19 +118,22 @@ foreach ($lang in 'fr', 'en') {
         Fresh $who $climbed
         $note = Notes $lang; [W]::Place($note, 880, 400, 600, 590); [void][W]::SetForegroundWindow($note); Start-Sleep 1
         $floor = Feet; Menu; Press 77 104; Press 75 364 0.2; Away
-        Wait-Up $floor; Start-Sleep 1; foreach ($i in 1..4) { Start-Sleep -Milliseconds 900; Shot "$lang-fenetre-$i" }
-        Close-Notes; Start-Sleep 8
+        Wait-Up $floor; Start-Sleep 1; foreach ($i in 1..7) { Start-Sleep -Milliseconds 900; Shot "$lang-fenetre-$i" }
+        Close-Notes; Start-Sleep 4; Wait-Home
         Menu; Away; Shot "$lang-menu"
         Press 142 243 1; Away; Shot "$lang-missions"; Press 206 44 1; Away; Shot "$lang-album-1"; Press 206 44 1; Away; Shot "$lang-album-2"
         Shut; Start-Sleep 4
-        Menu; Press 77 44; Press 77 262; Away; Shot "$lang-animal"; Press 142 144; foreach ($i in 1..4) { Press 206 44 1.2; Shot "$lang-garderobe-$i" }; Press 77 44; Press 142 85; Away; Shot "$lang-animaux"
-        Shut; Start-Sleep 5
         $song.PlayLooping(); Start-Sleep 12; foreach ($i in 1..3) { Start-Sleep -Milliseconds 900; Shot "$lang-casque-$i" }
         foreach ($turn in 0, 1) { Menu; Press 77 104; Press 142 304 0.1; Away; Start-Sleep 2; foreach ($i in 1..8) { Start-Sleep -Milliseconds 260; Shot "$lang-danse-$($turn * 8 + $i)" }; Start-Sleep 3 }
         $song.Stop(); Start-Sleep 7
         $call = Start-Process build/Discord.exe "$pwd/build/sonnerie.wav", 6, 3 -WindowStyle Hidden -PassThru
         Start-Sleep 3; foreach ($i in 1..3) { Start-Sleep -Milliseconds 700; Shot "$lang-appel-$i" }; $call.WaitForExit(); Start-Sleep 6
-        Menu; Press 77 44; Press 206 262; Away; Shot "$lang-etudier-0"; Press 142 85 0.3; Away; foreach ($i in 1..4) { Start-Sleep -Milliseconds 1500; Shot "$lang-etudier-$i" }
+        Menu; Press 77 44; Press 206 262; Away; Shot "$lang-etudier-0"; Press 142 85 0.3; Away; foreach ($i in 1..8) { Start-Sleep -Milliseconds 1500; Shot "$lang-etudier-$i" }
+    }
+    Try-It "animal $lang" {
+        Fresh $who $climbed
+        Menu; Press 77 44; Press 77 262; Away; Shot "$lang-animal"; Press 142 144; foreach ($i in 1..8) { Press 206 44 1.2; Shot "$lang-garderobe-$i" }; Press 77 44; Press 142 85; Away; Shot "$lang-animaux"
+        Shut; Start-Sleep 2
     }
     Try-It "site $lang" {
         Fresh $who $stars 4

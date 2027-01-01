@@ -187,6 +187,16 @@ function Close-Notes { Get-Process notepad -ErrorAction Ignore | Stop-Process -F
 # Attend qu'il soit monté, assis et tranquille.
 function Wait-Up($floor, $seconds = 30) { for ($end = (Get-Date).AddSeconds($seconds); (Get-Date) -lt $end; Start-Sleep -Milliseconds 100) { if ($floor - (Feet) -gt 380) { return } }; throw 'il n''est pas monté' }
 
+# Attend qu'il soit rentré à sa place : un clic pendant qu'il marche tomberait à côté.
+function Wait-Home($seconds = 40) {
+    $last = -1; $still = 0
+    for ($end = (Get-Date).AddSeconds($seconds); (Get-Date) -lt $end; Start-Sleep -Milliseconds 150) {
+        $m = Middle; $still = if ($m -gt 1780 -and [Math]::Abs($m - $last) -lt 2) { $still + 1 } else { 0 }; $last = $m
+        if ($still -ge 10) { return }
+    }
+    throw 'il n''est pas rentré'
+}
+
 # Ses missions : le caresser, le faire grimper, étudier. Un renard adulte avec son bandana, et un chien.
 $stars = 'f=2000;s=50;r=40;n={0};m=241203;p=0;k=5;c=40ci000000003100;c=10b0004000000000;'
 # Les mêmes, quand il a déjà grimpé aujourd'hui : il parle de la vue, pas d'une surprise.
