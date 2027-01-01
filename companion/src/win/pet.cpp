@@ -24,6 +24,7 @@ constexpr int kWeatherEvery = 60;     // en minutes
 constexpr int kWeatherTooOld = 180;
 constexpr int kRetryMs = 10 * 60000;
 constexpr int kDanceQuestions = 3;    // après trois questions sans réponse, il n'insiste plus
+constexpr float kForgotten = 120;     // en secondes sans souris ni clavier : le menu ouvert se referme
 constexpr wchar_t kGuest[] = L"GribouilleGuest";
 
 // La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler, et porter une licorne sur la tête.
@@ -289,7 +290,9 @@ int Pet::tick() {
         lookAround();
         listen();
         if (studyEnd_ && time >= studyEnd_ && !brain_.busy()) studyEnd_ = 0, brain_.ask(Ask::Praise);
-        brain_.update(world());
+        const grib::World around = world();
+        if (around.talking && around.idle > kForgotten) bubble_.hide();  // un menu oublié ne part pas en promenade avec lui
+        brain_.update(around);
         if (brain_.gone()) {
             PostQuitMessage(0);
             return pace;
