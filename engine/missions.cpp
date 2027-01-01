@@ -25,7 +25,7 @@ constexpr Task kTasks[] = {
     {Goal::Read, 1, "Donne-lui un livre", "Give them a book"},
     {Goal::Favourite, 1, "Trouve sa collation préférée", "Find their favourite snack"},
     {Goal::Throw, 1, "Attrape-le et lance-le", "Pick them up and throw them"},
-    {Goal::Climb, 1, "Fais-le grimper sur une fenêtre", "Send them up a window"},
+    {Goal::Climb, 1, "Fais-le grimper", "Send them climbing"},
     {Goal::Ride, 1, "Pose-le sur une fenêtre", "Set them down on a window"},
     {Goal::Concert, 1, "", ""},
     {Goal::HighFive, 1, "Tape-lui dans la main", "Give them a high five"},

@@ -39,6 +39,7 @@ public static class Win {
     // Le bas d'une fenêtre : plus il est haut dans l'écran, plus il a grimpé.
     public static int Bottom(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Bottom; }
     public static int Middle(IntPtr w) { Rect r; GetWindowRect(w, out r); return (r.Left + r.Right) / 2; }
+    public static int Width(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Right - r.Left; }
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
     public static void Place(IntPtr w, int x, int y, int cx, int cy) { SetWindowPos(w, IntPtr.Zero, x, y, cx, cy, 0); }
     public static void Close(IntPtr w) { PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); }
@@ -174,11 +175,17 @@ for ($i = 1; $i -le 20; $i++) { [Win]::Place($note, 900 - 15 * $i, 420 - 4 * $i,
 Check 'il part avec la fenêtre qu''on déplace' { $before - [Win]::Middle((Pet 'Kiro')) -gt 200 -and $floor - [Win]::Bottom((Pet 'Kiro')) -gt 450 } 5
 [Win]::Close($note)
 Check 'il retombe quand on la ferme' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 20
+# Il ne reste que le navigateur, agrandi : rien où s'asseoir, mais il y a le bord de l'écran.
+Start-Sleep 12; Menu 'Kiro'; Press @play; Press @climb
+Check "sans fenêtre où s'asseoir, il escalade le bord de l'écran" { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 450 } 40
+Start-Sleep 2; Shot '13-bord'
+Check 'et il redescend en parapluie' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 25
 
 # De la musique, si la machine a de quoi l'entendre.
 if (Get-CimInstance Win32_SoundDevice) {
     $song = [System.Media.SoundPlayer]::new("$store/musique.wav"); $song.PlayLooping()
-    Check 'il entend la musique, et demande s''il peut danser' { [Win]::Find('GribouilleBubble', 'Gribouille').Count -eq 1 } 45
+    # Une question est bien plus large que ses petites phrases.
+    Check 'il entend la musique, et demande s''il peut danser' { @([Win]::Find('GribouilleBubble', 'Gribouille') | Where-Object { [Win]::Width($_) -gt 235 }).Count -eq 1 } 60
     Shot '14-question'
     Press @yes
     Check '« Oui » le laisse danser' { (Setting 'Dance') -eq 1 }

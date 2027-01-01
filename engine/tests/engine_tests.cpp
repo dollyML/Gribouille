@@ -490,12 +490,40 @@ static void windowTests() {
         for (int i = 0; i < 30; ++i) window.ledge().right += 10, window.ledge().to += 10, life.pass(1 / 60.f, true, 1 / 60.f);
         CHECK(std::fabs(life.brain.x() - x) < 60);
     }
+    {
+        // Rien que des fenêtres agrandies : il escalade le bord de l'écran, regarde la vue, et redescend en parapluie.
+        Memory wish;
+        wish.missionDay = 515, wish.mission[0] = Goal::Hug, wish.mission[1] = Goal::Climb, wish.mission[2] = Goal::Study;
+        Life life(Nature::Drama, wish);
+        life.world.wall = 1600;
+        life.pass(0.1f);
+        life.brain.ask(Ask::Climb);
+        float top = 0;
+        for (int i = 0; i < 600; ++i) {
+            life.pass(1 / 20.f, true, 1 / 60.f);
+            top = std::max(top, life.brain.height());
+            CHECK(!life.brain.perch());
+        }
+        CHECK(life.did(Act::Climb) && life.did(Act::Glide) && life.said.count(Say::OnTop) && !life.said.count(Say::NoWindow) && top > 700 && top < 1000);
+        CHECK(life.brain.height() == 0 && std::fabs(life.brain.x() - 1500) < 140 && life.brain.memory().done(1));
+        // Attrapé en chemin, il lâche le bord.
+        life.brain.ask(Ask::Climb);
+        for (int i = 0; i < 900 && life.brain.height() < 300; ++i) life.pass(1 / 20.f, true, 1 / 60.f);
+        const float x = life.brain.x(), y = -life.brain.height() - 60;
+        life.brain.press(x, y);
+        for (int i = 0; i < 20; ++i) life.brain.move(x - float(i) * 10, y), life.pass(0.05f, true, 1 / 60.f);
+        CHECK(life.brain.act() == Act::Held);
+        life.brain.release();
+        life.pass(25);
+        CHECK(life.brain.height() == 0 && std::fabs(life.brain.x() - 1500) < 140);
+    }
     Life none;
     none.brain.ask(Ask::Climb);
     none.pass(1);
     CHECK(none.said.count(Say::NoWindow) && none.brain.height() == 0);
     // Des fenêtres qui s'ouvrent, bougent et se ferment pendant deux heures : il ne reste jamais coincé en l'air.
     Life busy(Nature::Lively, {}, 21);
+    busy.world.wall = 1500;
     unsigned dice = 1;
     for (int i = 0; i < 900; ++i) {
         dice = dice * 1103515245u + 12345u;

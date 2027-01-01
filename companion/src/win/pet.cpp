@@ -254,6 +254,7 @@ grib::World Pet::world() const {
     w.sky = skyOf(report_.weather.sky);
     w.celsius = report_.weather.celsius;
     w.seasonal = seasonal_, w.concerts = concerts_;
+    w.wall = climbs_ ? float(desktop_.ground - desktop_.screen.top) / scale_ : 0;
     w.climbs = climbs_, w.listens = dance_ == shared::Dance::Yes;
     for (const core::Edge& edge : edges_) {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
