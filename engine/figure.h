@@ -47,6 +47,9 @@ void neck(Pen& pen, const Look& look, const Pose& pose, Pt shoulder);
 void arm(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, int side);
 void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front);
 void instrument(Pen& pen, Hold what);
+// Les objets de ses petites habitudes (props.cpp) : ceux qu'il a dans les mains, et ceux qui vivent autour de lui.
+void inHands(Pen& pen, const Pose& pose, Pt right, Pt left, Pt shoulder, bool front);
+void around(Pen& pen, const Pose& pose, float time, Pt head);
 void tail(Pen& pen, const Look& look, const Pose& pose);
 
 }  // namespace parts

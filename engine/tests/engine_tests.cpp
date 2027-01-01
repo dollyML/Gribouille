@@ -1,4 +1,5 @@
 // Petits tests sans dépendance : chaque CHECK raté est affiché et fait échouer le programme.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -1135,7 +1136,79 @@ static void beatTests() {
     }
 }
 
+// Ses petites habitudes : chacune se joue en entier, se laisse interrompre n'importe quand, et personne n'a les mêmes manies.
+static void habitTests() {
+    for (int i = 0; i < kHabits; ++i) {
+        const Habit habit = Habit(i);
+        Life life;
+        life.brain.indulge(habit);
+        life.pass(0.1f);
+        CHECK(life.brain.habit() == habit);
+        bool shown = false;
+        life.each = [&] { shown = shown || isProp(life.brain.pose().hold); };
+        life.pass(customOf(habit).least + 1);
+        CHECK(life.brain.habit() != habit);
+        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff;
+        CHECK(shown != bare);
+        life.pass(3);
+        CHECK(life.brain.act() == Act::Sit || life.brain.act() == Act::Walk || life.brain.act() == Act::Happy || life.brain.height() == 0);
+        // On l'attrape, on clique dessus, on lui dit au revoir au milieu : rien ne traîne.
+        for (int way = 0; way < 4; ++way) {
+            Life cut;
+            cut.brain.indulge(habit);
+            cut.pass(customOf(habit).least * (0.25f + 0.2f * float(way)));
+            if (way == 0) {
+                cut.brain.press(cut.brain.x(), -40), cut.brain.move(cut.brain.x() + 60, -160), cut.pass(1);
+                CHECK(cut.brain.act() == Act::Held && !isProp(cut.brain.pose().hold));
+                cut.brain.release(), cut.pass(25);
+                CHECK(cut.brain.height() == 0);
+            } else if (way == 1) {
+                cut.tap(), cut.pass(0.5f);
+                CHECK(cut.brain.act() == Act::Annoyed && !isProp(cut.brain.pose().hold));
+            } else if (way == 2) {
+                cut.brain.leave(), cut.pass(4);
+                CHECK(cut.brain.gone());
+            } else {
+                cut.world.ringing = true, cut.pass(1.2f);
+                CHECK(cut.brain.act() == Act::Ring && cut.brain.pose().hold == Hold::Phone);
+            }
+        }
+    }
+    // Huit manies chacun, et deux compagnons n'ont pas les mêmes.
+    std::set<std::string> characters;
+    for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+        const Brain one(Nature(seed % 4), seed * 7919, {});
+        std::string mine;
+        for (int i = 0; i < kHabits; ++i) mine += one.fond(Habit(i)) ? '1' : '0';
+        CHECK(std::count(mine.begin(), mine.end(), '1') == 8 && mine.find('1', kCommonHabits) == std::string::npos);
+        characters.insert(mine);
+    }
+    CHECK(characters.size() == 40);
+    // Une semaine de huit heures par jour : tout se voit, ses manies reviennent souvent, jamais deux fois de suite la même.
+    int mine = 0, all = 0, twice = 0, wonders = 0;
+    double busy = 0, total = 0;
+    std::set<Habit> met;
+    for (int day = 0; day < 7; ++day) {
+        Life life(Nature(day % 4), {}, 100 + day);
+        std::optional<Habit> before, last;
+        life.each = [&] {
+            const auto now = life.brain.habit();
+            total += 0.1, busy += now ? 0.1 : 0;
+            if (now && now != before) {
+                ++all, mine += life.brain.fond(*now), wonders += *now >= Habit::Wish, met.insert(*now);
+                twice += last == now;
+                last = now;
+            }
+            before = now;
+        };
+        for (int hour = 8; hour < 24; hour += 2) life.world.minute = hour * 60, life.pass(3600, true, 0.1f);
+    }
+    std::printf("habitudes : %d en une semaine, %d manies, %d merveilles, %zu différentes, %.0f %% du temps\n", all, mine, wonders, met.size(), busy / total * 100);
+    CHECK(int(met.size()) >= kCommonHabits && twice == 0 && mine > all * 0.5 && mine < all * 0.85 && wonders <= 9 && busy < total * 0.45);
+}
+
 int main() {
+    habitTests();
     windowTests(), likeYouTests(), missionTests(), critterTests(), beatTests();
     musicTests();
     homeTests();

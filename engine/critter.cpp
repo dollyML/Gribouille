@@ -31,7 +31,6 @@ constexpr Build kBuilds[kSpecies] = {
 };
 
 float blend(float a, float b, float k) { return a + (b - a) * k; }
-float wave(float t, float speed) { return std::sin(t * speed); }
 
 // Le dessus de la tête du maître, et de combien elle penche.
 Pt crown(const Pose& p, float& angle) {

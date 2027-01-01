@@ -518,6 +518,13 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
     const Pt r{shoulder.x + pose.hands[1].x, shoulder.y + pose.hands[1].y}, l{shoulder.x + pose.hands[0].x, shoulder.y + pose.hands[0].y};
     const Pt mid{(r.x + l.x) / 2, (r.y + l.y) / 2};
     const float size = std::max(0.05f, pose.grip);
+    if (isProp(pose.hold)) {
+        // Dessinés pour sa droite ; à sa gauche, c'est le même dessin dans un miroir.
+        const float way = pose.mirror ? -1.f : 1.f;
+        const Pose seen = pose.mirror ? mirrored(pose) : pose;
+        const Pt at{shoulder.x * way, shoulder.y};
+        return pen.at(0, 0, 0, way, 1, [&] { inHands(pen, seen, {at.x + seen.hands[1].x, at.y + seen.hands[1].y}, {at.x + seen.hands[0].x, at.y + seen.hands[0].y}, at, front); });
+    }
     const auto hold = [&](Pt p, float rot, auto&& content) { pen.at(p.x, p.y, rot, size, size, content); };
     Item shared;
     if (pose.hold == Hold::Popcorn) shared = {key("popcorn"), kRed, kPaper};

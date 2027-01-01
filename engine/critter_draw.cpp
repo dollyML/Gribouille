@@ -12,7 +12,6 @@ constexpr Color kGold = rgb(0xffc933), kPink = rgb(0xff9aa8), kRed = rgb(0xe5243
 constexpr Color kBands[6] = {rgb(0xff9fa6), rgb(0xffc98a), rgb(0xfff09a), rgb(0xa6e7b5), rgb(0xa0cdff), rgb(0xcdb0ff)};
 
 float blend(float a, float b, float k) { return a + (b - a) * k; }
-float wave(float t, float speed) { return std::sin(t * speed); }
 float luma(Color c) { return c.r * 0.3f + c.g * 0.59f + c.b * 0.11f; }
 
 // L'arc-en-ciel donne une couleur à chaque morceau.

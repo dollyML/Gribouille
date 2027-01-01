@@ -1,10 +1,12 @@
 #pragma once
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "critter.h"
 #include "figure.h"
+#include "habits.h"
 #include "missions.h"
 #include "music.h"
 #include "words.h"
@@ -133,7 +135,7 @@ public:
     void wearGift(int level);  // 0 pour l'enlever
     void wearOutfit(int number);  // 0 pour l'enlever
     void redress(const Look& before, const Look& after);  // on vient de changer ses vêtements
-    void setNature(Nature nature) { nature_ = nature; }
+    void setNature(Nature nature) { nature_ = nature, settleManias(); }
     bool unlocked(Ask trick) const;
     void adopt(Species species);  // ou le rappelle, s'il l'a déjà
     void dressPet(Slot slot, int what, int tint);
@@ -176,9 +178,13 @@ public:
         Ball, Battery, Relief, Shiver, Hot, Startle, Blanket, Nap, Bed, WakeUp, Stand, Stretch, Dance, HighFive, Flip, Walk, Run, Show, Find,
         PopUp, Faint, Held, Air, Dizzy, Grumble, Butterfly, Gasp, Bye, Music,
         Groove, Work, Climb, Leap, Glide, Cling,
-        Bubbles, Moonwalk, Magic, Spin, Float, Ring, Cuddle
+        Bubbles, Moonwalk, Magic, Spin, Float, Ring, Cuddle,
+        Habit, HabitUp  // une de ses petites habitudes, assis ou debout ; `to` dit laquelle
     };
     Act act() const { return act_.act; }
+    std::optional<Habit> habit() const;  // celle qu'il fait en ce moment
+    bool fond(Habit habit) const { return manias_ >> int(habit) & 1; }  // c'est une de ses manies
+    void indulge(Habit habit);           // qu'il le fasse maintenant
 
 private:
     struct Step {
@@ -224,6 +230,11 @@ private:
     float roomLeft() const { return x_ - (aloft_ ? ledge_.left : world_.left); }
     float roomRight() const { return (aloft_ ? ledge_.right : world_.right) - x_; }
     Step trick();
+    void settleManias();
+    float urge(Habit habit) const;  // son envie de le faire, à cette heure-ci ; 0 : pas question
+    Step habitual();
+    Step habitual(Habit habit) const;
+    bool leftHanded(Habit habit) const;
     static Step trick(Ask what);
     void watchWorld();
     void hover(float x, bool pet);
@@ -299,6 +310,9 @@ private:
     bool rang_ = false, thrownOnce_ = false;
 
     bool roaming_ = false, found_ = false, lowTold_ = false, gone_ = false, moved_ = false, started_ = false;
+    std::uint64_t manias_ = 0;  // ses huit gestes préférés, un bit chacun
+    Habit recent_[3] = {Habit::Count, Habit::Count, Habit::Count};
+    bool mirrored_ = false, told_ = false;
     float cosy_ = 0;  // couverture sur les épaules, 0 à 1
     float gazeX_ = 0, gazeY_ = 0, gazeTurn_ = 0, sway_ = 0, lastX_ = 0;
     float from_ = 0;  // d'où part sa marche

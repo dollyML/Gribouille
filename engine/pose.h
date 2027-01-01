@@ -1,4 +1,6 @@
 #pragma once
+#include <cmath>
+
 #include "raster.h"
 
 // Une pose complète. Tout est nombre : on passe d'une pose à l'autre sans à-coup (voir follow).
@@ -15,7 +17,11 @@ enum Fx : int {
 // Ce qu'il tient pour un moment, à la place de son objet à lui.
 enum class Hold : std::uint8_t { Own, Nothing, Book, Pencil, Ball, Juggle, Mug, Cookie, Apple, Melon, IceCream, Candy, Flag, Gem, Umbrella, Battery, Pad,
     Guitar, Piano, Drum, Flute, Violin, Trumpet,  // dans l'ordre de Instrument
-    Laptop, Popcorn, Gamepad, Phone, Wand, Flower, Blower };
+    Laptop, Popcorn, Gamepad, Phone, Wand, Flower, Blower,
+    // Ceux de ses petites habitudes, dessinés dans props.cpp.
+    Cell, Feed, Chat, Selfie, Console, File, Comb, Toothbrush, Mirror, Cloth, Cube, Knitting, Plane, Yoyo, Cards, Tissue, Gum, Noodles, Cocoa,
+    Stars, Can, Diary, Fly, Broom, Wish, Saucer, Egg, Parcel };
+inline bool isProp(Hold hold) { return hold >= Hold::Cell; }
 inline bool isInstrument(Hold hold) { return hold >= Hold::Guitar && hold <= Hold::Trumpet; }
 
 struct Pose {
@@ -41,6 +47,8 @@ struct Pose {
     float fx[FxCount] = {};
     float blanket = 0;  // couverture : 0 absente, 1 bien bordée
     float bug = 0, bugX = 0, bugY = 0;  // un papillon, depuis le milieu de la tête
+    float prop = 0, propX = 0, propY = 0;  // où en est l'objet qu'il tient : le tricot s'allonge, la plante pousse…
+    bool mirror = false;                   // ses objets sont à sa gauche
     float lie = 0;      // 1 : couché sur le côté, la tête sur l'oreiller
 };
 
@@ -51,7 +59,10 @@ Pose still();  // une vitesse nulle partout
 
 Pose standing();
 Pose sitting();
+Pose mirrored(const Pose& pose);                      // le même geste, vu dans un miroir
+void spinAround(Pose& pose, float angle, float middle);  // tourne autour de son milieu, à `middle` du sol
 
+inline float wave(float t, float speed) { return std::sin(t * speed); }
 inline float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 // Avancement de `t` entre a et b, adouci.
 inline float ease(float t, float a, float b) {

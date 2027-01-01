@@ -232,6 +232,10 @@ void drawBlanket(Pen& pen, const Pose& pose, float breath) {
 
 // Trois balles en l'air, ou un ballon qui rebondit à côté de lui.
 void drawToys(Pen& pen, const Pose& pose, float time, Pt head) {
+    if (isProp(pose.hold)) {
+        const float way = pose.mirror ? -1.f : 1.f;
+        pen.at(0, 0, 0, way, 1, [&] { around(pen, pose.mirror ? mirrored(pose) : pose, time, {head.x * way, head.y}); });
+    }
     if (pose.hold == Hold::Juggle)
         for (int i = 0; i < 3; ++i) {
             const float t = std::fmod(time * 0.9f + float(i) / 3, 1.f), side = std::fmod(time * 0.9f + float(i) / 3, 2.f) < 1 ? 1.f : -1.f;
