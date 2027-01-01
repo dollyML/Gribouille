@@ -333,7 +333,11 @@ export const OUTFITS: Outfit[] = [
   o('djellaba', 'Djellaba', 'Djellaba', 'hat=fez,a81f33;top=djellaba,*,ffd23e;shoes=slippers,ffd23e'),
   o('chef', 'Chef', 'Chef', 'hat=chef,ffffff;top=apron,*,ffffff;bottom=jeans,46506b;shoes=sneakers,ffffff;neck=bandana,*'),
 ];
+<<<<<<< HEAD
 const WORN: (keyof Parts)[] = ['hat', 'glasses', 'top', 'pattern', 'number', 'gloves', 'bottom', 'shoes', 'neck', 'back', 'hand'];
+=======
+export const WORN: Exclude<keyof Parts, 'mark'>[] = ['hat', 'glasses', 'top', 'pattern', 'number', 'gloves', 'bottom', 'shoes', 'neck', 'back', 'hand'];
+>>>>>>> ancien-compagnon
 
 /** Enfile une tenue complète par-dessus le visage et les cheveux. */
 export function wearOutfit(parts: Parts, outfit: Parts): Parts {

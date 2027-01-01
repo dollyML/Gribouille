@@ -5,7 +5,13 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fileName, manifest } from '../../src/exe/build';
 import { ICON_SIZES, findIcon, writeIcon } from '../../src/exe/icon';
+<<<<<<< HEAD
 import { appendPayload, crc32 } from '../../src/exe/payload';
+=======
+import { appendPayload, crc32, readPayload } from '../../src/exe/payload';
+import { MOST, keepOutfit, outfitOf, readOutfits } from '../../src/outfits';
+import { readParts } from '../../src/look';
+>>>>>>> ancien-compagnon
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -32,6 +38,26 @@ describe('données ajoutées au .exe', () => {
     writeFileSync(file, appendPayload(new Uint8Array(), entries));
     expect(execFileSync(reader, [file], { encoding: 'utf8' })).toBe('Zoé fr shy skin=fbdcc4;hat=cap,e5243b 3\n');
   });
+});
+
+describe('fichier relu par l’atelier', () => {
+  const entries = new Map([['manifest', bytes('name=Zoé')], ['photo', bytes('png')]]);
+  it('rend ce qu’on y a mis', () => expect(readPayload(appendPayload(bytes('MZ'), entries))).toEqual(entries));
+  it('refuse un fichier abîmé, coupé ou vide', () => {
+    const file = appendPayload(new Uint8Array(), entries);
+    file[10]! ^= 1;
+    for (const bad of [file, file.slice(4), file.slice(0, -4), new Uint8Array()]) expect(() => readPayload(bad)).toThrow();
+  });
+});
+
+describe('garde-robe', () => {
+  it('ne garde que ce qu’il porte', () => expect(outfitOf(readParts('skin=fbdcc4;hair=short,5b3a29;top=tee,ff7a3d;hat=cap,e5243b'))).toBe('hat=cap,e5243b;top=tee,ff7a3d'));
+  it('met la dernière en premier, sans doublon ni débordement', () => {
+    expect(keepOutfit(['a', 'b', 'c'], 'c')).toEqual(['c', 'a', 'b']);
+    expect(keepOutfit(['a'], '')).toEqual(['a']);
+    expect(keepOutfit(Array.from({ length: MOST }, (_, i) => `${i}`), 'x')).toHaveLength(MOST);
+  });
+  it('oublie les lignes vides ou abîmées', () => expect(readOutfits(['', 'n’importe quoi', 'top=tee,ff7a3d', 'top=tee,ff7a3d'])).toEqual(['top=tee,ff7a3d']));
 });
 
 describe('icône', () => {

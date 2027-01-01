@@ -1,0 +1,118 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Installer les compilateurs pour Windows et pour le navigateur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix \
+            clang-18 lld-18 wasi-libc libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev-wasm32
+
+      - name: Tester l'humeur du compagnon
+        run: |
+          cmake -S companion -B build/tests
+          cmake --build build/tests
+          ctest --test-dir build/tests --output-on-failure
+
+      - name: Compiler le .exe de base
+        run: |
+          cmake -S companion -B build/win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake
+          cmake --build build/win
+          # Une interface de Windows mal déclarée se compile sans erreur, puis ferme l'application sur un vrai PC.
+          if x86_64-w64-mingw32-objdump -dr build/win/CMakeFiles/gribouille.dir/src/win/*.obj | grep __cxa_pure_virtual; then exit 1; fi
+
+      - name: Installer le site
+        working-directory: web
+        run: |
+          npm ci
+          npm run prepare-assets
+          npx playwright install --with-deps chromium
+
+      - name: Compiler et tester le site
+        working-directory: web
+        run: |
+          npm test
+          npm run build
+          npm run e2e
+
+      - name: Dessiner l'application du Microsoft Store
+        working-directory: web
+        run: npm run store && cp -r dist ../build/store/site
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: contenu-application
+          path: build/store
+          retention-days: 7
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
+
+  # Empaquette l'application du Microsoft Store et l'essaie sur un vrai Windows.
+  application:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: contenu-application
+          path: build/store
+      - name: Empaqueter
+        shell: pwsh
+        run: store/empaqueter.ps1
+      # Les machines de GitHub sont muettes : celle-ci reçoit une carte son virtuelle, pour qu'il entende la musique.
+      - name: Brancher une carte son
+        continue-on-error: true
+        uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+      - name: Installer et essayer
+        shell: pwsh
+        run: store/essai.ps1
+      - name: Joindre les images de la fiche du Store
+        if: always()
+        shell: pwsh
+        run: |
+          Rename-Item build/store/captures essais
+          Copy-Item store/captures build/store/captures -Recurse
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gribouille-microsoft-store
+          path: |
+            build/store/Gribouille.msix
+            build/store/logo-300.png
+            build/store/captures
+            build/store/essais
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,13 +1,26 @@
 // L'atelier : composer son compagnon morceau par morceau, le voir vivre tout de suite.
 import { COATS, type Group, NATURAL, OUTFITS, PALETTES, TABS, fits, outfitIn, randomParts, wearOutfit } from '../data/wardrobe';
+<<<<<<< HEAD
 import { t, tr } from '../i18n';
 import { type Look, type Part, type Parts, readParts, writeParts } from '../look';
+=======
+import { inApp } from '../app';
+import { saveOutfits } from '../closet';
+import type { Nature } from '../engine/engine';
+import { lang, t, tr } from '../i18n';
+import { type Look, type Part, type Parts, readParts, writeParts } from '../look';
+import { keepOutfit, outfitOf } from '../outfits';
+>>>>>>> ancien-compagnon
 import { type PageMaker, go, link } from '../router';
 import { state } from '../state';
 import { Stage, Thumb, onBar } from '../ui/actor';
 import { h } from '../ui/dom';
 import { type IconName, icon } from '../ui/icons';
 import { sketch } from '../ui/sketch';
+<<<<<<< HEAD
+=======
+import { settle } from './app';
+>>>>>>> ancien-compagnon
 import { button, heading } from './parts';
 
 /** On retrouve l'onglet où on était en changeant de langue ou en revenant. */
@@ -24,6 +37,23 @@ export const workshop: PageMaker = ([from = '']) => {
   const past: Parts[] = [];
   const look = (p: Parts): Look => ({ text: writeParts(p), ...(photo && { photo: photo.head! }) });
 
+<<<<<<< HEAD
+=======
+  const done = h('p', { class: 'done', role: 'status' });
+  // Rien à garder tant qu'il ne porte rien, ou si la garde-robe l'a déjà.
+  const keep = button(t.keepOutfit, () => {
+    saveOutfits(keepOutfit(state.outfits, outfitOf(parts)));
+    stage.ask('compliment');
+    if (lastTab === 'outfits') open(lastTab);
+    else showKept();
+  });
+  const showKept = () => {
+    const outfit = outfitOf(parts), kept = state.outfits.includes(outfit);
+    keep.disabled = !outfit || kept;
+    keep.querySelector('span')!.textContent = kept ? t.keptOutfit : t.keepOutfit;
+  };
+
+>>>>>>> ancien-compagnon
   const stage = new Stage({ look: look(parts), zoom: 1.7, label: t.tryHim });
   const undo = button(t.undo, () => {
     const before = past.pop();
@@ -49,6 +79,11 @@ export const workshop: PageMaker = ([from = '']) => {
     stage.setLook(look(parts));
     if (reshaped) open(lastTab);
     else for (const update of refresh) update();
+<<<<<<< HEAD
+=======
+    done.textContent = '';
+    showKept();
+>>>>>>> ancien-compagnon
   }
   const dice = button(t.random, () => {
     const next = randomParts();
@@ -86,6 +121,10 @@ export const workshop: PageMaker = ([from = '']) => {
     refresh = [];
     panel.replaceChildren(...(tab.id === 'outfits' ? outfitsPanel() : tab.groups.filter((group) => fits(group, parts, Boolean(photo))).flatMap(groupPanel)));
     for (const update of refresh) update();
+<<<<<<< HEAD
+=======
+    showKept();
+>>>>>>> ancien-compagnon
   }
 
   /** Une case à cocher ou un bouton radio dessiné. */
@@ -133,7 +172,33 @@ export const workshop: PageMaker = ([from = '']) => {
       if (worn) apply(wearing(worn, color));
       else for (const update of refresh) update();
     };
+<<<<<<< HEAD
     return [
+=======
+    const kept = state.outfits.map((outfit, i) => {
+      const worn = (): Parts => wearOutfit(parts, readParts(outfit));
+      const name = t.outfitNumber(i + 1);
+      const thumb = new Thumb(look(worn()));
+      const one = pickable('radio', 'kept', name, 'cloth', sketch(h('span', { class: 'cloth-card' }, thumb.canvas)), () => {
+        apply(worn());
+        stage.ask('hello');
+      });
+      refresh.push(() => {
+        thumb.setLook(look(worn()));
+        one.input.checked = outfitOf(parts) === outfit;
+      });
+      one.el.append(h('button', { class: 'forget', type: 'button', 'aria-label': `${t.forgetOutfit} (${name})`, title: t.forgetOutfit, onclick: (e: Event) => {
+        e.preventDefault();
+        saveOutfits(state.outfits.filter((other) => other !== outfit));
+        open('outfits');
+      } }, '×'));
+      return one.el;
+    });
+    return [
+      h('h2', {}, t.wardrobe),
+      kept.length ? h('div', { class: 'clothes kept', role: 'radiogroup', 'aria-label': t.wardrobe }, ...kept) : h('p', { class: 'small' }, t.wardrobeEmpty),
+      h('h2', {}, t.readyOutfits),
+>>>>>>> ancien-compagnon
       swatches('outfit-color', t.chooseColor, tintList('cloth'), () => outfitColor, recolor),
       h('div', { class: 'clothes', role: 'radiogroup', 'aria-label': t.chooseClothes }, ...cards),
     ];
@@ -235,16 +300,43 @@ export const workshop: PageMaker = ([from = '']) => {
     return [...out, grid];
   }
 
+<<<<<<< HEAD
   const next = button(t.next, () => go(photo ? 'nom/photo' : `nom/${writeParts(parts)}`), 'main');
+=======
+  const toName = () => go(photo ? 'nom/photo' : `nom/${writeParts(parts)}`);
+  const next = h('div', { class: 'actions tight' });
+  if (inApp && state.editing && state.mine) {
+    // Il est déjà assis sur la barre : il se change devant nous, et on peut continuer.
+    const { id } = state.mine;
+    const wear = button(t.appDone, () => {
+      wear.disabled = true;
+      settle({ look: look(parts), name: state.name, nature: state.nature as Nature, lang }, id)
+        .then(() => (done.textContent = t.appChanged), (error: unknown) => (console.error(error), (done.textContent = t.appFailed)))
+        .finally(() => {
+          wear.disabled = false;
+          open(lastTab);
+        });
+    }, 'main');
+    next.append(done, button(t.appRename, toName), wear);
+  } else next.append(button(t.next, toName, 'main'));
+>>>>>>> ancien-compagnon
   undo.disabled = true;
   save();
   open(lastTab);
   return {
+<<<<<<< HEAD
     back: photo ? 'photo' : '',
     color: '#8fe0d6',
     el: h('div', { class: 'workshop' },
       h('div', { class: 'workshop-pet' }, onBar(stage), h('div', { class: 'actions tight' }, dice, undo, photo && button(t.reframe, () => go('cadrer')))),
       h('div', { class: 'workshop-choices' }, heading(t.workshopTitle), strip, panel),
+=======
+    back: photo && !photo.cut ? 'photo' : '',
+    color: '#8fe0d6',
+    el: h('div', { class: 'workshop' },
+      h('div', { class: 'workshop-pet' }, onBar(stage), h('div', { class: 'actions tight' }, keep, dice, undo, photo && !photo.cut && button(t.reframe, () => go('cadrer')))),
+      h('div', { class: 'workshop-choices' }, heading(inApp && state.editing ? t.appDress(state.name) : t.workshopTitle), strip, panel),
+>>>>>>> ancien-compagnon
       h('div', { class: 'workshop-next' }, next)),
   };
 };

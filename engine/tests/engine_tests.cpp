@@ -576,8 +576,13 @@ static void putTests() {
         life.pass(0.6f, true, 1 / 60.f);
         CHECK(life.brain.act() == Act::Held && std::fabs(620 - life.brain.height() - below) < 12);
         life.brain.release();
+<<<<<<< HEAD
         life.pass(3, true, 1 / 60.f);
         const bool near = below < 100;
+=======
+        const bool near = below < 100;
+        life.pass(near ? 1.5f : 3, true, 1 / 60.f);
+>>>>>>> ancien-compagnon
         CHECK(life.brain.height() == (near ? 620 : 0) && life.brain.perch() == (near ? 42 : 0) && std::fabs(life.brain.x() - 1000) < 20);
     }
 }
@@ -656,6 +661,69 @@ static void windowTests() {
         life.pass(25);
         CHECK(life.brain.height() == 0 && std::fabs(life.brain.x() - 1500) < 140);
     }
+<<<<<<< HEAD
+=======
+    for (const float foot : {0.f, 90.f, 260.f}) {
+        // Par la droite aussi, et en sautant si la fenêtre flotte au-dessus de la barre ; il finit loin des boutons.
+        Life life;
+        life.world.ledges = {{42, 600, 1150, 620, 600, 1300, false, true, foot}};
+        life.pass(0.1f);
+        life.brain.ask(Ask::Climb);
+        float grip = 0, highest = 0, before = 0;
+        for (int i = 0; i < 3000 && life.brain.act() != Act::Look; ++i) {
+            life.pass(1 / 30.f, true, 1 / 30.f);
+            if (life.brain.act() == Act::Climb) grip = std::max(grip, std::fabs(life.brain.x() - 1327));
+            highest = std::max(highest, std::fabs(life.brain.height() - before)), before = life.brain.height();
+        }
+        CHECK(life.did(Act::Climb) && life.did(Act::Leap) && grip < 13 && highest < 60);
+        CHECK(life.brain.height() == 620 && life.brain.perch() == 42 && life.brain.x() < 1150);
+    }
+    {
+        // Trop haute pour s'y asseoir : il grimpe, regarde la vue, et redescend.
+        Life life;
+        life.world.ledges = {{42, 0, 0, 900, 600, 1300, false, true, 0, true}};
+        life.pass(0.1f);
+        life.brain.ask(Ask::Climb);
+        float top = 0;
+        for (int i = 0; i < 1500; ++i) life.pass(1 / 20.f, true, 1 / 60.f), top = std::max(top, life.brain.height());
+        CHECK(life.did(Act::Climb) && life.did(Act::Glide) && life.said.count(Say::OnTop) && top > 800 && top < 900 && life.brain.height() == 0);
+        // Fermée pendant qu'il y est accroché, elle le laisse tomber.
+        life.brain.ask(Ask::Climb);
+        for (int i = 0; i < 900 && life.brain.height() < 300; ++i) life.pass(1 / 20.f, true, 1 / 60.f);
+        life.world.ledges.clear(), life.pass(0.1f);
+        CHECK(life.brain.act() == Act::Air);
+    }
+    {
+        // Il suit la fenêtre qu'on déplace pendant qu'il marche vers elle.
+        Life life;
+        Window window(life, 300, 900, 620);
+        life.brain.ask(Ask::Climb);
+        life.pass(1, true, 1 / 60.f), window.drag(-100, 1);
+        window.drag(0, 0.1f);
+        for (int i = 0; i < 2000 && life.brain.act() != Act::Look; ++i) life.pass(0.04f);
+        CHECK(life.did(Act::Climb) && life.brain.height() == 620 && life.brain.perch() == 42);
+    }
+    for (const bool edge : {false, true}) {
+        // Sans rien lui demander, il sort plusieurs fois par heure, et saute d'une fenêtre à l'autre.
+        int outings = 0, hops = 0;
+        for (unsigned seed = 1; seed < 9; ++seed) {
+            Life life(Nature::Shy, {}, seed);
+            life.world.wall = 1000;
+            if (!edge) life.world.ledges = {{1, 300, 800, 400, 300, 950, true, true, 50}, {2, 900, 1300, 620, 900, 1450, true, false, 200}};
+            bool up = false;
+            std::int64_t last = 0;
+            for (int i = 0; i < 3600; ++i) {
+                life.pass(1);
+                const bool now = life.brain.height() > 200;
+                outings += now && !up, up = now;
+                if (const auto perch = life.brain.perch(); up && perch && last && perch != last) ++hops;
+                last = up ? life.brain.perch() : 0;
+            }
+        }
+        std::printf("sorties par heure : %.1f, sauts : %.1f\n", outings / 8.0, hops / 8.0);
+        CHECK(edge ? outings >= 8 * 2 && outings <= 8 * 10 : outings >= 8 * 5 && outings <= 8 * 20 && hops >= 8);
+    }
+>>>>>>> ancien-compagnon
     for (const bool side : {true, false})
         for (const float there : {830.f, 1040.f, 1255.f}) {
             // Un voisin y est déjà : il s'installe à côté, jamais sur ses genoux.
@@ -915,6 +983,11 @@ static void critterTests() {
         home.pass(4);
         CHECK(pet.height() < 1);
         // On déplace la fenêtre : il part avec elle, il ne reste pas en arrière.
+<<<<<<< HEAD
+=======
+        while (home.brain.act() == Act::Walk) home.pass(1);
+        home.pass(1);
+>>>>>>> ancien-compagnon
         const float beside = pet.offset();
         window.drag(150, 1.5f);
         CHECK(std::fabs(pet.offset() - beside) < 14 && pet.height() < 1);

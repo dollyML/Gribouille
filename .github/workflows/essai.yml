@@ -84,6 +84,26 @@ jobs:
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-6
 
+  # L'escalade, sur de vraies fenêtres.
+  grimper:
+    needs: fabriquer
+    if: contains(github.event.head_commit.message, 'grimper')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: pret, path: build }
+      - shell: pwsh
+        run: |
+          try { essai/escalade.ps1 } catch { Write-Host "::error title=escalade::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; "$_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
+          Get-Process Kiro,En,msedge,notepad -ErrorAction Ignore | Stop-Process -Force
+          exit 0
+      - shell: bash
+        run: |
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7
+
   # Qui a le clavier quand son menu se referme ?
   clavier:
     needs: fabriquer
