@@ -369,7 +369,7 @@ void Pet::remember(bool force) {
 
 core::Him Pet::him() const {
     const bool lying = brain_.asleep();
-    float left = lying ? 76.f : 52.f, right = left;
+    float left = lying ? 86.f : 52.f, right = left;
     if (const grib::Critter& pet = brain_.critter()) left = std::max(left, kPetHalf - pet.offset()), right = std::max(right, kPetHalf + pet.offset());
     const auto across = [&](float x) { return int(desktop_.screen.left) + int((brain_.x() + x) * scale_); };
     const auto up = [&](float y) { return int(desktop_.ground) - int((brain_.height() + y) * scale_); };

@@ -195,6 +195,9 @@ private:
     void askPet(Ask what);
     void nurse(float points);
     void walkPet();
+    // La place de chaque côté de lui, jusqu'au bout de l'écran ou de sa fenêtre.
+    float roomLeft() const { return x_ - (aloft_ ? ledge_.left : world_.left); }
+    float roomRight() const { return (aloft_ ? ledge_.right : world_.right) - x_; }
     Step trick();
     static Step trick(Ask what);
     void watchWorld();

@@ -296,7 +296,7 @@ void drawFigure(Pen& pen, const Look& look, const Pose& pose, float time) {
     const Pt at{pose.x + head.x * c - head.y * s, pose.y + head.x * s + head.y * c};
     if (const float size = ease(pose.lie, 0.4f, 0.95f); pose.lie > 0.5f) pen.at(at.x, 0, 0, size, size, [&] { drawPillow(pen, {}); });
     pen.at(pose.x, pose.y, pose.lean, 1 / std::sqrt(pose.squash), pose.squash, [&] { drawBody(pen, look, pose, time); });
-    if (pose.lie > 0.5f) drawBlanket(pen, pose, std::sin(time * 1.8f) * 1.3f);
+    if (pose.lie > 0.5f) pen.at(pose.x, 0, 0, 1, 1, [&] { drawBlanket(pen, pose, std::sin(time * 1.8f) * 1.3f); });
     drawToys(pen, pose, time, at);
     drawEffects(pen, pose, time, at);
 }

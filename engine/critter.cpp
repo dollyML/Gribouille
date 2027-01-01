@@ -117,7 +117,7 @@ void Critter::update(const Around& a) {
     } else if (where_ == Where::Fly) {
         goalX = side_ * 57, goalY = 66 + wave(float(std::fmod(a.now, 1000)), 3) * 5;
     } else if (cuddled) {
-        goalX = 32, goalY = 27;
+        goalX = a.pose.x + 32, goalY = 27;
     } else if (a.asleep) goalX = side_ * 40;
 
     if (jump_ < 1) {
