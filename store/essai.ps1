@@ -109,12 +109,12 @@ $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArgu
 New-Item $policy -Force | Out-Null; Set-ItemProperty $policy '*' '--remote-debugging-port=9333'
 function Page($script) {
     try {
-        $target = @(Invoke-RestMethod 'http://127.0.0.1:9333/json' -TimeoutSec 3 | Where-Object type -eq 'page')[0]
+        $target = @((Invoke-RestMethod 'http://127.0.0.1:9333/json' -TimeoutSec 3) | Where-Object type -eq 'page')[0]
         $socket = [System.Net.WebSockets.ClientWebSocket]::new(); $none = [Threading.CancellationToken]::None
         $socket.ConnectAsync($target.webSocketDebuggerUrl, $none).Wait()
         $ask = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $script; returnByValue = $true } } | ConvertTo-Json -Compress
-        $socket.SendAsync([Text.Encoding]::UTF8.GetBytes($ask), 'Text', $true, $none).Wait()
-        $buffer = [byte[]]::new(65536); $read = $socket.ReceiveAsync($buffer, $none).Result
+        $socket.SendAsync([ArraySegment[byte]]::new([Text.Encoding]::UTF8.GetBytes($ask)), 'Text', $true, $none).Wait()
+        $buffer = [byte[]]::new(65536); $read = $socket.ReceiveAsync([ArraySegment[byte]]::new($buffer), $none).Result
         $socket.Dispose()
         ([Text.Encoding]::UTF8.GetString($buffer, 0, $read.Count) | ConvertFrom-Json).result.result.value
     } catch { "pas de page : $($_.Exception.Message)" }
@@ -177,7 +177,7 @@ try {
     PageClick 'Le changer'; PageClick 'Tenues'; PageClick 'Astronaute'; PageClick "C’est bon !"
     Check "il met sa nouvelle tenue sur la barre, sans fichier à télécharger" { (Dressed 'top=space') -and (Page "document.querySelector('.done').textContent") -like '*regarde-le*' } 10 { Get-ChildItem $shelf | ForEach-Object Name }
     Start-Sleep 1; Shot '8-tenue'
-    Check 'sa garde-robe garde aussi celle qu''il quitte' { @(Get-Content "$shelf/garde-robe.txt").Count -eq 2 } 5
+    Check 'sa garde-robe garde aussi celle qu''il quitte' { @(Get-Content "$shelf/garde-robe.txt" -ErrorAction Ignore).Count -eq 2 } 5
     Page "location.hash = '#/'" | Out-Null; Start-Sleep 1
     Page "location.hash = '#/nom/animals-ruse/Ruse'" | Out-Null; Start-Sleep 1; PageClick "C’est parti !"
     Start-Sleep 1; Shot '8-deux'; Page "document.querySelectorAll('.choice')[1].click()" | Out-Null
