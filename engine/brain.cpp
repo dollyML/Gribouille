@@ -436,7 +436,7 @@ void Brain::reachTop() {
 // Peut-il passer par là ? Il faut la place de se tenir au pied, assez à grimper, et personne déjà accroché.
 bool Brain::sideFree(const Ledge& ledge, float side) const {
     const float foot = footOf(ledge, side);
-    return (side > 0 ? ledge.climbable : ledge.climbRight) && foot > world_.left + 30 && foot < world_.right - 30 && ledge.height - ledge.foot > 150 &&
+    return (side > 0 ? ledge.climbable : ledge.climbRight) && foot > world_.left + 30 && foot < world_.right - 30 && (ledge.foot < 4 || ledge.height - ledge.foot > 150) &&
            std::none_of(world_.neighbours.begin(), world_.neighbours.end(), [&](const Neighbour& n) { return std::fabs(n.x - foot) < 50 && n.height < ledge.height; });
 }
 
