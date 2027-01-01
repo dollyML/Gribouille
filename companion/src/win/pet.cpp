@@ -19,7 +19,6 @@ namespace {
 constexpr int kLookEveryMs = 500;     // vérification de la barre des tâches et du plein écran
 constexpr int kSaveEveryMs = 60000;
 constexpr int kTalkMs = 2800;
-constexpr int kMargin = 8;            // distance au bord droit, au-dessus de l'horloge
 constexpr int kWeatherEvery = 60;     // en minutes
 constexpr int kWeatherTooOld = 180;
 constexpr int kRetryMs = 10 * 60000;
@@ -30,6 +29,7 @@ constexpr wchar_t kGuest[] = L"GribouilleGuest";
 // La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler, et porter une licorne sur la tête.
 constexpr float kSide = 118, kAbove = 206, kBelow = 32;
 constexpr float kBody = 46;  // la moitié de sa largeur, une fois assis
+constexpr float kMargin = grib::kDanceRoom - kBody;  // sa distance au bord droit, au-dessus de l'horloge : il y danse sans sortir de l'écran
 constexpr float kPetRoom = 44;  // la place de son animal, à sa gauche
 constexpr float kPetHalf = 34;  // la moitié de la largeur de l'animal
 constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
@@ -170,7 +170,8 @@ void Pet::findSeat() {
         if (other != window_ && width > 0 && prop(other, L"Seat") < prop(window_, L"Seat")) taken.push_back({left - 1, left - 1 + width});
     }
     const int pet = brain_.critter() ? int(kPetRoom * scale_) : 0;
-    const int width = 2 * sway() + pet, offset = MulDiv(settings_.offset(kMargin), desktop_.dpi, 96);
+    const int chosen = settings_.offset(-1);
+    const int width = 2 * sway() + pet, offset = chosen < 0 ? int(kMargin * scale_) : MulDiv(chosen, desktop_.dpi, 96);
     const int left = core::placeX({int(desktop_.screen.left), int(desktop_.screen.right)}, width, offset, taken);
     home_ = left + pet + sway();
     SetPropW(window_, L"HomeLeft", LongToHandle(left + 1));
@@ -307,7 +308,9 @@ int Pet::tick() {
         if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking())) {
             if (said == grib::Say::Unlocked && news_ >= 0) {
                 const grib::Reward& won = grib::reward(news_);
-                speak(std::wstring(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n")) + text::widen(manifest_.french ? won.fr : won.en) + L" !", 2 * kTalkMs);
+                std::wstring name = text::widen(manifest_.french ? won.fr : won.en);
+                if (!name.ends_with(L'!')) name += say(L" !", L"!");
+                speak(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n") + name, 2 * kTalkMs);
             } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         }
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();

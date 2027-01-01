@@ -16,7 +16,7 @@ check() { if eval "$2"; then echo "ok    $1"; else echo "RATÉ  $1"; failures=$(
 shot() { import -window root "$shots/$1.png"; }
 click() { xdotool mousemove "$1" "$2"; sleep 0.2; xdotool click "${3:-1}"; sleep 0.5; }
 # Le compagnon est assis au bord droit, en bas : sa place ne dépend que de la taille de l'écran.
-pet_x=962 pet_y=545
+pet_x=957 pet_y=545
 caress() { local i x; for i in 1 2 3 4; do for x in -22 -10 0 12 22 10 0 -10; do xdotool mousemove $((pet_x + x)) 530; sleep 0.04; done; done; }
 menu() { click $pet_x $pet_y 3; }
 # Un bouton de sa bulle, là où il est quand le compagnon est assis : le bas de la bulle est alors à 494. Debout, elle est plus haute.
