@@ -34,8 +34,9 @@ constexpr wchar_t kGuest[] = L"GribouilleGuest";
 constexpr wchar_t kSite[] = L"https://dollyml.github.io/Gribouille/";
 
 // La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler et ouvrir un parapluie.
-constexpr float kSide = 98, kAbove = 172, kBelow = 32;
+constexpr float kSide = 110, kAbove = 172, kBelow = 32;
 constexpr float kBody = 46;  // la moitié de sa largeur, une fois assis
+constexpr float kPetRoom = 44;  // la place de son animal, à sa gauche
 constexpr int kPageWidth = 290;
 constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
 
@@ -97,6 +98,15 @@ Entry tile(std::wstring text, Hold what, std::function<void()> action, int share
     Entry item = tile(std::move(text), Icon::Thing, std::move(action), share);
     item.thing = what;
     return item;
+}
+Entry drawn(std::wstring text, std::function<void(grib::Pen&)> art, std::function<void()> action, int share = 3) {
+    Entry item = tile(std::move(text), Icon::None, std::move(action), share);
+    item.art = std::move(art);
+    return item;
+}
+std::function<void(grib::Pen&)> portrait(grib::Species species, int coat, int stage) {
+    const float size = species == grib::Species::Hamster ? 0.62f : 0.5f;
+    return [=](grib::Pen& pen) { pen.at(0, 11.5f, 0, size, size, [&] { grib::drawCritter(pen, species, coat, std::max(stage, 1)); }); };
 }
 Entry check(std::wstring text, bool on, std::function<void()> action) {
     Entry item;
@@ -198,6 +208,8 @@ void Pet::lookAtDesktop() {
     desktop_ = Desktop::read();
     size_ = shared::size();
     seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), sound_ = shared::sound();
+    climbs_ = shared::climbs(), likeYou_ = shared::likeYou(), calls_ = shared::calls(), dance_ = shared::dance();
+    busy_ = load_.heavy();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
     if (canvas_.width() == 0 || scale != scale_) {
         brain_.zoomed(scale_ / scale);
@@ -215,6 +227,9 @@ void Pet::lookAtDesktop() {
         if (hide) bubble_.hide(), speaker_.stop(), heard_ = {};
         ShowWindow(window_, hide ? SW_HIDE : SW_SHOWNOACTIVATE);
     }
+    // Derrière un film ou un jeu en plein écran, il n'écoute plus rien.
+    const bool curious = dance_ == shared::Dance::Unasked && !askedDance_ && !guest_;
+    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, !hidden_ && calls_);
     // La barre des tâches se remet parfois devant : on reprend sa place, sans voler le clavier.
     if (!hidden_) SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
@@ -227,9 +242,10 @@ void Pet::findSeat() {
         const int left = prop(other, L"HomeLeft"), width = prop(other, L"HomeWidth");
         if (other != window_ && width > 0 && prop(other, L"Seat") < prop(window_, L"Seat")) taken.push_back({left - 1, left - 1 + width});
     }
-    const int width = 2 * sway(), offset = MulDiv(settings_.offset(kMargin), desktop_.dpi, 96);
+    const int pet = brain_.critter() ? int(kPetRoom * scale_) : 0;
+    const int width = 2 * sway() + pet, offset = MulDiv(settings_.offset(kMargin), desktop_.dpi, 96);
     const int left = core::placeX({int(desktop_.screen.left), int(desktop_.screen.right)}, width, offset, taken);
-    home_ = left + width / 2;
+    home_ = left + pet + sway();
     SetPropW(window_, L"HomeLeft", LongToHandle(left + 1));
     SetPropW(window_, L"HomeWidth", LongToHandle(width));
 }
@@ -246,6 +262,48 @@ void Pet::followWeather() {
     if (fresh || now() < nextAsk_) return;
     nextAsk_ = now() + kRetryMs;
     online::askWeather(window_, kWeatherCame, city.latitude, city.longitude);
+}
+
+// Les fenêtres et l'application de devant : où elles sont, et quel programme c'est. Rien d'autre.
+void Pet::lookAround() {
+    using Act = grib::Brain::Act;
+    const std::int64_t time = now(), perch = brain_.perch();
+    const Act act = brain_.act();
+    core::Box box;
+    bool moved = false;
+    if (perch) {
+        const bool there = senses::boxOf(reinterpret_cast<HWND>(std::intptr_t(perch)), box);
+        moved = !there || box.left != seat_.left || box.top != seat_.top || box.right != seat_.right;
+        if (moved) ridingUntil_ = time + 400, seat_ = box;
+    }
+    if (!climbs_) edges_.clear();
+    else if (moved || time >= nextScan_) {
+        edges_ = core::edgesOf(senses::openWindows(), {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.screen.bottom)}, desktop_.ground, float(desktop_.dpi) / 96);
+        nextScan_ = time + (perch || act == Act::Held || act == Act::Air ? 150 : 1000);
+    }
+
+    if (time < nextApp_) return;
+    nextApp_ = time + 1000;
+    const DWORD front = likeYou_ ? senses::frontProcess() : 0;
+    if (front == GetCurrentProcessId()) return;  // son propre menu
+    switch (core::programOf(senses::pathOf(front))) {
+        case core::Program::Code: app_ = grib::App::Code; break;
+        case core::Program::Film: app_ = grib::App::Film; break;
+        case core::Program::Game: app_ = grib::App::Game; break;
+        case core::Program::Draw: app_ = grib::App::Draw; break;
+        case core::Program::Write: app_ = grib::App::Write; break;
+        default: app_ = grib::App::None; break;
+    }
+}
+
+// Il compte les temps sans à-coups, et se recale doucement sur la musique.
+void Pet::listen() {
+    ears_.ignore(speaker_.playing());
+    const double time = seconds(), step = std::min(time - beatAt_, 0.5), heard = ears_.beat(time);
+    beatAt_ = time;
+    beat_ += step / double(ears_.tempo());
+    beat_ = ears_.music() ? beat_ + std::remainder(heard - beat_, 1.0) * (1 - std::exp(-step * 3)) : heard;
+    if (dance_ == shared::Dance::Unasked && !askedDance_ && !guest_ && ears_.sound() && !hidden_ && !bubble_.visible() && !brain_.asleep()) askDance();
 }
 
 grib::World Pet::world() const {
@@ -271,6 +329,15 @@ grib::World Pet::world() const {
     w.sky = skyOf(report_.weather.sky);
     w.celsius = report_.weather.celsius;
     w.seasonal = seasonal_, w.concerts = concerts_;
+    w.climbs = climbs_, w.listens = dance_ == shared::Dance::Yes;
+    for (const core::Edge& edge : edges_) {
+        const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
+        w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
+    }
+    w.music = ears_.music(), w.tempo = ears_.tempo(), w.beat = beat_;
+    w.app = ears_.talking() ? grib::App::Call : app_;
+    w.ringing = ears_.ringing();
+    w.studying = studyEnd_ != 0, w.busy = busy_;
     return w;
 }
 
@@ -290,6 +357,9 @@ int Pet::tick() {
     }
     int pace = 250;  // caché derrière un jeu ou un film : presque rien
     if (!hidden_ || brain_.act() == grib::Brain::Act::Bye) {
+        lookAround();
+        listen();
+        if (studyEnd_ && time >= studyEnd_) studyEnd_ = 0, brain_.ask(Ask::Praise);
         brain_.update(world());
         if (brain_.gone()) {
             PostQuitMessage(0);
@@ -300,8 +370,15 @@ int Pet::tick() {
             settings_.setOffset(MulDiv(std::max<int>(0, desktop_.screen.right - right), 96, desktop_.dpi));
             findSeat();
         }
-        if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking()))
-            speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
+        const int news = brain_.takeNews();
+        if (news >= 0) news_ = news;
+        if (const grib::Say said = brain_.takeWords(); said != grib::Say::None && (!bubble_.visible() || bubble_.speaking())) {
+            if (said == grib::Say::Unlocked && news_ >= 0) {
+                const grib::Reward& won = grib::reward(news_);
+                speak(std::wstring(say(L"Surprise débloquée : ", L"Surprise unlocked: ")) + text::widen(manifest_.french ? won.fr : won.en) + L" !", 2 * kTalkMs);
+            } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
+        }
+        if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();
         if (!hidden_) render();
         playSong();
         if (bubble_.visible()) bubble_.follow(aboveHead(), desktop_.screen);
@@ -309,7 +386,7 @@ int Pet::tick() {
         using Act = grib::Brain::Act;
         const Act act = brain_.act();
         const bool calm = act == Act::Sit || act == Act::Nap || act == Act::Bed || act == Act::Read || act == Act::Sulk;
-        pace = calm && !held_ && !bubble_.moving() ? 31 : 14;
+        pace = calm && !held_ && !bubble_.moving() && time > ridingUntil_ ? 31 : 14;
     }
     if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
     return pace;
@@ -318,7 +395,7 @@ int Pet::tick() {
 // Le son suit ses gestes : il commence avec la première note, et s'arrête dès qu'il fait autre chose.
 void Pet::playSong() {
     const grib::Brain::Song song = brain_.song();
-    if (!sound_ || hidden_ || song.tune < 0) {
+    if (!sound_ || hidden_ || song.tune < 0 || (ears_.music() && !speaker_.playing())) {
         if (speaker_.playing()) speaker_.stop(), RemovePropW(window_, L"Playing");
         heard_ = {};
         return;
@@ -409,6 +486,22 @@ std::function<void()> Pet::asking(Ask what) {
     };
 }
 
+// Il entend du son pour la première fois : il demande avant de chercher le rythme.
+void Pet::askDance() {
+    askedDance_ = true;
+    const auto answered = [this](bool yes) {
+        shared::setDance(dance_ = yes ? shared::Dance::Yes : shared::Dance::No);
+        bubble_.hide();
+        if (yes) brain_.ask(Ask::Dance);
+    };
+    open({{title(say(L"Il y a du son !", L"I hear something!")),
+           words(say(L"Je peux danser en rythme quand tu mets de la musique ? Je suis le rythme, je n’enregistre rien.",
+                     L"Can I dance along when you play music? I follow the beat, I never record anything.")),
+           button(say(L"Non", L"No"), Icon::None, [=] { answered(false); }, 2), button(say(L"Oui", L"Yes"), Icon::None, [=] { answered(true); }, 2)},
+          250},
+         kQuestionMs);
+}
+
 Entry Pet::backTo(void (Pet::*page)()) {
     return button(say(L"Retour", L"Back"), Icon::Back, [this, page] { (this->*page)(); });
 }
@@ -429,6 +522,9 @@ void Pet::openMenu() {
     auto& items = sheet.items;
     if (mood == grib::Mood::Angry) items.push_back(words(say(L"Fâché… Un câlin ?", L"Upset… How about a hug?"), true));
     if (mood == grib::Mood::Sad) items.push_back(words(say(L"Un peu triste… Un câlin ?", L"A bit sad… How about a hug?"), true));
+    Entry missions = button(std::wstring(say(L"Missions du jour : ", L"Today’s missions: ")) + std::to_wstring(brain_.memory().doneToday()) + L"/" + std::to_wstring(grib::kMissions), Icon::Star, [this] { openMissions(); });
+    missions.on = brain_.memory().doneToday() == grib::kMissions;
+    items.push_back(missions);
     items.push_back(tile(say(L"Câlin", L"Hug"), Icon::Heart, asking(Ask::Hug), 2));
     items.push_back(tile(say(L"Manger", L"Eat"), Hold::Cookie, [this] { openSnacks(); }, 2));
     items.push_back(tile(say(L"Jouer", L"Play"), Hold::Ball, [this] { openGames(); }, 2));
@@ -441,6 +537,11 @@ void Pet::openMenu() {
 void Pet::openMore() {
     static constexpr const wchar_t* kNatures[][2] = {{L"Timide", L"Shy"}, {L"Énergique", L"Lively"}, {L"Paresseux", L"Lazy"}, {L"Dramatique", L"Dramatic"}};
     Sheet sheet{{title(text::widen(manifest_.name)), words(kNatures[int(nature_)][manifest_.french ? 0 : 1], true),
+                 [this] {
+                     const grib::Critter& pet = brain_.critter();
+                     return drawn(say(L"Son animal", L"Their pet"), pet ? portrait(pet.species(), brain_.memory().coat[int(pet.species()) - 1], pet.stage()) : portrait(grib::Species::Cat, 0, 2), [this] { openPet(); }, 2);
+                 }(),
+                 tile(say(L"Étudier", L"Study"), Icon::Clock, [this] { openStudy(); }, 2),
                  tile(say(L"Bravo !", L"Well done!"), Icon::Star, asking(Ask::Compliment)), tile(say(L"Consoler", L"Comfort"), Icon::Drop, asking(Ask::Console)),
                  tile(say(L"Gronder", L"Scold"), Icon::Bolt, asking(Ask::Scold)), tile(say(L"Amitié", L"Friends"), Icon::Gift, [this] { openFriendship(); }),
                  tile(say(L"Réglages", L"Settings"), Icon::Gear, [this] { openSettings(); }), tile(say(L"Un autre", L"Another"), Icon::Plus, [this] { openSite(); })},
@@ -472,7 +573,8 @@ void Pet::openGames() {
     const auto earned = [&](const wchar_t* name, Icon icon, Ask what, int needed) { return level >= needed ? tile(name, icon, asking(what)) : tile(name, Icon::Lock, nullptr); };
     static constexpr Ask kSurprises[] = {Ask::Ball, Ask::Dance, Ask::Juggle, Ask::Draw, Ask::Music, Ask::HighFive, Ask::Flip};
     const Ask surprise = kSurprises[GetTickCount() / 16 % (level >= 4 ? 7 : level >= 2 ? 6 : 5)];
-    Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), tile(say(L"Ballon", L"Ball"), Hold::Ball, asking(Ask::Ball)),
+    Sheet sheet{{title(say(L"On joue ?", L"Shall we play?")), button(say(L"Grimper", L"Climb"), Icon::Window, climbs_ ? asking(Ask::Climb) : [this] { openSenses(); }, 2),
+                 button(L"Album", Icon::Gift, [this] { openAlbum(0); }, 2), tile(say(L"Ballon", L"Ball"), Hold::Ball, asking(Ask::Ball)),
                  tile(say(L"Danser", L"Dance"), Icon::Note, asking(Ask::Dance)), tile(say(L"Jongler", L"Juggle"), Icon::Loop, asking(Ask::Juggle)),
                  tile(say(L"Lire", L"Read"), Hold::Book, asking(Ask::Read)), tile(say(L"Dessiner", L"Draw"), Hold::Pad, asking(Ask::Draw)),
                  tile(say(L"Surprise", L"Surprise"), Icon::Gift, asking(surprise)), tile(say(L"Saluer", L"Wave"), Icon::Wave, asking(Ask::Hello)),
@@ -539,6 +641,247 @@ void Pet::openFriendship() {
     open(std::move(sheet));
 }
 
+// ————— Missions et album —————
+
+void Pet::openMissions() {
+    const grib::Memory& memory = brain_.memory();
+    Sheet sheet{{title(say(L"Missions du jour", L"Today’s missions"))}, kPageWidth};
+    for (int i = 0; i < grib::kMissions; ++i) {
+        const grib::Goal goal = memory.mission[i];
+        const int steps = grib::stepsOf(goal);
+        std::wstring name = text::widen(grib::missionText(goal, memory.missionDay, manifest_.french));
+        if (steps > 1 && !memory.done(i)) name += L" (" + std::to_wstring(memory.progress[i]) + L"/" + std::to_wstring(steps) + L")";
+        sheet.items.push_back(check(name, memory.done(i), [this, goal] { doMission(goal); }));
+    }
+    int next = 0;
+    while (next < grib::kRewards && grib::reward(next).stars <= memory.stars) ++next;
+    std::wstring line = (memory.stars == 1 ? std::wstring(say(L"1 étoile. ", L"1 star. ")) : std::to_wstring(memory.stars) + say(L" étoiles. ", L" stars. "));
+    if (next < grib::kRewards) line += say(L"Prochaine surprise dans ", L"Next surprise in ") + std::to_wstring(grib::reward(next).stars - memory.stars) + L".";
+    else line += say(L"L’album est complet !", L"The album is complete!");
+    sheet.items.push_back(words(line, true));
+    sheet.items.push_back(backTo(&Pet::openMenu));
+    sheet.items.back().share = 2;
+    Entry album = button(L"Album", Icon::Gift, [this] { openAlbum(0); }, 2);
+    album.fill = kYellow;
+    sheet.items.push_back(album);
+    open(std::move(sheet));
+}
+
+// Cliquer une mission la commence, ou explique comment faire.
+void Pet::doMission(grib::Goal goal) {
+    using grib::Goal;
+    const auto tip = [this](const wchar_t* french, const wchar_t* english) { speak(say(french, english), 2 * kTalkMs); };
+    switch (goal) {
+        case Goal::Hug: return asking(Ask::Hug)();
+        case Goal::Snack: case Goal::Favourite: return openSnacks();
+        case Goal::Dance: return asking(Ask::Dance)();
+        case Goal::Compliment: return asking(Ask::Compliment)();
+        case Goal::Draw: return asking(Ask::Draw)();
+        case Goal::Nap: return asking(Ask::Nap)();
+        case Goal::Ball: return asking(Ask::Ball)();
+        case Goal::Juggle: return asking(Ask::Juggle)();
+        case Goal::Read: return asking(Ask::Read)();
+        case Goal::Climb: return asking(Ask::Climb)();
+        case Goal::Concert: return openMusic();
+        case Goal::HighFive: return asking(Ask::HighFive)();
+        case Goal::Flip: return asking(Ask::Flip)();
+        case Goal::Care: case Goal::PetPlay: return openPet();
+        case Goal::Wear: case Goal::Rare: return openAlbum(0);
+        case Goal::Study: return openStudy();
+        case Goal::Stroke: return tip(L"Passe la souris sur moi, à gauche, à droite !", L"Move the mouse over me, left and right!");
+        case Goal::Throw: return tip(L"Attrape-moi avec la souris, et lance-moi !", L"Grab me with the mouse and throw me!");
+        case Goal::Ride: return tip(L"Attrape-moi, et pose-moi en haut d’une fenêtre !", L"Grab me and set me down on top of a window!");
+        case Goal::MakeUp: return tip(L"Clique trois fois sur moi… puis fais-moi un câlin.", L"Click me three times… then give me a hug.");
+        case Goal::Listen: return tip(L"Mets de la musique, je danse avec toi !", L"Play some music, I’ll dance with you!");
+        default: return tip(L"Laisse-moi seul quelques minutes, je vais chercher !", L"Leave me alone for a few minutes, I’ll go and look!");
+    }
+}
+
+// Ce que les étoiles ont ouvert, et ce qui vient ensuite.
+void Pet::openAlbum(int page) {
+    constexpr int kPerPage = 9;
+    const grib::Memory& memory = brain_.memory();
+    Sheet sheet{{title(std::wstring(L"Album : ") + std::to_wstring(memory.stars) + (memory.stars == 1 ? say(L" étoile", L" star") : say(L" étoiles", L" stars")))}, kPageWidth};
+    for (int i = page * kPerPage; i < std::min(grib::kRewards, (page + 1) * kPerPage); ++i) {
+        const grib::Reward& one = grib::reward(i);
+        if (memory.stars < one.stars) {
+            sheet.items.push_back(tile(std::to_wstring(one.stars) + say(L" étoiles", L" stars"), Icon::Lock, nullptr));
+            continue;
+        }
+        const std::wstring name = text::widen(manifest_.french ? one.fr : one.en);
+        switch (one.prize) {
+            case grib::Prize::Pet: {
+                const int which = grib::petsAllowed(one.stars);
+                sheet.items.push_back(drawn(name, portrait(grib::Species(which), 0, 2), [this] { openPet(); }));
+                break;
+            }
+            case grib::Prize::Outfit: {
+                const bool on = memory.outfit == one.what;
+                Entry item = drawn(name, [this, number = one.what](grib::Pen& pen) {
+                    const grib::Look worn = grib::dressed(look_, grib::outfit(number));
+                    pen.at(0, number == 3 || number == 8 ? 6.f : 3.f, 0, 0.32f, 0.32f, [&] { grib::drawHeadOnly(pen, worn, grib::sitting()); });
+                }, [this, number = one.what, on, page] {
+                    brain_.wearOutfit(on ? 0 : number);
+                    remember();
+                    openAlbum(page);
+                });
+                item.on = on;
+                sheet.items.push_back(item);
+                break;
+            }
+            case grib::Prize::Trick: {
+                const Ask what = Ask(one.what);
+                sheet.items.push_back(what == Ask::Magic ? tile(name, Hold::Wand, asking(what))
+                                                         : tile(name, what == Ask::Bubbles ? Icon::Bubbles : what == Ask::Moonwalk ? Icon::Note : what == Ask::Spin ? Icon::Loop : Icon::Star, asking(what)));
+                break;
+            }
+        }
+    }
+    sheet.items.push_back(words(say(L"Trois missions par jour, une étoile chacune.", L"Three missions a day, one star each."), true));
+    sheet.items.push_back(backTo(&Pet::openMissions));
+    sheet.items.back().share = 2;
+    sheet.items.push_back(button(page ? say(L"Début", L"Start") : say(L"Suite", L"Next"), Icon::None, [this, page] { openAlbum(1 - page); }, 2));
+    open(std::move(sheet));
+}
+
+// ————— Son animal —————
+
+void Pet::openPet() {
+    const grib::Memory& memory = brain_.memory();
+    const grib::Critter& pet = brain_.critter();
+    if (!pet) return openPetChoice();
+    const int species = int(pet.species());
+    static constexpr const wchar_t* kNames[][2] = {{L"Son chat", L"Their cat"}, {L"Son hamster", L"Their hamster"}, {L"Son dragon", L"Their dragon"}};
+    std::wstring name = settings_.petName(species);
+    if (name.empty()) name = say(kNames[species - 1][0], kNames[species - 1][1]);
+    std::wstring growth = say(L"Il a fini de grandir.", L"It’s all grown up.");
+    if (pet.stage() + 1 < grib::kStages) {
+        const int left = std::max(1, int(std::ceil(grib::kGrownAt[pet.stage() + 1] - memory.care[species - 1])));
+        growth = manifest_.french ? L"Encore " + std::to_wstring(left) + L" de soins et il grandit." : std::to_wstring(left) + L" more care and it grows.";
+    }
+    // La page reste ouverte : on voit l'animal réagir juste en dessous.
+    const auto doing = [this](Ask what) {
+        return [this, what] {
+            brain_.ask(what);
+            openPet();
+        };
+    };
+    const auto next = portrait(pet.species(), (memory.coat[species - 1] + 1) % grib::kCoats, pet.stage());
+    Sheet sheet{{title(name), words(growth, true), tile(say(L"Caresser", L"Stroke"), Icon::Heart, doing(Ask::PetLove)), tile(say(L"Nourrir", L"Feed"), Hold::Cookie, doing(Ask::PetFeed)),
+                 tile(say(L"Jouer", L"Play"), Hold::Ball, doing(Ask::PetPlay)),
+                 pet.stage() > 0 ? tile(say(L"Son tour", L"Its trick"), Icon::Star, doing(Ask::PetTrick)) : tile(say(L"Son tour", L"Its trick"), Icon::Lock, nullptr),
+                 drawn(say(L"Couleur", L"Colour"), next, [this] {
+                     brain_.recolor();
+                     remember();
+                     openPet();
+                 }),
+                 tile(say(L"Son nom", L"Its name"), Hold::Pad, [this] { openPetName(); })},
+                kPageWidth};
+    sheet.items.push_back(button(say(L"Un autre animal", L"Another pet"), Icon::Loop, [this] { openPetChoice(); }));
+    sheet.items.push_back(backTo(&Pet::openMore));
+    open(std::move(sheet));
+}
+
+void Pet::openPetChoice() {
+    const grib::Memory& memory = brain_.memory();
+    static constexpr const wchar_t* kNames[][2] = {{L"Chat", L"Cat"}, {L"Hamster", L"Hamster"}, {L"Dragon", L"Dragon"}};
+    const bool free = memory.mayAdopt();
+    Sheet sheet{{title(say(L"Son animal", L"Their pet"))}, kPageWidth};
+    for (int i = 1; i <= grib::kSpecies; ++i) {
+        const auto species = grib::Species(i);
+        const bool mine = memory.has(species);
+        std::wstring name = mine ? settings_.petName(i) : L"";
+        if (name.empty()) name = say(kNames[i - 1][0], kNames[i - 1][1]);
+        Entry item = drawn(name, portrait(species, memory.coat[i - 1], 2), nullptr);
+        if (mine || free) item.action = [this, species, i] {
+            brain_.adopt(species);
+            remember();
+            lookAtDesktop();
+            settings_.petName(i).empty() ? openPetName() : openPet();
+        };
+        item.on = memory.pet == species;
+        sheet.items.push_back(item);
+    }
+    int next = 0;
+    while (next < grib::kRewards && (grib::reward(next).prize != grib::Prize::Pet || grib::reward(next).stars <= memory.stars)) ++next;
+    std::wstring line = say(L"Choisis-en un !", L"Choose one!");
+    if (!free) {
+        if (next == grib::kRewards) line = say(L"Ils vivent tous avec lui, un à la fois.", L"They all live here, one at a time.");
+        else {
+            const int left = grib::reward(next).stars - memory.stars;
+            line = (memory.adopted ? std::wstring(say(L"Un de plus dans ", L"One more in ")) : std::wstring(say(L"Un animal à adopter dans ", L"A pet to adopt in "))) + std::to_wstring(left) +
+                   (left == 1 ? say(L" étoile.", L" star.") : say(L" étoiles.", L" stars."));
+        }
+    }
+    sheet.items.push_back(words(line, true));
+    if (!free && !memory.adopted) sheet.items.push_back(button(say(L"Missions du jour", L"Today’s missions"), Icon::Star, [this] { openMissions(); }));
+    sheet.items.push_back(memory.pet == grib::Species::None ? backTo(&Pet::openMore) : backTo(&Pet::openPet));
+    open(std::move(sheet));
+}
+
+void Pet::openPetName() {
+    Entry field;
+    field.kind = Kind::Field;
+    field.text = say(L"Écris son nom", L"Type its name");
+    Entry ok = button(say(L"D’accord", L"OK"), Icon::None, [this] {
+        std::wstring name = bubble_.typed().substr(0, 16);
+        while (!name.empty() && name.back() == L' ') name.pop_back();
+        while (!name.empty() && name.front() == L' ') name.erase(0, 1);
+        if (!name.empty()) settings_.setPetName(int(brain_.memory().pet), name);
+        openPet();
+    }, 2);
+    ok.fill = kYellow;
+    open({{title(say(L"Comment s’appelle-t-il ?", L"What’s its name?")), field, ok, button(say(L"Plus tard", L"Later"), Icon::None, [this] { openPet(); }, 2)}, kPageWidth});
+}
+
+// ————— Étudier ensemble —————
+
+void Pet::openStudy() {
+    if (studyEnd_) {
+        const int left = int((studyEnd_ - now() + 59999) / 60000);
+        return open({{title(say(L"On étudie !", L"We’re studying!")), words(say(L"Encore ", L"Still ") + std::to_wstring(left) + L" min."),
+                      button(say(L"Arrêter", L"Stop"), Icon::None, [this] {
+                          studyEnd_ = 0;
+                          openStudy();
+                      }),
+                      backTo(&Pet::openMore)},
+                     kPageWidth});
+    }
+    const auto lasting = [this](int minutes) {
+        return button(std::to_wstring(minutes) + L" min", Icon::None, [this, minutes] {
+            studyEnd_ = now() + std::int64_t(minutes) * 60000;
+            speak(text::widen(grib::words(grib::Say::Study, manifest_.french, 0)), kTalkMs);
+        }, 3);
+    };
+    open({{title(say(L"Étudier ensemble", L"Study together")),
+           words(say(L"Je travaille en silence à côté de toi, et je te félicite à la fin.", L"I’ll work quietly next to you, and cheer for you at the end."), true), lasting(15), lasting(25), lasting(50),
+           backTo(&Pet::openMore)},
+          kPageWidth});
+}
+
+// ————— Ce qu'il remarque —————
+
+void Pet::openSenses() {
+    const auto toggled = [this](void (*store)(bool), bool on) {
+        return [this, store, on] {
+            store(!on);
+            lookAtDesktop();
+            openSenses();
+        };
+    };
+    open({{title(say(L"Ce qu’il remarque", L"What they notice")),
+           check(say(L"Mes fenêtres, pour grimper", L"My windows, to climb"), climbs_, toggled(shared::setClimbs, climbs_)),
+           check(say(L"Ma musique, pour danser", L"My music, to dance"), dance_ == shared::Dance::Yes, [this] {
+               shared::setDance(dance_ == shared::Dance::Yes ? shared::Dance::No : shared::Dance::Yes);
+               lookAtDesktop();
+               openSenses();
+           }),
+           check(say(L"Mon application, pour faire pareil", L"My app, to do the same"), likeYou_, toggled(shared::setLikeYou, likeYou_)),
+           check(say(L"Mes appels, pour m’avertir", L"My calls, to let me know"), calls_, toggled(shared::setCalls, calls_)),
+           words(say(L"Il ne lit ni n’enregistre rien, et tout reste sur ton ordinateur.", L"They never read or record anything, and it all stays on your computer."), true), backTo(&Pet::openSettings)},
+          kPageWidth});
+}
+
 // Faux : l'utilisateur a un jour désactivé Gribouille dans Windows, et lui seul peut revenir dessus.
 void Pet::toggleAutostart() {
     if (settings_.setAutostart(!settings_.autostart())) return openSettings();
@@ -563,7 +906,7 @@ void Pet::openSettings() {
         weather = text::widen(city.name);
         if (report_.ageMinutes >= 0) weather += L" : " + std::to_wstring(int(std::lround(report_.weather.celsius))) + L" °C";
     }
-    open({{title(say(L"Réglages", L"Settings")),
+    open({{title(say(L"Réglages", L"Settings")), button(say(L"Ce qu’il remarque", L"What they notice"), Icon::Window, [this] { openSenses(); }),
            check(say(L"Revenir avec Windows", L"Come back with Windows"), settings_.autostart(), [this] { toggleAutostart(); }),
            check(say(L"S’habiller selon le jour", L"Dress for the day"), seasonal_, [this] {
                shared::setSeasonal(!seasonal_);

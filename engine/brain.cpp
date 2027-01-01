@@ -903,15 +903,14 @@ void Brain::advance(Goal goal, int steps) {
 int Brain::takeNews() { return std::exchange(news_, -1); }
 
 // La musique et l'étude se comptent en minutes.
-void Brain::countMinutes() {
-    const auto count = [&](bool on, float& seconds, Goal goal) {
-        if (on) seconds += step_;
-        if (seconds < 60) return;
-        seconds -= 60;
-        advance(goal);
+void Brain::countMinutes(float elapsed) {
+    const auto count = [&](bool on, float passed, float& seconds, Goal goal) {
+        if (on) seconds += passed;
+        for (; seconds >= 60; seconds -= 60) advance(goal);
     };
-    count(world_.music, listened_, Goal::Listen);
-    count(world_.studying, studied_, Goal::Study);
+    count(world_.music, step_, listened_, Goal::Listen);
+    // Derrière un cours en plein écran, il ne voit pas le temps passer, mais ça compte aussi.
+    count(world_.studying, elapsed, studied_, Goal::Study);
 }
 
 // ————— Son animal —————
@@ -1101,6 +1100,7 @@ void Brain::update(const World& world) {
     world_ = world;
     if (keepHome) world_.home = home;  // pas encore transmis à l'extérieur
     step_ = std::clamp(float(world.now - now_), 0.f, 0.1f);
+    const float elapsed = std::clamp(float(world.now - now_), 0.f, 3600.f);
     const bool jumped = world.now - now_ > 5;  // l'ordinateur sortait de veille
     now_ = world.now;
     if (gone_ || !started_) return;
@@ -1113,7 +1113,7 @@ void Brain::update(const World& world) {
     if (memory_.sulking && memory_.anger < 0.5f) memory_.anger = 0.5f;
 
     if (memory_.missionDay != dateOf(world_)) newMissions();
-    countMinutes();
+    countMinutes(elapsed);
     dress();
     rideWindow();
     watchWorld();

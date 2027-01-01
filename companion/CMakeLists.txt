@@ -8,7 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE MinSizeRel)
 endif()
 
-add_library(core STATIC src/core/manifest.cpp src/core/payload.cpp src/core/weather.cpp)
+add_library(core STATIC src/core/manifest.cpp src/core/payload.cpp src/core/senses.cpp src/core/weather.cpp)
 target_compile_options(core PRIVATE -Wall -Wextra)
 
 # Le dessin et le cerveau, partagés avec le site (voir engine/build_wasm.sh).
@@ -30,7 +30,7 @@ if(WIN32)
 
   add_executable(gribouille WIN32
     src/win/main.cpp src/win/pet.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
-    src/win/settings.cpp src/win/shelf.cpp src/win/speaker.cpp src/win/startup.cpp src/win/weather.cpp
+    src/win/settings.cpp src/win/senses.cpp src/win/ears.cpp src/win/shelf.cpp src/win/speaker.cpp src/win/startup.cpp src/win/weather.cpp
     res/gribouille.rc ${ICON})
   target_include_directories(gribouille PRIVATE ${CMAKE_CURRENT_BINARY_DIR} res)
   target_compile_definitions(gribouille PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)

@@ -3,12 +3,15 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "../../../engine/brain.h"
 #include "../core/manifest.h"
 #include "bubble.h"
 #include "desktop.h"
+#include "ears.h"
 #include "photo.h"
+#include "senses.h"
 #include "settings.h"
 #include "speaker.h"
 
@@ -38,6 +41,9 @@ private:
     void lookAtDesktop();
     void findSeat();
     void followWeather();
+    void lookAround();
+    void listen();
+    void askDance();
     void render();
     void playSong();
     void remember(bool force = false);
@@ -58,6 +64,14 @@ private:
     void openGames();
     void openMusic();
     void openFriendship();
+    void openMissions();
+    void openAlbum(int page);
+    void doMission(grib::Goal goal);
+    void openPet();
+    void openPetChoice();
+    void openPetName();
+    void openStudy();
+    void openSenses();
     void openSettings();
     void openCity(const std::wstring& note);
     void cityFound(LPARAM answer);
@@ -87,8 +101,18 @@ private:
     int size_ = 1;
     bool seasonal_ = true, concerts_ = true, sound_ = false;
     Speaker speaker_;
+    Ears ears_;
+    senses::Load load_;
+    bool climbs_ = true, likeYou_ = true, calls_ = true, busy_ = false, askedDance_ = false;
+    shared::Dance dance_ = shared::Dance::Unasked;
+    std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
+    core::Box seat_;                 // la fenêtre où il est
+    grib::App app_ = grib::App::None;
+    std::int64_t nextScan_ = 0, nextApp_ = 0, ridingUntil_ = 0, studyEnd_ = 0;
+    double beat_ = 0, beatAt_ = 0;
     grib::Brain::Song heard_;  // l'air qu'on entend
     std::int64_t nextLook_ = 0, nextAsk_ = 0, nextSave_ = 0, bubbleUntil_ = 0;
     std::string saved_;
     unsigned turn_ = 0;
+    int news_ = -1, stars_ = -1;
 };

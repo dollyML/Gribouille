@@ -12,7 +12,7 @@
 struct Entry {
     enum class Kind { Title, Text, Tile, Button, Check, Field, Hearts };  // Tile : un gros dessin, un mot dessous
     // Petits dessins des boutons. Les objets viennent du moteur (grib::Hold).
-    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Dots, Thing };
+    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Dots, Window, Clock, Bubbles, Thing };
 
     Kind kind = Kind::Text;
     std::wstring text;
@@ -22,6 +22,7 @@ struct Entry {
     float value = 0;               // cœurs pleins, de 0 à 5
     Icon icon = Icon::None;
     grib::Hold thing = grib::Hold::Nothing;
+    std::function<void(grib::Pen&)> art;  // un dessin à part, dans un carré de 24 sur 24 autour de l'origine
     grib::Color fill = grib::kPaper;
     bool clickable() const { return bool(action); }
 };

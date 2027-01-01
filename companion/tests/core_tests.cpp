@@ -1,10 +1,12 @@
 // Petits tests sans dépendance : chaque CHECK raté est affiché et fait échouer le programme.
+#include <cmath>
 #include <cstdio>
 #include <string>
 
 #include "../src/core/manifest.h"
 #include "../src/core/payload.h"
 #include "../src/core/placement.h"
+#include "../src/core/senses.h"
 #include "../src/core/weather.h"
 
 using namespace core;
@@ -92,7 +94,60 @@ static void placementTests() {
     CHECK(placeX({-1920, 0}, 140, 10, {}) == -150);
 }
 
+static void edgeTests() {
+    const Box screen{0, 0, 1920, 1080};
+    const int ground = 1032;
+    const auto edges = [&](const std::vector<Pane>& panes) { return edgesOf(panes, screen, ground, 1); };
+    // Une fenêtre seule, qui touche la barre : il peut l'escalader, et s'asseoir partout sauf devant ses boutons.
+    auto e = edges({{1, {400, 300, 1200, 1020}, true}});
+    CHECK(e.size() == 1 && e[0].left == 400 && e[0].right == 1050 && e[0].top == 300 && e[0].from == 400 && e[0].to == 1200 && e[0].climbable);
+    // Elle flotte au milieu de l'écran : il faudra sauter.
+    e = edges({{1, {400, 300, 1200, 700}, true}});
+    CHECK(e.size() == 1 && !e[0].climbable);
+    // Plein écran, trop haute, trop petite, ou cachée derrière une autre.
+    CHECK(edges({{1, {0, 0, 1920, 1032}, true}}).empty() && edges({{1, {400, 60, 1200, 700}, true}}).empty() && edges({{1, {400, 300, 600, 700}, true}}).empty());
+    CHECK(edges({{2, {0, 0, 1920, 1032}, false}, {1, {400, 300, 1200, 700}, true}}).empty());
+    // Une autre passe devant : il reste deux morceaux, et le côté gauche se voit toujours.
+    e = edges({{2, {600, 200, 800, 500}, false}, {1, {400, 300, 1200, 1030}, true}});
+    CHECK(e.size() == 2 && e[0].left == 400 && e[0].right == 600 && e[0].climbable && e[1].left == 800 && e[1].right == 1050 && !e[1].climbable);
+    e = edges({{2, {300, 500, 500, 900}, false}, {1, {400, 300, 1200, 1030}, true}});
+    CHECK(e.size() == 1 && !e[0].climbable);
+    // Celle de derrière ne cache rien, et une fenêtre à moitié sortie de l'écran se coupe au bord.
+    e = edges({{1, {-300, 300, 700, 1030}, true}, {2, {0, 200, 1920, 900}, false}});
+    CHECK(e.size() == 1 && e[0].left == 0 && e[0].from == -300 && !e[0].climbable);
+    // Tout grandit avec l'écran.
+    CHECK(edgesOf({{1, {400, 300, 1200, 1030}, true}}, screen, ground, 1.5f).at(0).right == 975);
+}
+
+static void programTests() {
+    CHECK(programOf("C:\\Users\\x\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe") == Program::Code && programOf("VLC.EXE") == Program::Film);
+    CHECK(programOf("D:\\SteamLibrary\\steamapps\\common\\Hades II\\Ship\\Hades2.exe") == Program::Game && programOf("ms-teams.exe") == Program::Call);
+    CHECK(programOf("C:\\Program Files\\Blender Foundation\\Blender 4.5\\blender.exe") == Program::Draw && programOf("WINWORD.EXE") == Program::Write);
+    CHECK(programOf("chrome.exe") == Program::Browser && programOf("explorer.exe") == Program::Other && programOf("") == Program::Other && programOf("\\") == Program::Other);
+}
+
+static void bellTests() {
+    const auto listen = [](double ringFor, double pause, double seconds, bool quiet = false) {
+        Bell bell;
+        double first = -1;
+        for (double t = 0; t < seconds; t += 0.25) {
+            bell.hear(t, std::fmod(t, ringFor + pause) < ringFor, quiet);
+            if (bell.ringing() && first < 0) first = t;
+        }
+        return first;
+    };
+    CHECK(listen(1, 1, 20) > 1 && listen(1, 1, 20) < 5 && listen(2, 3, 20) > 0 && listen(0.5, 1, 20) > 0);  // des sonneries
+    CHECK(listen(0.5, 8, 60) < 0 && listen(1, 15, 60) < 0);                                              // des messages qui arrivent
+    CHECK(listen(1, 1, 20, true) < 0);                                                                   // on parle déjà
+    Bell bell;
+    for (double t = 0; t < 5; t += 0.25) bell.hear(t, true, false);
+    CHECK(bell.ringing());
+    for (double t = 5; t < 9; t += 0.25) bell.hear(t, false, false);
+    CHECK(!bell.ringing());
+}
+
 int main() {
+    edgeTests(), programTests(), bellTests();
     payloadTests();
     manifestTests();
     weatherTests();

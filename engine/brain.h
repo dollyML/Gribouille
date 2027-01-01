@@ -181,7 +181,7 @@ private:
     Step concert(Say say);
     void newMissions();
     void advance(Goal goal, int steps = 1);
-    void countMinutes();
+    void countMinutes(float elapsed);
     void askPet(Ask what);
     void nurse(float points);
     void walkPet();
