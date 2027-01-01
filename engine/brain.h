@@ -161,6 +161,7 @@ private:
     bool roaming_ = false, found_ = false, lowTold_ = false, gone_ = false, moved_ = false, started_ = false;
     float cosy_ = 0;  // couverture sur les épaules, 0 à 1
     float gazeX_ = 0, gazeY_ = 0, gazeTurn_ = 0, sway_ = 0, lastX_ = 0;
+    float from_ = 0;  // d'où part sa marche
     Say words_ = Say::None;
     std::uint32_t random_;
 };

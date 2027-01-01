@@ -175,6 +175,7 @@ void Brain::begin(const Step& step) {
     const bool wasSeated = seated(act_.act), sharp = step.act == Act::Held || step.act == Act::PopUp;
     pose_.lean = std::remainder(pose_.lean, 2 * kPi);  // un tour complet ne se déroule pas à l'envers
     blend_ = 0;
+    from_ = x_;
     hop_ = wasSeated != seated(step.act) && !sharp && act_.act != Act::Held && act_.act != Act::Air;
     blendFor_ = step.act == Act::Startle || sharp ? 0.1f : hop_ ? 0.42f : asleep() || step.act == Act::Nap || step.act == Act::Bed ? 0.6f : 0.24f;
     act_ = step;
@@ -595,7 +596,7 @@ void Brain::ask(Ask what) {
 }
 
 void Brain::zoomed(float ratio) {
-    x_ *= ratio, lastX_ *= ratio;
+    x_ *= ratio, lastX_ *= ratio, from_ *= ratio;
     if (act_.act == Act::Walk || act_.act == Act::Run) act_.to *= ratio;
     for (Step& step : plan_)
         if (step.act == Act::Walk || step.act == Act::Run) step.to *= ratio;
@@ -630,10 +631,10 @@ void Brain::update(const World& world) {
     const float t = float(now_ - actStart_);
     const bool travelling = act_.act == Act::Walk || act_.act == Act::Run;
     if (travelling) {
-        const float run = std::max(900.f, std::fabs(act_.to - lastX_) / 1.2f);
+        const float run = std::max(900.f, std::fabs(act_.to - from_) / 1.2f);
         const float stroll = nature_ == Nature::Lively ? 62.f : nature_ == Nature::Lazy ? 34.f : 48.f;
         // Parti de loin, il trotte : rentrer ne prend jamais plus d'une dizaine de secondes.
-        const float walk = roaming_ ? stroll : std::max(stroll, std::min(210.f, std::fabs(act_.to - x_) / 6));
+        const float walk = roaming_ ? stroll : std::max(stroll, std::min(260.f, std::fabs(act_.to - from_) / 6));
         const float left = act_.to - x_;
         // Il accélère en partant et ralentit avant d'arriver.
         if (act_.act == Act::Run) pace_ = run * ease(t, -0.05f, 0.35f);

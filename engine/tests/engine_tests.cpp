@@ -304,6 +304,17 @@ static void lookTests() {
 }
 
 // Une heure de vie à 60 images par seconde, dérangée sans arrêt : rien ne doit sauter d'une image à l'autre.
+// Loin de sa place, même le plus paresseux trotte : moins de dix secondes de marche.
+static void homeTests() {
+    Life life(Nature::Lazy);
+    life.world.home -= 1200;
+    float walked = 0;
+    life.each = [&] { walked += life.brain.act() == Act::Walk ? 0.04f : 0; };
+    life.pass(60);
+    CHECK(std::fabs(life.brain.x() - life.world.home) < 30);
+    CHECK(walked > 3 && walked < 10);
+}
+
 static void smoothTests() {
     for (const Nature nature : {Nature::Shy, Nature::Lively, Nature::Lazy, Nature::Drama}) {
         Life life(nature);
@@ -333,6 +344,7 @@ static void smoothTests() {
 }
 
 int main() {
+    homeTests();
     smoothTests();
     memoryTests(), moodTests(), awayTests(), napTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
