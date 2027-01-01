@@ -329,6 +329,7 @@ POINT Pet::aboveHead() const {
 
 void Pet::speak(const std::wstring& said, int forMs) {
     if (hidden_ || said.empty()) return;
+    settingsOpen_ = false;
     bubble_.show({{words(said)}, 0, true}, false, aboveHead(), desktop_.screen, desktop_.dpi);
     bubbleUntil_ = now() + forMs;
 }
@@ -337,6 +338,7 @@ void Pet::speak(const std::wstring& said, int forMs) {
 void Pet::open(Sheet sheet, int forMs) {
     bubble_.show(std::move(sheet), forMs == 0, aboveHead(), desktop_.screen, desktop_.dpi);
     bubbleUntil_ = forMs ? now() + forMs : 0;
+    settingsOpen_ = false;
 }
 
 void Pet::askAutostart() {
@@ -511,6 +513,7 @@ void Pet::openSettings() {
                  true),
            button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); })},
           kPageWidth});
+    settingsOpen_ = true;
 }
 
 void Pet::openCity(const std::wstring& note) {
@@ -599,6 +602,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             if (const auto weather = online::take<core::Weather>(l); weather && !shared::city().name.empty()) {
                 shared::setReport(*weather);
                 report_ = shared::report();
+                if (settingsOpen_ && bubble_.visible()) openSettings();  // la température apparaît à côté de la ville
             }
             return 0;
         case WM_ENDSESSION:

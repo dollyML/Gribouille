@@ -110,7 +110,7 @@ footer { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding-block: 1.25
 .choice-text { font-size: 1rem; line-height: 1.3; color: var(--ink); }
 .choice-picture { transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); margin-bottom: .35rem; }
 .pet-choice .choice-picture { width: min(100%, 8.75rem); }
-.big.pet-choice .choice-picture { width: 6.5rem; }
+.big.pet-choice .choice-picture { width: 6.5rem; margin-block: -.85rem -.25rem; } /* même hauteur que les dessins voisins */
 .choices.three .pet-choice:not(.big) .choice-picture { width: min(100%, 11rem); }
 .choice:active .choice-picture { transform: scale(.94); }
 .choice.sketch .marker { transition: stroke-dashoffset .55s ease-out, opacity 0s .55s; }

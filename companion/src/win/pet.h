@@ -73,7 +73,7 @@ private:
     float scale_ = 1;  // pixels par unité de dessin
     int home_ = 0;     // le milieu de sa place, en pixels
     int x_ = 0, y_ = 0;
-    bool hidden_ = false, searching_ = false, held_ = false;
+    bool hidden_ = false, searching_ = false, held_ = false, settingsOpen_ = false;
     shared::Report report_;
     int size_ = 1;
     bool seasonal_ = true;
