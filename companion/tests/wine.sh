@@ -28,6 +28,8 @@ press() {
 }
 # Le nombre de compagnons assis qui portent ce nom.
 seated() { xdotool search --onlyvisible --name "^$1\$" 2>/dev/null | while read -r id; do xdotool getwindowgeometry "$id" | grep -q 147x148 && echo x; done | wc -l; }
+# Les places occupées par les compagnons qui portent un de ces noms : « Kiro|Bambou ».
+spots() { xdotool search --onlyvisible --name "^($1)\$" 2>/dev/null | while read -r id; do xdotool getwindowgeometry "$id" | grep -B1 147x148 | grep Position; done | sort -u | wc -l; }
 autostart() { w reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' | grep Gribouille; }
 
 w wineboot -i

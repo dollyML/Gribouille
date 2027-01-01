@@ -34,6 +34,7 @@ struct Sheet {
     std::vector<Entry> items;
     int width = 0;         // en pixels logiques ; 0 : juste ce qu'il faut pour le texte
     bool isSpeech = false;  // il parle : la souris passe au travers
+    bool yields = false;    // un voisin parle déjà au même endroit ? Celui-ci se tait
 };
 
 // Une feuille mise en page et prête à dessiner, en pixels de l'écran.

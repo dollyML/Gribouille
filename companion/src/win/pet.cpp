@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iterator>
 #include <string>
+#include <utility>
 
 #include "../core/placement.h"
 #include "text.h"
@@ -50,6 +51,12 @@ HWND nextPet(HWND after) { return FindWindowExW(nullptr, after, kPetClass, nullp
 
 int prop(HWND window, const wchar_t* name) { return int(HandleToLong(GetPropW(window, name))); }
 
+// Qui était là le premier. Windows en réveille parfois plusieurs au même instant : le numéro de leur fenêtre les départage.
+bool cameBefore(HWND one, HWND other) {
+    const auto rank = [](HWND pet) { return std::pair(prop(pet, L"Seat"), HandleToLong(pet)); };
+    return rank(one) < rank(other);
+}
+
 grib::Sky skyOf(core::Sky sky) {
     switch (sky) {
         case core::Sky::Clear: return grib::Sky::Clear;
@@ -73,7 +80,8 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
       badge_(badgeOf(manifest.id)),
       guest_(guest) {
     settings_.refreshAutostart();
-    askedDance_ = shared::danceQuestions() >= kDanceQuestions;
+    questions_ = shared::danceQuestions();
+    askedDance_ = questions_ >= kDanceQuestions;
     if (const auto png = payload.find("photo")) photo_ = Photo::decode(*png);
     look_.picture = photo_.picture();
     look_.photo = look_.photo && photo_;
@@ -167,7 +175,7 @@ void Pet::findSeat() {
     for (HWND other = nullptr; (other = nextPet(other));) {
         // Seul le plus ancien garde sa place, sinon deux voisins se fuiraient sans fin.
         const int left = prop(other, L"HomeLeft"), width = prop(other, L"HomeWidth");
-        if (other != window_ && width > 0 && prop(other, L"Seat") < prop(window_, L"Seat")) taken.push_back({left - 1, left - 1 + width});
+        if (width > 0 && cameBefore(other, window_)) taken.push_back({left - 1, left - 1 + width});
     }
     const int pet = brain_.critter() ? int(kPetRoom * scale_) : 0;
     const int chosen = settings_.offset(-1);
@@ -208,6 +216,11 @@ void Pet::lookAround() {
     else if (moved || time >= nextScan_) {
         edges_ = core::edgesOf(senses::openWindows(), {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.screen.bottom)}, desktop_.ground, float(desktop_.dpi) / 96);
         nextScan_ = time + (perch || act == Act::Held || act == Act::Air ? 150 : 1000);
+        neighbours_.clear();
+        RECT r{};
+        for (HWND other = nullptr; (other = nextPet(other));)
+            if (other != window_ && IsWindowVisible(other) && GetWindowRect(other, &r))
+                neighbours_.push_back({(float(r.left + r.right) / 2 - float(desktop_.screen.left)) / scale_, float(desktop_.ground - r.bottom) / scale_ + kBelow});
     }
 
     if (time < nextApp_) return;
@@ -231,7 +244,10 @@ void Pet::listen() {
     beatAt_ = time;
     beat_ += step / double(ears_.tempo());
     beat_ = ears_.music() ? beat_ + std::remainder(heard - beat_, 1.0) * (1 - std::exp(-step * 3)) : heard;
-    if (dance_ == shared::Dance::Unasked && !askedDance_ && !guest_ && ears_.sound() && !hidden_ && !bubble_.visible() && !brain_.asleep()) askDance();
+    if (dance_ == shared::Dance::Unasked && !askedDance_ && !guest_ && ears_.sound() && !hidden_ && !bubble_.visible() && !brain_.asleep()) {
+        askedDance_ = shared::danceQuestions() > questions_;  // son voisin vient de le demander
+        if (!askedDance_) askDance();
+    }
 }
 
 grib::World Pet::world() const {
@@ -264,6 +280,7 @@ grib::World Pet::world() const {
         const auto across = [&](int x) { return float(x - desktop_.screen.left) / scale_; };
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable});
     }
+    w.neighbours = neighbours_;
     // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
     w.music = ears_.music() && !ears_.ringing() && !ears_.talking(), w.tempo = ears_.tempo(), w.beat = beat_;
     w.app = ears_.talking() ? grib::App::Call : app_;
@@ -310,7 +327,7 @@ int Pet::tick() {
                 const grib::Reward& won = grib::reward(news_);
                 std::wstring name = text::widen(manifest_.french ? won.fr : won.en);
                 if (!name.ends_with(L'!')) name += say(L" !", L"!");
-                speak(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n") + name, 2 * kTalkMs);
+                speak(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n") + name, 2 * kTalkMs, true);
             } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         }
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();
@@ -387,13 +404,13 @@ core::Him Pet::him() const {
 // La place des bulles : l'écran, jusqu'à la barre des tâches.
 core::Box Pet::area() const { return {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.ground)}; }
 
-void Pet::speak(const std::wstring& said, int forMs) {
+// Un bonjour, un appel : des voisins parleraient tous en même temps. Un seul le dit, sauf si c'est pour lui seul.
+void Pet::speak(const std::wstring& said, int forMs, bool overOthers) {
     if (hidden_ || said.empty()) return;
     settingsOpen_ = false;
     Entry line;
     line.text = said;
-    bubble_.show({{line}, 0, true}, false, him(), area(), desktop_.dpi);
-    bubbleUntil_ = now() + forMs;
+    bubbleUntil_ = bubble_.show({{line}, 0, true, !overOthers}, false, him(), area(), desktop_.dpi) ? now() + forMs : 0;
 }
 
 // Avec une durée, la page reste affichée sans prendre le clavier ; sans durée, elle se ferme quand on clique ailleurs.
@@ -455,7 +472,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             brain_.leave();
             return 0;
         case WM_NCDESTROY:
-            for (const wchar_t* name : {L"Seat", L"HomeLeft", L"HomeWidth", kGuest, badge_.c_str()}) RemovePropW(window_, name);
+            for (const wchar_t* name : {L"Seat", L"HomeLeft", L"HomeWidth", L"Playing", kGuest, badge_.c_str()}) RemovePropW(window_, name);
             window_ = nullptr;
             return 0;
     }

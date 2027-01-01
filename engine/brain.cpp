@@ -20,6 +20,7 @@ constexpr float kOffscreen = 110;
 constexpr float kWall = 27;          // entre son milieu et le mur qu'il escalade
 constexpr float kAside = 45;         // … et le bord de l'écran
 constexpr float kReach = 62;         // ses mains touchent le haut
+constexpr float kElbows = 92;        // entre deux voisins assis côte à côte
 constexpr float kSettle = 0.9f;      // il s'installe avant la première note
 
 float wave(float t, float speed) { return std::sin(t * speed); }
@@ -407,6 +408,26 @@ const Ledge* Brain::ledgeOf(std::int64_t id, float x) const {
     return nullptr;
 }
 
+// Un voisin est déjà assis là ?
+bool Brain::taken(const Ledge& ledge, float x, float space) const {
+    return std::any_of(world_.neighbours.begin(), world_.neighbours.end(), [&](const Neighbour& n) { return std::fabs(n.height - ledge.height) < 80 && std::fabs(n.x - x) < space; });
+}
+
+// La place libre la plus proche de `x` sur ce bord, ou `x` s'il n'y en a aucune.
+float Brain::roomOn(const Ledge& ledge, float x) const {
+    if (!taken(ledge, x, kElbows)) return x;
+    for (float step = 5; step < ledge.right - ledge.left; step += 5)
+        for (const float at : {x + step, x - step})
+            if (at > ledge.left + 40 && at < ledge.right - 40 && !taken(ledge, at, kElbows)) return at;
+    return x;
+}
+
+void Brain::reachTop() {
+    aloft_ = true, height_ = ledge_.height;
+    if (const float free = roomOn(ledge_, x_); free != x_) plan_.insert(plan_.begin(), {Act::Walk, 30, free});
+    next(), advance(Goal::Climb);
+}
+
 // Il va vers la fenêtre la plus proche : par le côté s'il touche la barre, sinon d'un grand bond.
 bool Brain::climbNear(Say say) {
     const Ledge* best = nullptr;
@@ -423,7 +444,7 @@ bool Brain::climbNear(Say say) {
         then({Act::Walk, 60, foot, say});
         then({Act::Climb, 1e9f});
     } else {
-        const float landing = std::clamp(x_ + between(-60, 60), best->left + 40, best->right - 40);
+        const float landing = roomOn(*best, std::clamp(x_ + between(-60, 60), best->left + 40, best->right - 40));
         const float from = std::clamp(x_, landing - 130, landing + 130);
         if (std::fabs(from - x_) > 4) then({Act::Walk, 60, from, say}), say = Say::None;
         then({Act::Leap, 1e9f, landing - best->from, say});
@@ -454,8 +475,10 @@ void Brain::chooseAloft() {
         return then({Act::Sit, between(3, 7)});
     }
     const Ledge* here = ledgeOf(perch_, x_);
+    // Arrivés ensemble, ou posés l'un sur l'autre : il se pousse un peu.
+    if (here && taken(*here, x_, kElbows * 0.75f) && roomOn(*here, x_) != x_) return then({Act::Walk, 30, roomOn(*here, x_)});
     const float dice = random();
-    if (dice < 0.25f && here && here->right - here->left > 150) then({Act::Walk, 30, between(here->left + 45, here->right - 45)});
+    if (dice < 0.25f && here && here->right - here->left > 150) then({Act::Walk, 30, roomOn(*here, between(here->left + 45, here->right - 45))});
     else if (dice < 0.55f) then({Act::Swing, between(5, 11)});
     else if (dice < 0.68f) then({Act::Look, 3.2f});
     else if (dice < 0.76f) then({Act::Juggle, between(7, 12)});
@@ -1276,13 +1299,13 @@ void Brain::update(const World& world) {
             mantle_ = std::min(1.f, mantle_ + step_ / 0.8f);
             height_ = top - kReach * (1 - ease(mantle_, 0, 0.75f));
             x_ = wall + (kWall + 30) * ease(mantle_, 0.35f, 1);
-            if (mantle_ >= 1) aloft_ = true, next(), advance(Goal::Climb);
+            if (mantle_ >= 1) reachTop();
         }
     } else if (act_.act == Act::Leap) {
         const float rise = ledge_.height - startY_, k = clamp01((t - 0.35f) / (0.5f + std::fabs(rise) / 1500));
         x_ = from_ + (ledge_.from + act_.to - from_) * k;
         height_ = startY_ + rise * k + (std::max(rise, 0.f) + 180) * k * (1 - k);
-        if (k >= 1) aloft_ = true, height_ = ledge_.height, next(), advance(Goal::Climb);
+        if (k >= 1) reachTop();
     } else if (act_.act == Act::Glide) {
         // Un petit saut, le parapluie s'ouvre, et il descend en se balançant.
         height_ += (t < 0.25f ? 90.f : -std::max(125.f, startY_ / 6) * ease(t, 0.25f, 0.9f)) * step_;

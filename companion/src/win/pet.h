@@ -57,7 +57,7 @@ private:
 
     const wchar_t* say(const wchar_t* french, const wchar_t* english) const { return manifest_.french ? french : english; }
     void open(Sheet sheet, int forMs = 0);
-    void speak(const std::wstring& words, int forMs);
+    void speak(const std::wstring& words, int forMs, bool overOthers = false);
     void welcome();
     void askAutostart();
     std::function<void()> asking(grib::Ask what);
@@ -113,7 +113,9 @@ private:
     senses::Load load_;
     bool climbs_ = true, likeYou_ = true, calls_ = true, busy_ = false, askedDance_ = false;
     shared::Dance dance_ = shared::Dance::Unasked;
+    int questions_ = 0;  // combien de fois on a déjà demandé à danser, quand il est arrivé
     std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
+    std::vector<grib::Neighbour> neighbours_;
     core::Box seat_;                 // la fenêtre où il est
     grib::App app_ = grib::App::None;
     std::int64_t nextScan_ = 0, nextApp_ = 0, ridingUntil_ = 0, studyEnd_ = 0;

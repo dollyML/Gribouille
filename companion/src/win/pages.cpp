@@ -354,7 +354,7 @@ void Pet::openMissions() {
 // Cliquer une mission la commence, ou explique comment faire.
 void Pet::doMission(grib::Goal goal) {
     using grib::Goal;
-    const auto tip = [this](const wchar_t* french, const wchar_t* english) { speak(say(french, english), 2 * kTalkMs); };
+    const auto tip = [this](const wchar_t* french, const wchar_t* english) { speak(say(french, english), 2 * kTalkMs, true); };
     switch (goal) {
         case Goal::Hug: return asking(Ask::Hug)();
         case Goal::Snack: case Goal::Favourite: return openSnacks();

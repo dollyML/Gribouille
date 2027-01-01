@@ -1,6 +1,8 @@
 # Installe l'application sur un vrai Windows, comme le ferait le Store, et s'en sert.
 #   pwsh store/essai.ps1   (en administrateur, après empaqueter.ps1 ; tout est retiré à la fin)
 $ErrorActionPreference = 'Stop'
+# Une erreur imprévue arrête tout : une annotation dit laquelle, et où.
+trap { Write-Host "::error title=RATÉ::$_ (ligne $($_.InvocationInfo.ScriptLineNumber))"; if (Get-Command Shot -ErrorAction Ignore) { Shot 'erreur' }; exit 1 }
 $store = Resolve-Path "$PSScriptRoot/../build/store"
 $shots = New-Item -ItemType Directory -Force "$store/captures"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -88,7 +90,10 @@ function Shot($name) {
 }
 function Seated($name) { [Win]::Find('GribouillePet', $name).Count }
 function Pet($name) { [Win]::Find('GribouillePet', $name)[0] }
-function Bubble { [Win]::Find('GribouilleBubble', 'Gribouille')[0] }
+function Bubble {
+    for ($end = (Get-Date).AddSeconds(3); (Get-Date) -lt $end; Start-Sleep -Milliseconds 100) { $open = [Win]::Find('GribouilleBubble', 'Gribouille'); if ($open.Count) { return $open[0] } }
+    throw "sa bulle ne s'ouvre pas"
+}
 # Les pages du menu et leurs boutons, à l'échelle 100 %.
 function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sleep 1 }
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
@@ -142,6 +147,13 @@ try {
     Menu 'Kiro'; Press @bye
     Start-Sleep -Milliseconds 800; Shot '9-au-revoir'
     Check '« Au revoir » le fait partir' { (Seated 'Kiro') -eq 0 }
+
+    Invoke-Item "$store/Bambou.gribouille"
+    Check 'un autre fichier fait venir un autre compagnon' { (Seated 'Bambou') -eq 1 }
+    Start-Sleep 2; Stop-All
+    Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
+    Check "ouverts au même instant, les deux s'assoient côte à côte" { (Seated 'Kiro') -eq 1 -and (Seated 'Bambou') -eq 1 -and [Math]::Abs([Win]::Middle((Pet 'Kiro')) - [Win]::Middle((Pet 'Bambou'))) -gt 50 }
+    Start-Sleep 2; Shot '9-deux'
 } catch {
     Write-Host "::error title=RATÉ::$_ (ligne $($_.InvocationInfo.ScriptLineNumber))"; $script:failures++
     Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 3 -ErrorAction Ignore | ForEach-Object Message
@@ -197,7 +209,8 @@ Check 'perché tout en haut, son menu se range à côté de lui' { -not [Win]::C
 [Win]::Escape((Bubble)); Start-Sleep 1
 [Win]::Close($note)
 Check 'il retombe quand on la ferme' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 20
-Start-Sleep 12
+Check 'et il rentre à sa place' { [Win]::FromHome((Pet 'Kiro')) -lt 5 } 45
+Start-Sleep 1
 # Cette machine affiche parfois un message de Windows, qui ne se réduit pas : il garderait le clavier.
 Get-Process SystemProperties* -ErrorAction Ignore | Stop-Process -Force
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; $open = Hug

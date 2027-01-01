@@ -656,6 +656,25 @@ static void windowTests() {
         life.pass(25);
         CHECK(life.brain.height() == 0 && std::fabs(life.brain.x() - 1500) < 140);
     }
+    for (const bool side : {true, false})
+        for (const float there : {830.f, 1040.f, 1255.f}) {
+            // Un voisin y est déjà : il s'installe à côté, jamais sur ses genoux.
+            Life life;
+            Window window(life, 800, 1300, 620, side);
+            life.world.neighbours = {{there, 620}}, life.pass(0.1f);
+            const auto up = [&] { return life.brain.perch() && life.brain.height() == 620; };
+            const auto apart = [&] { return !up() || life.brain.act() == Act::Walk || std::fabs(life.brain.x() - life.world.neighbours[0].x) > 85; };
+            window.climb();
+            CHECK(up() && apart());
+            for (int i = 0; i < 20; ++i) {
+                life.pass(1);
+                CHECK(up() && apart());
+            }
+            // On en pose un autre sur lui : il se pousse.
+            life.world.neighbours[0].x = life.brain.x() + 10;
+            life.pass(40);
+            CHECK(up() && apart());
+        }
     Life none;
     none.brain.ask(Ask::Climb);
     none.pass(1);

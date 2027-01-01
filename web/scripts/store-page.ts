@@ -63,9 +63,11 @@ for (const size of ICON_SIZES) {
 clearChecksum(exe);
 files['Gribouille.exe'] = exe;
 
-// De quoi essayer l'application : un compagnon comme le site en fabrique.
-const kiro = { ...findCharacter('anime-kiro')!, nature: 'lively', lang: 'fr' } as const;
+// De quoi essayer l'application : des compagnons comme le site en fabrique.
+const made = (id: string) => ({ ...findCharacter(id)!, nature: 'lively', lang: 'fr' }) as const;
+const kiro = made('anime-kiro');
 files['essai/Kiro.gribouille'] = await buildFile(null, kiro);
+files['essai/Bambou.gribouille'] = await buildFile(null, made('animals-bambou'));
 files['essai/Kiro.exe'] = await buildFile(new Uint8Array(await (await fetch('/gribouille-base.bin')).arrayBuffer()), kiro);
 
 // … et l'air du site, pour qu'il danse.
