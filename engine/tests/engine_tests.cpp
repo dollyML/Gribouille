@@ -941,6 +941,26 @@ static void critterTests() {
         }
         CHECK(critterHeight(species, worn, 2) > critterHeight(species, worn, 0) && critterHeight(species, worn, 2) < 100 && speciesName(species, true)[0]);
     }
+    // Avec des voisins, chaque animal reste du côté gauche de son maître, même contre le bord de l'écran ; serré sur une fenêtre, il monte sur sa tête.
+    for (const bool last : {false, true}) {
+        Memory m;
+        m.stars = 40;
+        Life home(Nature::Lively, m);
+        home.world.right = last ? 1560 : 1920;
+        home.brain.adopt(Species::Cat), home.pass(3);
+        home.world.neighbours = {{1367, 0}};
+        if (!last) home.world.neighbours.push_back({1633, 0});
+        home.pass(4);
+        CHECK(home.brain.critter().offset() < -45 && !home.brain.critter().riding());
+    }
+    Memory squeezed;
+    squeezed.stars = 40;
+    Life window(Nature::Lively, squeezed);
+    window.brain.adopt(Species::Cat);
+    Window narrow(window, 800, 1300, 620);
+    narrow.climb();
+    window.world.neighbours = {{window.brain.x() + 95, 620}}, window.pass(2);
+    CHECK(window.brain.height() == 620 && window.brain.critter().riding());
     // Chacun arrive avec son pelage à lui, et s'habiller compte pour la mission.
     Memory task;
     task.stars = 3, task.missionDay = 515, task.mission[0] = Goal::PetDress, task.mission[1] = Goal::Read, task.mission[2] = Goal::Treasure;

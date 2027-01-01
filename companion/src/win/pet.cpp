@@ -212,11 +212,10 @@ void Pet::lookAround() {
         moved = !there || box.left != seat_.left || box.top != seat_.top || box.right != seat_.right;
         if (moved) ridingUntil_ = time + 400, seat_ = box;
     }
-    if (!climbs_) edges_.clear();
-    else if (moved || time >= nextScan_) {
-        edges_ = core::edgesOf(senses::openWindows(), {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.screen.bottom)}, desktop_.ground, float(desktop_.dpi) / 96);
+    if (moved || time >= nextScan_) {
+        edges_.clear(), neighbours_.clear();
+        if (climbs_) edges_ = core::edgesOf(senses::openWindows(), {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.screen.bottom)}, desktop_.ground, float(desktop_.dpi) / 96);
         nextScan_ = time + (perch || act == Act::Held || act == Act::Air ? 150 : 1000);
-        neighbours_.clear();
         RECT r{};
         for (HWND other = nullptr; (other = nextPet(other));)
             if (other != window_ && IsWindowVisible(other) && GetWindowRect(other, &r))
