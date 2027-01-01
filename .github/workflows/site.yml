@@ -19,8 +19,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Installer le compilateur Windows
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix
+      - name: Installer les compilateurs pour Windows et pour le navigateur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix \
+            clang-18 lld-18 wasi-libc libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev-wasm32
 
       - name: Tester l'humeur du compagnon
         run: |
@@ -49,7 +52,7 @@ jobs:
 
       - name: Dessiner l'application du Microsoft Store
         working-directory: web
-        run: npm run store
+        run: npm run store && cp -r dist ../build/store/site
 
       - uses: actions/upload-artifact@v7
         with:

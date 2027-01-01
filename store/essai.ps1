@@ -24,6 +24,18 @@ public static class Win {
         }, IntPtr.Zero);
         return found;
     }
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out Rect r);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetPropW(IntPtr w, string name);
+    // Un vrai petit mouvement de souris : quelqu'un est devant l'ordinateur.
+    public static void Nudge() { mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); }
+    // À combien de pixels de sa place il se trouve.
+    public static int FromHome(IntPtr w) { Rect r; GetWindowRect(w, out r); return Math.Abs((r.Left + r.Right) / 2 - ((int)GetPropW(w, "HomeLeft") - 1 + (int)GetPropW(w, "HomeWidth") / 2)); }
+    // Les bulles sont posées sur sa tête : leurs boutons se comptent depuis le bas.
+    public static void ClickUp(IntPtr w, int x, int up) { Rect r; GetWindowRect(w, out r); Click(w, x, r.Bottom - r.Top - up); }
+    public static void Type(IntPtr w, string text) { foreach (char c in text) PostMessageW(w, 0x102, (IntPtr)c, IntPtr.Zero); }
+    public static void Escape(IntPtr w) { PostMessageW(w, 0x100, (IntPtr)0x1B, IntPtr.Zero); }
     static void Send(IntPtr w, uint m, int x, int y) { PostMessageW(w, m, IntPtr.Zero, (IntPtr)(y << 16 | x)); }
     public static void Click(IntPtr w, int x, int y) { Send(w, 0x201, x, y); System.Threading.Thread.Sleep(100); Send(w, 0x202, x, y); }
     public static void RightClick(IntPtr w) { Send(w, 0x205, 70, 90); }
@@ -32,9 +44,10 @@ public static class Win {
 '@
 [void][Win]::SetProcessDPIAware()
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "résolution inchangée : $_" }
-# Le site derrière lui, pour que les captures servent aussi à la fiche du Store.
+# Le site de cette version derrière lui, pour que les captures servent aussi à la fiche du Store.
+Start-Process python -ArgumentList '-m', 'http.server', '8123', '--directory', "$store/site" -WindowStyle Hidden
 (New-Object -ComObject Shell.Application).MinimizeAll()
-Start-Process msedge '--no-first-run --disable-features=Translate --accept-lang=fr --start-maximized --app=https://dollyml.github.io/Gribouille/'
+Start-Process msedge '--no-first-run --disable-features=Translate --accept-lang=fr --start-maximized --app=http://localhost:8123/'
 Start-Sleep 8
 
 $script:failures = 0
@@ -44,6 +57,7 @@ function Check($what, [scriptblock]$test, $seconds = 15) {
     Write-Host "::error title=RATÉ::$what"; $script:failures++
 }
 function Shot($name) {
+    [Win]::Nudge()
     $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $picture = [System.Drawing.Bitmap]::new($area.Width, $area.Height)
     [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
@@ -52,6 +66,11 @@ function Shot($name) {
 function Seated($name) { [Win]::Find('GribouillePet', $name).Count }
 function Pet($name) { [Win]::Find('GribouillePet', $name)[0] }
 function Bubble { [Win]::Find('GribouilleBubble', 'Gribouille')[0] }
+# Les pages du menu et leurs boutons, à l'échelle 100 %.
+function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sleep 1 }
+function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
+$yes = 180, 44; $no = 70, 44; $settings = 145, 126; $another = 145, 85; $bye = 145, 44; $left = 80, 44
+$returns = 100, 286; $weather = 100, 140; $snacks = 80, 209; $cookie = 80, 167
 function Stop-All { Get-Process Gribouille, GribouilleReveil, Kiro -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1 }
 
 $identity = Get-Content "$PSScriptRoot/identity.json" | ConvertFrom-Json
@@ -74,24 +93,27 @@ try {
     Start-Sleep 3; Shot '2-kiro'
     Remove-Item "$env:TEMP/Kiro.gribouille"
     Check 'le démarrage avec Windows est éteint au départ' { (TaskState) -ne 2 } 1
-    [Win]::Click((Bubble), 180, 90) # « Oui »
+    Press @yes
     Check '« Oui » allume le démarrage avec Windows' { (TaskState) -eq 2 }
+    Start-Sleep 8
     [Win]::Stroke((Pet 'Kiro')); Start-Sleep -Milliseconds 900; Shot '3-caresse'
-    [Win]::RightClick((Pet 'Kiro')); Start-Sleep 1; Shot '4-menu'
-    [Win]::Click((Bubble), 120, 132)
+    Start-Sleep 3; Menu 'Kiro'; Shot '4-menu'
+    Press @snacks; Shot '5-collations'
+    Press @cookie; Start-Sleep 1; Shot '6-cookie'
+    Start-Sleep 6; Menu 'Kiro'; Press @settings; Shot '7-reglages'
+    Press @returns
     Check 'la case du menu éteint le démarrage' { (TaskState) -ne 2 }
-    [Win]::Click((Bubble), 120, 132)
+    Press @returns
     Check 'la même case le rallume' { (TaskState) -eq 2 }
 
     Stop-All
     Invoke-CommandInDesktopPackage -PackageFamilyName $family -AppId Gribouille -Command "$($package.InstallLocation)/GribouilleReveil.exe"
     Check 'au démarrage de Windows, Kiro revient sans son fichier' { (Seated 'Kiro') -eq 1 }
     Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
-    Start-Sleep 3; Shot '5-resalut'
+    Start-Sleep 3; Shot '8-resalut'
     Check "rouvrir l'application ne crée pas de double" { (Seated 'Kiro') -eq 1 -and (Seated 'Gribouille') -eq 0 } 1
-    [Win]::RightClick((Pet 'Kiro')); Start-Sleep 1
-    [Win]::Click((Bubble), 120, 75)
-    Start-Sleep -Milliseconds 1500; Shot '6-au-revoir'
+    Menu 'Kiro'; Press @bye
+    Start-Sleep -Milliseconds 800; Shot '9-au-revoir'
     Check '« Au revoir » le fait partir' { (Seated 'Kiro') -eq 0 }
 } catch {
     Write-Host "::error title=RATÉ::$_ (ligne $($_.InvocationInfo.ScriptLineNumber))"; $script:failures++
@@ -103,9 +125,26 @@ try {
 }
 Check 'désinstaller efface la copie du compagnon' { -not (Test-Path "$env:LOCALAPPDATA/Packages/$family") -and -not (Test-Path "$env:LOCALAPPDATA/Gribouille") }
 
-# Le .exe tout seul, celui que le site donne sans le Store.
+# Le .exe tout seul, celui que le site donne sans le Store. Ses réglages sont dans le registre, où on peut les lire.
+$registry = 'HKCU:\Software\Gribouille'
+function Setting($name) { (Get-ItemProperty $registry -ErrorAction Ignore).$name }
 Start-Process "$store/Kiro.exe"
 Check 'le .exe tout seul marche aussi' { (Seated 'Kiro') -eq 1 }
-Start-Sleep 3; Shot '7-exe'
+Start-Sleep 3; Press @no
+Check 'sans ville, aucune météo' { -not (Setting 'City') -and -not (Setting 'WeatherAt') } 1
+Start-Sleep 10; Menu 'Kiro'; Press @settings; Press @weather
+[Win]::Type((Bubble), 'Montreal'); Start-Sleep 1; Shot '10-ville'
+Press @left; Start-Sleep 6; Shot '11-trouvee'
+Press @left
+Check 'la ville écrite est trouvée' { (Setting 'City') -like 'Montr*al' }
+Check "la météo arrive ($(Setting 'Celsius') °C)" { Setting 'WeatherAt' } 20
+Start-Sleep 1; Shot '12-meteo'
+Press @weather
+Check 'décocher oublie la ville et la météo' { -not (Setting 'City') -and -not (Setting 'Latitude') -and -not (Setting 'WeatherAt') }
+[Win]::Escape((Bubble)) # puis on s'en va trois minutes
+Check "quand on s'absente, il part se promener" { [Win]::FromHome((Pet 'Kiro')) -gt 150 } 330
+[Win]::Nudge(); Start-Sleep -Milliseconds 700; Shot '13-il-court'
+Check 'quand on revient, il reprend sa place' { [Win]::Nudge(); [Win]::FromHome((Pet 'Kiro')) -lt 5 } 20
 Stop-All
+Remove-Item $registry -Recurse -ErrorAction Ignore
 exit $script:failures

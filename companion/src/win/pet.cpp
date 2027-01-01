@@ -507,7 +507,7 @@ void Pet::openSettings() {
                openSettings();
            }),
            words(city.name.empty() ? say(L"Sans ville, il n’utilise jamais Internet.", L"Without a city, they never use the internet.")
-                                   : say(L"Météo : Open-Meteo.com. Décoche pour l’arrêter et oublier ta ville.", L"Weather: Open-Meteo.com. Untick to stop and forget your city."),
+                                   : say(L"Météo d’Open-Meteo.com. Décoche pour oublier ta ville.", L"Weather by Open-Meteo.com. Untick to forget your city."),
                  true),
            button(say(L"Retour", L"Back"), Icon::Back, [this] { openMenu(); })},
           kPageWidth});
@@ -527,8 +527,8 @@ void Pet::openCity(const std::wstring& note) {
     ok.fill = kYellow;
     open({{title(say(L"Ta ville", L"Your city")), field,
            words(!note.empty() ? note
-                               : say(L"Son nom sera envoyé à Open-Meteo, un service météo gratuit, une fois par heure environ. Rien d’autre ne part.",
-                                     L"Its name goes to Open-Meteo, a free weather service, about once an hour. Nothing else is sent."),
+                               : say(L"Son nom, puis sa position, iront à Open-Meteo, un service météo gratuit, une fois par heure environ. Rien d’autre ne part.",
+                                     L"Its name, then its position, go to Open-Meteo, a free weather service, about once an hour. Nothing else is sent."),
                  true),
            ok, button(say(L"Annuler", L"Cancel"), Icon::None, [this] { openSettings(); }, 2)},
           kPageWidth});
@@ -574,11 +574,12 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         case WM_LBUTTONUP:
-            ReleaseCapture();
-            return 0;
-        case WM_CAPTURECHANGED:
-            if (held_) brain_.release();
-            held_ = false;
+        case WM_CAPTURECHANGED:  // Windows nous reprend la souris : on lâche aussi
+            if (held_) {
+                held_ = false;
+                brain_.release();
+                ReleaseCapture();
+            }
             return 0;
         case WM_RBUTTONUP:
             openMenu();

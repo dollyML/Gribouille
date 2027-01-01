@@ -286,8 +286,9 @@ test.describe('sur un téléphone', () => {
       await page.goto(`#/${path}`);
       for (let i = 0; i < 2; i++) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, .chips, .tabs')).map((el) => el.className));
+        const wide = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, .chips, .tabs, .desk > .stage, .desk .taskbar')).map((el) => el.className));
         expect(wide, path).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
         await page.locator('.lang').click();
       }
     }

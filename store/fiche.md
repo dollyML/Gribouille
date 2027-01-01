@@ -11,42 +11,50 @@
 | Privacy policy URL | `https://dollyml.github.io/Gribouille/#/confidentialite` |
 | Website | `https://dollyml.github.io/Gribouille/` |
 | Support contact info | `https://github.com/dollyML/Gribouille/issues` |
-| Age ratings | Aucune violence, aucun achat, aucun échange entre utilisateurs, aucune position, aucune donnée partagée |
+| Age ratings | Aucune violence, aucun achat, aucun échange entre utilisateurs, aucune position partagée avec d'autres utilisateurs. L'application peut utiliser Internet, seulement pour la météo d'une ville écrite par l'utilisateur |
+| Properties, *Does this product access, collect, or transmit personal information?* | Yes : la ville, si l'utilisateur l'écrit. La page de confidentialité l'explique |
 | Store logo 1:1 | `logo-300.png`, à côté du paquet |
 | Screenshots | Celles du dossier [`captures`](captures), prises sur un vrai Windows en 1920 × 1080 |
 
 ## Pourquoi `runFullTrust` (Submission options, en anglais)
 
-> Gribouille is a classic Win32 desktop companion. It draws a small transparent, always-on-top window that sits on the edge of the taskbar, follows the taskbar when it moves, and hides while a full-screen app is running. These Win32 features (layered windows, taskbar position, full-screen detection) are not available to an app running in the UWP sandbox. The app does not run elevated, does not use the network, and only reads the .gribouille files the user opens.
+> Gribouille is a classic Win32 desktop companion. It draws a small transparent, always-on-top window that sits and walks on the edge of the taskbar, follows the taskbar when it moves, and hides while a full-screen app is running. It reacts to the mouse position, the time since the last input, the clock and the battery level. These Win32 features (layered windows, taskbar position, full-screen detection, system-wide cursor position and idle time) are not available to an app running in the UWP sandbox. The app does not run elevated, never reads what the user types outside its own bubble, and only reads the .gribouille files the user opens. It uses the network only if the user types a city in its settings: it then asks the Open-Meteo weather service (HTTPS) for that city's weather about once an hour. This is off by default.
 
 ## Notes for certification (en anglais)
 
-> No account is needed. 1) Launch Gribouille from Start: a mascot appears above the taskbar, near the clock, and offers to open our website. 2) On https://dollyml.github.io/Gribouille/?apercu choose a character, then "Make my companion", then the second button to download a .gribouille file. 3) Open the file: the companion replaces the mascot. Click it: it grumbles. Move the mouse back and forth over it: it is happy. Right-click it for its menu, with "Goodbye" to close it. The app has no main window by design. Starting with Windows is off by default and is only turned on if the user answers "Yes" or ticks the box in the menu.
+> No account is needed. 1) Launch Gribouille from Start: a mascot appears on the taskbar, near the clock, and offers to open our website. 2) On https://dollyml.github.io/Gribouille/?apercu choose a character, then "Make my companion", then the second button to download a .gribouille file. 3) Open the file: the companion replaces the mascot. Click it: it grumbles. Move the mouse back and forth over it: it is happy. Drag it and let go: it falls back onto the taskbar. Right-click it for its menu: hug, snacks, games, friendship, settings, and "Goodbye" to close it. When nobody touches the computer for 3 minutes, it strolls along the taskbar, and runs back when the mouse moves. The app has no main window by design. Starting with Windows is off by default and is only turned on if the user answers "Yes" or ticks the box in Settings. Weather is off by default: Settings, "Follow my city's weather", type a city.
 
 ## Français
 
 **Description**
 
-> Un petit compagnon s'assoit sur ta barre des tâches, à côté de l'horloge.
+> Un petit compagnon dessiné vit sur ta barre des tâches, à côté de l'horloge.
 >
-> Pour choisir ton compagnon, il te faut le site gratuit https://dollyml.github.io/Gribouille/ : prends un personnage ou ta propre photo, donne-lui un nom, et reçois son petit fichier. Ouvre-le, et il s'installe.
+> Pour choisir ton compagnon, il te faut le site gratuit https://dollyml.github.io/Gribouille/ : prends un personnage, ta propre photo, ou compose ton avatar de la tête aux pieds. Donne-lui un nom et un caractère, et reçois son petit fichier. Ouvre-le, et il s'installe.
 >
-> Il cligne des yeux, il fait la sieste, et il râle si tu cliques dessus. Passe et repasse la souris dessus pour lui faire une caresse. Il ne fait pas de bruit, et il se cache pendant tes films et tes jeux en plein écran.
+> Il balance les jambes, bâille, s'étire et suit ta souris des yeux. Il lit, dessine, jongle. Quand tu t'absentes, il part se promener sur la barre des tâches, et dès que tu reviens, il court se cacher et reprend sa place comme si de rien n'était.
 >
-> Pour lui dire au revoir, clique dessus avec le bouton droit de la souris.
+> Il a ses humeurs : clique trop et il boude, console-le et il te pardonne. Caresse-le, nourris-le, joue avec lui, et votre amitié débloque des gestes et des cadeaux. Attrape-le et lance-le : il rebondit, la tête qui tourne.
 >
-> C'est gratuit, sans compte et sans publicité. Ta photo ne quitte jamais ton appareil : tout est dessiné dans ton navigateur. Tous les personnages sont inventés pour Gribouille.
+> Il s'habille selon l'heure et la saison : bonnet de nuit le soir, couverture quand il fait froid (tu peux la lui retirer, il n'aime pas ça), lunettes de soleil l'été. Il s'inquiète quand ta batterie est faible. Si tu veux, écris ta ville et il suivra la vraie météo.
+>
+> Il ne fait pas de bruit, et il se cache pendant tes films et tes jeux en plein écran. Pour lui dire au revoir, clique dessus avec le bouton droit de la souris.
+>
+> C'est gratuit, sans compte et sans publicité. Ta photo ne quitte jamais ton appareil. Tous les personnages sont inventés pour Gribouille.
 
 **Product features**
 
-- Plus de 160 personnages inventés, ou ta propre tête sur une figurine
-- Râle, boude, fait la sieste et adore les caresses
-- Reste près de l'horloge, sans bruit et sans voler le clavier
-- Se cache pendant les films, les jeux et les présentations en plein écran
+- Près de 200 personnages inventés, un atelier d'avatar complet, ou ta propre tête sur une figurine
+- Une humeur, un caractère et une amitié qui grandit avec toi
+- Se promène quand tu t'absentes et revient en courant
+- Câlins, collations, jeux, et un compagnon qu'on peut lancer
+- S'habille selon l'heure, la saison et, si tu veux, la météo de ta ville
+- Réagit à ta batterie et suit ta souris des yeux
+- Sans bruit, sans voler le clavier, caché pendant le plein écran
 - Revient avec Windows seulement si tu dis oui
-- Rien n'est envoyé sur Internet
+- N'utilise Internet que si tu lui donnes ta ville
 
-**Short description** : Un petit compagnon dessiné s'assoit sur ta barre des tâches, avec ta tête ou celle d'un personnage.
+**Short description** : Un petit compagnon dessiné vit sur ta barre des tâches, avec ta tête, celle d'un personnage ou ton avatar.
 
 **Search terms** : compagnon de bureau, barre des tâches, mascotte, figurine, personnage, animal virtuel, photo
 
@@ -54,25 +62,32 @@
 
 **Description**
 
-> A little companion sits on your taskbar, next to the clock.
+> A little hand-drawn companion lives on your taskbar, next to the clock.
 >
-> To choose your companion you need the free website https://dollyml.github.io/Gribouille/ : pick a character or your own photo, give it a name, and get its small file. Open it, and it settles in.
+> To choose your companion you need the free website https://dollyml.github.io/Gribouille/ : pick a character, your own photo, or design your avatar from head to toe. Give it a name and a personality, and get its small file. Open it, and it settles in.
 >
-> It blinks, takes naps, and grumbles when you click on it. Move the mouse back and forth over it to pet it. It makes no sound, and it hides during your full-screen movies and games.
+> It swings its legs, yawns, stretches and follows your mouse with its eyes. It reads, draws and juggles. When you step away, it goes for a stroll on the taskbar, and as soon as you are back, it runs off and returns to its seat as if nothing had happened.
 >
-> To say goodbye, right-click it.
+> It has moods: click too much and it sulks, comfort it and it forgives you. Pet it, feed it, play with it, and your friendship unlocks new moves and gifts. Grab it and throw it: it bounces and gets dizzy.
 >
-> It is free, with no account and no ads. Your photo never leaves your device: everything is drawn in your browser. All the characters were made up for Gribouille.
+> It dresses for the time of day and the season: a nightcap in the evening, a blanket when it is cold (you can pull it off, it won't like that), sunglasses in summer. It worries when your battery is low. If you want, type your city and it will follow the real weather.
+>
+> It makes no sound, and it hides during your full-screen movies and games. To say goodbye, right-click it.
+>
+> It is free, with no account and no ads. Your photo never leaves your device. All the characters were made up for Gribouille.
 
 **Product features**
 
-- More than 160 original characters, or your own head on a little figure
-- Grumbles, sulks, naps and loves being petted
-- Stays near the clock, silent, and never takes the keyboard
-- Hides during full-screen movies, games and presentations
+- Nearly 200 original characters, a full avatar workshop, or your own head on a little figure
+- A mood, a personality, and a friendship that grows with you
+- Strolls while you are away and runs back when you return
+- Hugs, snacks, games, and a companion you can throw
+- Dresses for the time, the season and, if you want, your city's weather
+- Reacts to your battery and follows your mouse with its eyes
+- Silent, never takes the keyboard, hidden during full screen
 - Comes back with Windows only if you say yes
-- Nothing is sent over the internet
+- Uses the internet only if you give it your city
 
-**Short description**: A little hand-drawn companion sits on your taskbar, with your face or a character's.
+**Short description**: A little hand-drawn companion lives on your taskbar, with your face, a character's, or your own avatar.
 
 **Search terms**: desktop companion, taskbar, mascot, desktop pet, character, virtual pet, photo
