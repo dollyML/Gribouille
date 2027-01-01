@@ -82,7 +82,7 @@ void Critter::update(const Around& a) {
     now_ = a.now;
     if (species_ == Species::None) return;
     const Build& build = buildOf(species_);
-    const float step = a.step, moved = placed_ ? a.x - lastX_ : 0;
+    const float step = a.step, moved = placed_ ? a.x - lastX_ - a.drift : 0;
     lastX_ = a.x;
     size_ += (build.sizes[stage_] - size_) * (1 - std::exp(-step * 5));
 

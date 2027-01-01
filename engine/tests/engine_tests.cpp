@@ -677,6 +677,10 @@ static void critterTests() {
         CHECK(rode && !pet.riding());
         home.pass(4);
         CHECK(pet.height() < 1);
+        // On déplace la fenêtre : il part avec elle, il ne reste pas en arrière.
+        const float beside = pet.offset();
+        window.drag(150, 1.5f);
+        CHECK(std::fabs(pet.offset() - beside) < 14 && pet.height() < 1);
         home.world.ledges.clear();
         home.pass(20);
         // Bien soigné, il grandit deux fois et apprend des tours.

@@ -69,6 +69,7 @@ private:
     void openFriendship();
     void openMissions();
     void openAlbum(int page);
+    Entry surprise(const grib::Reward& one, int page);
     void doMission(grib::Goal goal);
     void openPet();
     void openPetChoice();

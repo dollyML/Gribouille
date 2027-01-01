@@ -134,6 +134,7 @@ void drawIcon(Pen& pen, const Entry& item) {
                 pen.at(fit.x * more, fit.y * more, fit.rot, fit.size * more, fit.size * more, [&] { drawThing(pen, item.thing); });
                 break;
             }
+            if (item.thing == Hold::Wand) return pen.at(-2, 8, 0, 0.62f, 0.62f, [&] { drawThing(pen, item.thing); });
             const bool tall = item.thing == Hold::IceCream || item.thing == Hold::Gem || item.thing == Hold::Apple || item.thing == Hold::Candy;
             const bool wide = item.thing == Hold::Book || item.thing == Hold::Pad;
             const float size = wide ? 0.66f : tall || item.thing == Hold::Melon ? 0.8f : 0.95f;

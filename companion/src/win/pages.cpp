@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iterator>
 #include <string>
+#include <utility>
 
 #include "pet.h"
 #include "text.h"
@@ -377,62 +378,65 @@ void Pet::doMission(grib::Goal goal) {
     }
 }
 
-// Ce que les étoiles ont ouvert, et ce qui vient ensuite.
+// Ce que les étoiles ont ouvert, et ce qui vient ensuite : la prochaine surprise se montre, les autres restent secrètes.
 void Pet::openAlbum(int page) {
-    constexpr int kPerPage = 9;
+    constexpr int kPerPage = 9, kLast = (grib::kRewards - 1) / kPerPage;
     const grib::Memory& memory = brain_.memory();
     Sheet sheet{{title(std::wstring(L"Album : ") + std::to_wstring(memory.stars) + (memory.stars == 1 ? say(L" étoile", L" star") : say(L" étoiles", L" stars")))}, kPageWidth};
+    bool next = page == 0 || grib::reward(page * kPerPage - 1).stars <= memory.stars;
     for (int i = page * kPerPage; i < std::min(grib::kRewards, (page + 1) * kPerPage); ++i) {
         const grib::Reward& one = grib::reward(i);
-        if (memory.stars < one.stars) {
+        const bool locked = memory.stars < one.stars;
+        if (locked && !std::exchange(next, false)) {
             sheet.items.push_back(tile(std::to_wstring(one.stars) + say(L" étoiles", L" stars"), Icon::Lock, nullptr));
             continue;
         }
-        const std::wstring name = text::widen(manifest_.french ? one.fr : one.en);
-        switch (one.prize) {
-            case grib::Prize::Pet: {
-                constexpr grib::Species kShown[] = {grib::Species::Cat, grib::Species::Dog, grib::Species::Rabbit, grib::Species::Fox, grib::Species::Owl, grib::Species::Dragon};
-                const auto shown = kShown[std::min(one.what, int(std::size(kShown))) - 1];
-                sheet.items.push_back(drawn(name, portrait(shown, grib::natural(shown), 2), [this] { openPetChoice(); }));
-                break;
-            }
-            case grib::Prize::Dress: {
-                const grib::Slot slot = grib::Slot(one.what / 100);
-                const grib::Critter& pet = brain_.critter();
-                const auto species = pet ? pet.species() : grib::Species::Cat;
-                grib::Dress dress;
-                dress.what[int(slot)] = std::uint8_t(one.what % 100);
-                sheet.items.push_back(drawn(name, portrait(species, dress, 2), [this, slot] { openChoice(slot); }));
-                break;
-            }
-            case grib::Prize::Outfit: {
-                const bool on = memory.outfit == one.what;
-                Entry item = drawn(name, [this, number = one.what](grib::Pen& pen) {
-                    const grib::Look worn = grib::dressed(look_, grib::outfit(number));
-                    pen.at(0, number == 3 || number == 8 ? 6.f : 3.f, 0, 0.32f, 0.32f, [&] { grib::drawHeadOnly(pen, worn, grib::sitting()); });
-                }, [this, number = one.what, on, page] {
-                    brain_.wearOutfit(on ? 0 : number);
-                    remember();
-                    openAlbum(page);
-                });
-                item.on = on;
-                sheet.items.push_back(item);
-                break;
-            }
-            case grib::Prize::Trick: {
-                const Ask what = Ask(one.what);
-                sheet.items.push_back(what == Ask::Magic ? tile(name, Hold::Wand, asking(what))
-                                                         : tile(name, what == Ask::Bubbles ? Icon::Bubbles : what == Ask::Moonwalk ? Icon::Note : what == Ask::Spin ? Icon::Loop : Icon::Star, asking(what)));
-                break;
-            }
-        }
+        Entry item = surprise(one, page);
+        if (locked) item.locked = true, item.on = false, item.text = std::to_wstring(one.stars) + say(L" étoiles", L" stars"), item.action = [this] { openMissions(); };
+        sheet.items.push_back(item);
     }
     sheet.items.push_back(words(say(L"Trois missions par jour, une étoile chacune.", L"Three missions a day, one star each."), true));
     sheet.items.push_back(backTo(&Pet::openMissions));
     sheet.items.back().share = 2;
-    const int last = (grib::kRewards - 1) / kPerPage;
-    sheet.items.push_back(button(page == last ? say(L"Début", L"Start") : say(L"Suite", L"Next"), Icon::None, [this, page, last] { openAlbum(page == last ? 0 : page + 1); }, 2));
+    sheet.items.push_back(button(page == kLast ? say(L"Début", L"Start") : say(L"Suite", L"Next"), Icon::None, [this, page] { openAlbum(page == kLast ? 0 : page + 1); }, 2));
     open(std::move(sheet));
+}
+
+// Une case de l'album : on y voit la surprise, et cliquer l'essaie.
+Entry Pet::surprise(const grib::Reward& one, int page) {
+    const std::wstring name = text::widen(manifest_.french ? one.fr : one.en);
+    switch (one.prize) {
+        case grib::Prize::Pet: {
+            constexpr grib::Species kShown[] = {grib::Species::Cat, grib::Species::Dog, grib::Species::Rabbit, grib::Species::Fox, grib::Species::Owl, grib::Species::Dragon};
+            const auto shown = kShown[std::min(one.what, int(std::size(kShown))) - 1];
+            return drawn(name, portrait(shown, grib::natural(shown), 2), [this] { openPetChoice(); });
+        }
+        case grib::Prize::Dress: {
+            const grib::Slot slot = grib::Slot(one.what / 100);
+            grib::Dress dress;
+            dress.what[int(slot)] = std::uint8_t(one.what % 100);
+            return drawn(name, portrait(brain_.critter() ? brain_.critter().species() : grib::Species::Cat, dress, 2), [this, slot] { openChoice(slot); });
+        }
+        case grib::Prize::Outfit: {
+            const int number = one.what;
+            const bool on = brain_.memory().outfit == number;
+            Entry item = drawn(name, [this, number](grib::Pen& pen) {
+                const grib::Look worn = grib::dressed(look_, grib::outfit(number));
+                pen.at(0, number == 3 || number == 8 ? 6.f : 3.f, 0, 0.32f, 0.32f, [&] { grib::drawHeadOnly(pen, worn, grib::sitting()); });
+            }, [this, number, on, page] {
+                brain_.wearOutfit(on ? 0 : number);
+                remember();
+                openAlbum(page);
+            });
+            item.on = on;
+            return item;
+        }
+        default: {
+            const Ask what = Ask(one.what);
+            if (what == Ask::Magic) return tile(name, Hold::Wand, asking(what));
+            return tile(name, what == Ask::Bubbles ? Icon::Bubbles : what == Ask::Moonwalk ? Icon::Note : what == Ask::Spin ? Icon::Loop : Icon::Star, asking(what));
+        }
+    }
 }
 
 // ————— Son animal —————
@@ -643,7 +647,7 @@ void Pet::openSenses() {
                lookAtDesktop();
                openSenses();
            }),
-           check(say(L"Mon application, pour faire pareil", L"My app, to do the same"), likeYou_, toggled(shared::setLikeYou, likeYou_)),
+           check(say(L"Mon appli, pour faire pareil", L"My app, to do the same"), likeYou_, toggled(shared::setLikeYou, likeYou_)),
            check(say(L"Mes appels, pour m’avertir", L"My calls, to let me know"), calls_, toggled(shared::setCalls, calls_)),
            words(say(L"Il ne lit ni n’enregistre rien, et tout reste sur ton ordinateur.", L"They never read or record anything, and it all stays on your computer."), true), backTo(&Pet::openSettings)},
           kPageWidth});

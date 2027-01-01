@@ -30,6 +30,7 @@ struct Around {
     double now = 0;
     float step = 0;
     float x = 0;       // où est le maître
+    float drift = 0;   // de combien la fenêtre qui les porte vient de bouger
     float pace = 0;    // à quelle vitesse il marche
     float facing = 1;
     Pose pose;

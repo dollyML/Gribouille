@@ -442,6 +442,7 @@ void Brain::fall(Say what) {
 
 // Sa fenêtre bouge : il part avec elle, glisse si on la secoue, et tombe s'il n'a plus rien sous lui.
 void Brain::rideWindow() {
+    drift_ = 0;
     if (!perch_) return;
     const Ledge* mine = nullptr;
     for (const Ledge& ledge : world_.ledges)
@@ -459,6 +460,7 @@ void Brain::rideWindow() {
     }
     const float shift = moved + (aloft_ ? slip_ * step_ : 0);
     x_ += shift;
+    if (aloft_) drift_ = moved;
     if (act_.act == Act::Walk) act_.to += shift, from_ += shift;
     ledge_ = *mine;
     if (!aloft_) return;
@@ -1030,7 +1032,7 @@ void Brain::walkPet() {
     if (!critter_) return;
     const Act a = act_.act;
     Around w;
-    w.now = now_, w.step = step_, w.x = x_, w.facing = facing_, w.pose = pose_;
+    w.now = now_, w.step = step_, w.x = x_, w.drift = drift_, w.facing = facing_, w.pose = pose_;
     w.pace = a == Act::Walk ? pace_ : 0;
     w.carried = a == Act::Climb || a == Act::Leap || a == Act::Glide || a == Act::Held || a == Act::Air || a == Act::Run;
     w.gliding = a == Act::Glide;
