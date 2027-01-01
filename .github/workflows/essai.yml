@@ -116,7 +116,9 @@ jobs:
       - uses: actions/checkout@v7
       - run: |
           mkdir -p out paquet
-          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$TRAVAIL/logs" > out/journal-ci.txt || echo "journal illisible" >> out/journal-ci.txt
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$TRAVAIL/logs" > out/journal-ci.txt 2> out/erreurs.txt || echo "journal illisible" >> out/erreurs.txt
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/jobs/$TRAVAIL/logs" > out/journal-curl.txt 2>> out/erreurs.txt || echo "curl non plus" >> out/erreurs.txt
+          gh run view -R "$GITHUB_REPOSITORY" --job "$TRAVAIL" --log > out/journal-vue.txt 2>> out/erreurs.txt || echo "vue non plus" >> out/erreurs.txt
           gh run download "$LU" -R "$GITHUB_REPOSITORY" -n gribouille-microsoft-store -D paquet || echo "paquet absent" >> out/journal-ci.txt
           sudo apt-get update -q >/dev/null && sudo apt-get install -yq imagemagick >/dev/null
           for f in paquet/essais/*.png; do convert "$f" -quality 88 "out/$(basename "$f" .png).jpg"; done
