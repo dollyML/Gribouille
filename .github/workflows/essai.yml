@@ -16,6 +16,7 @@ jobs:
           python3 essai/kiro.py pret/Kiro.exe Kiro test-kiro calm "skin=fbdcc4;hair=spiky,3f3566;hat=band,e5243b;top=hoodie,ffb52e,ffffff;bottom=jeans,46506b;shoes=sneakers,e5243b" build/win/gribouille.exe
           G="x86_64-w64-mingw32-g++-posix -O2 -static -s"
           $G -std=c++20 -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00 -o pret/ecoute.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
+          x86_64-w64-mingw32-g++-posix -O1 -g -static -std=c++20 -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_WIN32_WINNT=0x0A00 -o pret/ecoute-debug.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
           $G -o pret/Discord.exe essai/appel.cpp -lwinmm
       - uses: actions/upload-artifact@v7
         with: { name: pret, path: pret, retention-days: 1 }
@@ -28,6 +29,19 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: pret, path: build }
       - uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+      - shell: bash
+        run: |
+          mkdir -p out; set +e
+          build/ecoute-debug.exe 6 > out/debug.txt 2>&1; echo "code $?" >> out/debug.txt
+          build/ecoute.exe 6 > out/normal.txt 2>&1; echo "code $?" >> out/normal.txt
+          which addr2line >> out/debug.txt
+          grep -o 'ecoute-debug.exe + [0-9a-f]*' out/debug.txt | sed 's/.* //' | while read a; do addr2line -Cfie build/ecoute-debug.exe $(printf '0x%x' $((0x140000000 + 0x$a))); done >> out/debug.txt
+          true
+      - shell: pwsh
+        run: |
+          Start-Process build/Kiro.exe; Start-Sleep 6
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 6 -ErrorAction Ignore | ForEach-Object { $_.TimeCreated; $_.Message } | Out-File out/evenements.txt -Encoding utf8
+          Get-Process Kiro -ErrorAction Ignore | Stop-Process -Force
       - shell: pwsh
         continue-on-error: true
         run: |

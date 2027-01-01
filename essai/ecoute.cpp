@@ -16,7 +16,28 @@ struct Meter : IUnknown { virtual HRESULT STDMETHODCALLTYPE GetPeakValue(float* 
 constexpr IID kMeter{0xC02216F6, 0x8C67, 0x4B5B, {0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}};
 double seconds() { LARGE_INTEGER t, f; QueryPerformanceCounter(&t), QueryPerformanceFrequency(&f); return double(t.QuadPart) / double(f.QuadPart); }
 
+// Où il est tombé, s'il tombe.
+LONG CALLBACK fallen(EXCEPTION_POINTERS* what) {
+    const DWORD code = what->ExceptionRecord->ExceptionCode;
+    if (code < 0xC0000000) return EXCEPTION_CONTINUE_SEARCH;
+    char* base = reinterpret_cast<char*>(GetModuleHandleW(nullptr));
+    printf("ERREUR %lx à %p (programme %p) lecture/écriture %llx à %llx\n", code, what->ExceptionRecord->ExceptionAddress, base, what->ExceptionRecord->ExceptionInformation[0], what->ExceptionRecord->ExceptionInformation[1]);
+    void* frames[40];
+    const int count = CaptureStackBackTrace(0, 40, frames, nullptr);
+    for (int i = 0; i < count; ++i) {
+        HMODULE module = nullptr;
+        char name[300] = "";
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(frames[i]), &module);
+        GetModuleFileNameA(module, name, 300);
+        printf("  %s + %llx\n", name, (unsigned long long)(static_cast<char*>(frames[i]) - reinterpret_cast<char*>(module)));
+    }
+    fflush(stdout);
+    ExitProcess(3);
+}
+
 int main(int argc, char** argv) {
+    AddVectoredExceptionHandler(1, fallen);
+    setvbuf(stdout, nullptr, _IONBF, 0);
     const double length = argc > 1 ? atof(argv[1]) : 30;
     timeBeginPeriod(1);
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
