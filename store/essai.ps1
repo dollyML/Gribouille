@@ -74,10 +74,10 @@ Start-Process msedge '--no-first-run --disable-features=Translate --accept-lang=
 Start-Sleep 8
 
 $script:failures = 0
-function Check($what, [scriptblock]$test, $seconds = 15) {
+function Check($what, [scriptblock]$test, $seconds = 15, [scriptblock]$seen = {}) {
     for ($end = (Get-Date).AddSeconds($seconds); (Get-Date) -lt $end; Start-Sleep -Milliseconds 300) { if (& $test) { Write-Host "ok    $what"; return } }
     # Une annotation : visible directement sur la pull request, sans fouiller le journal.
-    Write-Host "::error title=RATÉ::$what"; $script:failures++
+    Write-Host "::error title=RATÉ::$what $(& $seen)"; $script:failures++
 }
 function Shot($name) {
     [Win]::Nudge()
@@ -182,7 +182,8 @@ $note = [Win]::First('Notepad'); [Win]::Place($note, 900, 420, 800, 560); Start-
 $floor = [Win]::Bottom((Pet 'Kiro'))
 # On écrivait : son menu refermé, le clavier revient à notre texte, sans recliquer dedans.
 [Win]::TouchUp($note, 300, 200); Start-Sleep 1; $open = Hug
-Check "son menu refermé, le clavier revient à la fenêtre d'avant" { $open -eq 'GribouilleBubble' -and [Win]::Front() -eq 'Notepad' } 0.7
+$who = { "(pendant : $open, après : $([Win]::Front()))" }
+Check "son menu refermé, le clavier revient à la fenêtre d'avant" { $open -eq 'GribouilleBubble' -and [Win]::Front() -eq 'Notepad' } 0.7 $who
 Start-Sleep 6; Menu 'Kiro'; Press @play; Press @climb
 Check 'il grimpe sur le Bloc-notes' { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 400 } 40
 Start-Sleep 2; Shot '13-grimpe'
@@ -197,8 +198,10 @@ Check 'perché tout en haut, son menu se range à côté de lui' { -not [Win]::C
 [Win]::Close($note)
 Check 'il retombe quand on la ferme' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 20
 Start-Sleep 12
+# Cette machine affiche parfois un message de Windows, qui ne se réduit pas : il garderait le clavier.
+Get-Process SystemProperties* -ErrorAction Ignore | Stop-Process -Force
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2; $open = Hug
-Check 'sans fenêtre ouverte, il rend le clavier au bureau, pas au bouton Démarrer' { $open -eq 'GribouilleBubble' -and [Win]::Front() -in 'Progman', 'WorkerW' } 0.7
+Check 'sans fenêtre ouverte, il rend le clavier au bureau, pas au bouton Démarrer' { $open -eq 'GribouilleBubble' -and [Win]::Front() -in 'Progman', 'WorkerW' } 0.7 $who
 (New-Object -ComObject Shell.Application).UndoMinimizeALL(); Start-Sleep 6
 # Il ne reste que le navigateur, agrandi : rien où s'asseoir, mais il y a le bord de l'écran.
 Menu 'Kiro'; Press @play; Press @climb
