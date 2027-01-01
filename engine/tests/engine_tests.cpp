@@ -572,6 +572,21 @@ static void likeYouTests() {
     study.seen.clear();
     study.pass(600);
     CHECK(study.did(Act::Work) && study.did(Act::Read) && !study.did(Act::Dance) && !study.did(Act::Ball) && !study.did(Act::Music));
+    // La fin du travail se fête, même s'il boudait.
+    for (int i = 0; i < 3; ++i) study.brain.press(1500, -60), study.brain.release(), study.pass(0.3f);
+    CHECK(study.brain.memory().sulking);
+    study.brain.ask(Ask::Praise), study.pass(1);
+    CHECK(study.brain.act() == Act::Cheer && study.said.count(Say::StudyDone) && !study.brain.memory().sulking);
+    // Un livre, un film, une conversation : on peut ne toucher à rien pendant dix minutes et être bien là.
+    for (const App app : {App::None, App::Film, App::Call}) {
+        Life here;
+        here.world.app = app, here.world.studying = app == App::None;
+        here.pass(60);
+        float far = 0;
+        here.each = [&] { far = std::max(far, std::fabs(here.brain.x() - 1500)); };
+        here.pass(600, false);
+        CHECK(far < 140);
+    }
 }
 
 static void missionTests() {

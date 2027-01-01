@@ -53,6 +53,8 @@ void setClimbs(bool on);
 enum class Dance { Unasked, Yes, No };
 Dance dance();  // le rythme de la musique : il demande d'abord
 void setDance(Dance choice);
+int danceQuestions();  // combien de fois il l'a demandé, sans compter la réponse
+void countDanceQuestion();
 bool likeYou();  // quel programme est ouvert
 void setLikeYou(bool on);
 bool calls();  // un appel qui arrive

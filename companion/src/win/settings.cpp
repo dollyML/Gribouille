@@ -127,6 +127,8 @@ Dance dance() {
     return choice == 1 ? Dance::Yes : choice == 2 ? Dance::No : Dance::Unasked;
 }
 void setDance(Dance choice) { writeInt(kRoot, L"Dance", int(choice)); }
+int danceQuestions() { return readInt(kRoot, L"DanceAsked", 0); }
+void countDanceQuestion() { writeInt(kRoot, L"DanceAsked", danceQuestions() + 1); }
 bool likeYou() { return readInt(kRoot, L"LikeYou", 1) != 0; }
 void setLikeYou(bool on) { writeInt(kRoot, L"LikeYou", on); }
 bool calls() { return readInt(kRoot, L"Calls", 1) != 0; }

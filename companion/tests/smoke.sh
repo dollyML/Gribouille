@@ -47,7 +47,7 @@ sleep 1
 # xdotool compte deux fois la distance au bord de l'écran.
 place() { echo $(($(xdotool search --onlyvisible --name "^$name$" getwindowgeometry --shell | sed -n 's/^X=//p') / 2)); }
 settled() { local far=$(($(place) - home)); [ ${far#-} -le 6 ]; }
-home=920 # sa place en petit : il y va à pied après avoir changé de taille
+home=910 # sa place en petit : il y va à pied après avoir changé de taille
 for _ in $(seq 30); do settled && break; sleep 1; done
 drag() { xdotool mousemove 966 556 mousedown 1; for x in $1; do xdotool mousemove "$x" "$2"; sleep "$3"; done; }
 drag '940 900 850 790 720' 420 0.03; shot 12-lance

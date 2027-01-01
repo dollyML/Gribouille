@@ -112,6 +112,7 @@ public:
     void move(float x, float y);   // bouton enfoncé ou non
     void release();
     bool pressed() const { return pressed_; }
+    bool busy() const { return held_ || act_.act == Act::Air || climbing(); }  // il n'entend pas ce qu'on lui demande
 
     void ask(Ask what);
     void feed(Snack snack);

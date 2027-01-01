@@ -23,6 +23,7 @@ constexpr int kMargin = 8;            // distance au bord droit, au-dessus de l'
 constexpr int kWeatherEvery = 60;     // en minutes
 constexpr int kWeatherTooOld = 180;
 constexpr int kRetryMs = 10 * 60000;
+constexpr int kDanceQuestions = 3;    // après trois questions sans réponse, il n'insiste plus
 constexpr wchar_t kGuest[] = L"GribouilleGuest";
 
 // La fenêtre autour de lui, en unités de dessin : de quoi sauter, jongler, et porter une licorne sur la tête.
@@ -70,6 +71,7 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
       badge_(badgeOf(manifest.id)),
       guest_(guest) {
     settings_.refreshAutostart();
+    askedDance_ = shared::danceQuestions() >= kDanceQuestions;
     if (const auto png = payload.find("photo")) photo_ = Photo::decode(*png);
     look_.picture = photo_.picture();
     look_.photo = look_.photo && photo_;
@@ -283,7 +285,7 @@ int Pet::tick() {
     if (!hidden_ || brain_.act() == grib::Brain::Act::Bye) {
         lookAround();
         listen();
-        if (studyEnd_ && time >= studyEnd_) studyEnd_ = 0, brain_.ask(Ask::Praise);
+        if (studyEnd_ && time >= studyEnd_ && !brain_.busy()) studyEnd_ = 0, brain_.ask(Ask::Praise);
         brain_.update(world());
         if (brain_.gone()) {
             PostQuitMessage(0);
@@ -309,7 +311,7 @@ int Pet::tick() {
         // 60 images par seconde dès qu'il bouge. Assis tranquille, 30 suffisent, et ton ordinateur se repose.
         using Act = grib::Brain::Act;
         const Act act = brain_.act();
-        const bool calm = act == Act::Sit || act == Act::Nap || act == Act::Bed || act == Act::Read || act == Act::Sulk;
+        const bool calm = act == Act::Sit || act == Act::Nap || act == Act::Bed || act == Act::Read || act == Act::Work || act == Act::Sulk;
         pace = calm && !held_ && !bubble_.moving() && time > ridingUntil_ ? 31 : 14;
     }
     if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
