@@ -519,6 +519,30 @@ static void danceTests() {
         }
 }
 
+// Près de l'horloge, il danse avec son casque sans sortir de l'écran.
+static void danceRoomTests() {
+    const Look look = Look::parse("skin=fbdcc4;hair=spiky,3f3566;top=hoodie,ffb52e;bottom=jeans,46506b");
+    Raster raster;
+    raster.resize(200, 200);
+    std::vector<std::uint8_t> pixels(std::size_t(raster.width() * raster.height() * 4));
+    Life life;
+    life.each = [&] { life.world.beat += 0.04 / 0.5; };
+    life.world.music = true, life.world.tempo = 0.5f;
+    life.pass(3), life.brain.ask(Ask::Dance), life.pass(0.5f);
+    int out = 0;
+    for (int i = 0; i < 40; ++i) {
+        life.pass(0.08f);
+        CHECK(life.brain.act() == Act::Dance);
+        raster.clear();
+        Pen pen(raster, {1, 0, 0, 1, 100, 160});
+        drawFigure(pen, look, life.brain.pose(), 0);
+        raster.write(pixels.data(), false, true);
+        for (int y = 0; y < raster.height(); ++y)
+            for (int x = 0; x < raster.width(); ++x) out += std::fabs(float(x) + 0.5f - 100) > kDanceRoom && pixels[std::size_t(y * raster.width() + x) * 4 + 3] > 128;
+    }
+    CHECK(out == 0);
+}
+
 // Debout, sa tête est plus haute qu'assis : ses bulles laissent la même place à son chapeau, et ne tremblent pas quand il marche.
 static void faceTests() {
     Life life;
@@ -946,7 +970,7 @@ int main() {
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), danceTests(), faceTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), danceTests(), danceRoomTests(), faceTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;

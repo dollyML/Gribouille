@@ -16,6 +16,8 @@ Look dressed(const Look& look, const Wear& wear);
 inline constexpr float kCellWidth = 190, kCellHeight = 200, kGround = 168;
 // Taille normale à l'écran : pixels par unité.
 inline constexpr float kUnit = 0.62f;
+// Ce qu'il lui faut de chaque côté pour danser, même avec son casque.
+inline constexpr float kDanceRoom = 71;
 
 // `time` en secondes, pour ce qui bouge tout seul (cœurs, notes, tremblement du trait).
 void drawFigure(Pen& pen, const Look& look, const Pose& pose, float time);

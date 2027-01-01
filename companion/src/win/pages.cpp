@@ -676,7 +676,7 @@ void Pet::openSettings() {
     std::wstring weather = say(L"Suivre la météo de ma ville", L"Follow my city’s weather");
     if (!city.name.empty()) {
         weather = text::widen(city.name);
-        if (report_.ageMinutes >= 0) weather += L" : " + std::to_wstring(int(std::lround(report_.weather.celsius))) + L" °C";
+        if (report_.ageMinutes >= 0) weather += say(L" : ", L": ") + std::to_wstring(int(std::lround(report_.weather.celsius))) + L" °C";
     }
     open({{title(say(L"Réglages", L"Settings")), button(say(L"Ce qu’il remarque", L"What they notice"), Icon::Window, [this] { openSenses(); }),
            check(say(L"Revenir avec Windows", L"Come back with Windows"), settings_.autostart(), [this] { toggleAutostart(); }),
