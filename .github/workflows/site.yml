@@ -81,6 +81,12 @@ jobs:
       - name: Installer et essayer
         shell: pwsh
         run: store/essai.ps1
+      - name: Joindre les images de la fiche du Store
+        if: always()
+        shell: pwsh
+        run: |
+          Rename-Item build/store/captures essais
+          Copy-Item store/captures build/store/captures -Recurse
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -89,6 +95,7 @@ jobs:
             build/store/Gribouille.msix
             build/store/logo-300.png
             build/store/captures
+            build/store/essais
 
   deploy:
     if: github.ref == 'refs/heads/main'

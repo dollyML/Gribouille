@@ -14,7 +14,7 @@
 | Age ratings | Aucune violence, aucun achat, aucun échange entre utilisateurs, aucune position partagée avec d'autres utilisateurs. L'application peut utiliser Internet, seulement pour la météo d'une ville écrite par l'utilisateur |
 | Properties, *Does this product access, collect, or transmit personal information?* | Yes : la ville, si l'utilisateur l'écrit. La page de confidentialité l'explique |
 | Store logo 1:1 | `logo-300.png`, à côté du paquet |
-| Screenshots | Celles du dossier [`captures`](captures), prises sur un vrai Windows en 1920 × 1080 |
+| Screenshots | Les cinq du dossier [`captures`](captures), aussi jointes au paquet, prises sur un vrai Windows en 1920 × 1080 |
 
 ## Pourquoi `runFullTrust` (Submission options, en anglais)
 
