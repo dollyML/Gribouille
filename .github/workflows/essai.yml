@@ -147,6 +147,26 @@ jobs:
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-5
 
+  # Seulement l'atelier, avec le paquet déjà fabriqué.
+  sonder:
+    if: contains(github.event.head_commit.message, 'sonder')
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: contenu-application, path: build/store, run-id: "53193451181", github-token: "${{ github.token }}" }
+      - shell: pwsh
+        run: |
+          store/empaqueter.ps1
+          essai/atelier.ps1
+      - if: always()
+        shell: bash
+        run: |
+          mkdir -p out && cp build/store/captures/*.png out/ || true
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git switch --orphan temporaire && git add -f out && git commit -qm captures && git push -f origin temporaire:captures-5
+
   # Le kit de certification de Microsoft, sur le paquet que Haitam enverra.
   kit:
     if: contains(github.event.head_commit.message, 'kit')
