@@ -35,6 +35,8 @@ LONG CALLBACK fallen(EXCEPTION_POINTERS* what) {
     ExitProcess(3);
 }
 
+#include <string>
+namespace shared { std::wstring lowered() { return {}; } void setLowered(const std::wstring&) {} }
 int main(int argc, char** argv) {
     AddVectoredExceptionHandler(1, fallen);
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -42,7 +44,7 @@ int main(int argc, char** argv) {
     timeBeginPeriod(1);
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     Ears ears;
-    ears.allow(true, true, true);
+    ears.allow(true, true, true, true);
     Com<IMMDeviceEnumerator> devices;
     CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), reinterpret_cast<void**>(&devices));
     Com<IMMDevice> device;
@@ -81,5 +83,5 @@ int main(int argc, char** argv) {
     for (std::size_t i = 0; i < errors.size() && i < 40; ++i) printf("%.0f ", errors[i]);
     printf("\n");
     fflush(stdout);
-    ears.allow(false, false, false);
+    ears.allow(false, false, false, false);
 }

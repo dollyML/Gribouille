@@ -5,6 +5,7 @@
 #include <endpointvolume.h>
 #include <audiopolicy.h>
 #include <cstdio>
+#include <initializer_list>
 int main(int c, char** v) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     FILE* f = fopen(v[c - 1], "w");
