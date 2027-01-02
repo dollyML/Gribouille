@@ -5,10 +5,12 @@
 
 #include "../src/core/manifest.h"
 #include "../src/core/outfit.h"
+#include "../src/core/chores.h"
 #include "../src/core/gift.h"
 #include "../src/core/payload.h"
 #include "../src/core/placement.h"
 #include "../src/core/senses.h"
+#include "../src/core/tiles.h"
 #include "../src/core/weather.h"
 
 using namespace core;
@@ -264,7 +266,88 @@ static void giftTests() {
     CHECK(seen.size() < 3700 && !receive(seen, "10001999"));
 }
 
+static void choreTests() {
+    const std::string web = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", edge = "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\msedgewebview2.exe";
+    const std::string steam = "C:\\Program Files (x86)\\Steam\\steam.exe", helper = "C:\\Program Files (x86)\\Steam\\bin\\cef\\steamwebhelper.exe", game = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Jeu\\jeu.exe";
+    const std::string teams = "C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe", shell = "C:\\Windows\\explorer.exe", mine = "C:\\Gribouille\\Gribouille.exe";
+    const std::vector<Running> list{
+        {1, 0, "", 9000, 9000, 1}, {2, 0, shell, 800, 50, 2}, {3, 2, web, 300, 100, 10}, {4, 3, web, 500, 900, 11}, {5, 3, "c:\\program files\\google\\chrome\\application\\CHROME.EXE", 200, 10, 12},
+        {6, 2, teams, 100, 5, 13}, {7, 6, edge, 400, 5, 14}, {8, 7, edge, 100, 5, 15}, {9, 2, steam, 50, 5, 16}, {10, 9, helper, 250, 5, 17}, {11, 9, game, 900, 5, 18}, {12, 2, mine, 5000, 5, 19},
+        {13, 14, edge, 70, 5, 20}, {14, 2, "C:\\Jeune\\jeune.exe", 20, 5, 30}};  // 13 : son vrai parent est parti, et son numéro a resservi
+    const std::vector<Running> before{{3, 2, web, 300, 90, 10}, {4, 3, web, 500, 400, 11}, {11, 9, game, 900, 0, 7}};
+    const auto found = hogs(list, before, {"C:\\WINDOWS\\", "C:\\Gribouille\\"});
+    CHECK(found.size() == 6);
+    CHECK(found.size() == 6 && found[0].path == web && found[0].memory == 1000 && found[0].ids.size() == 3 && found[0].work == 510);
+    CHECK(found.size() == 6 && found[1].path == game && found[1].memory == 900 && found[1].work == 0);
+    CHECK(found.size() == 6 && found[2].path == teams && found[2].memory == 600 && found[3].path == steam && found[3].memory == 300);
+    CHECK(found.size() == 6 && found[4].path == edge && found[5].memory == 20);
+    CHECK(hogs({}, {}, {}).empty() && hogs({{7, 7, web, 1, 1, 1}}, {}, {}).size() == 1);
+
+    const std::uint64_t mega = 1024 * 1024;
+    CHECK(weight(450 * mega, true) == "450 Mo" && weight(450 * mega, false) == "450 MB" && weight(1843 * mega, true) == "1,8 Go" && weight(2048 * mega, false) == "2.0 GB" && weight(1010 * mega, true) == "1,0 Go" && weight(10, true) == "1 Mo");
+
+    using Step = Bedtime::Step;
+    Bedtime bed;
+    CHECK(!bed.on() && bed.step(1000) == Step::Nothing);
+    const auto run = [&](std::int64_t from, std::int64_t to) {
+        std::string told;
+        for (std::int64_t t = from; t <= to; t += 250)
+            if (const Step step = bed.step(t); step != Step::Nothing) told += step == Step::Warn ? 'w' : 's';
+        return told;
+    };
+    bed.set(0, 15 * 60000);
+    CHECK(run(0, 14 * 60000 - 250).empty() && bed.on() && !bed.warning() && bed.left(0) == 15 * 60000);
+    CHECK(run(14 * 60000, 15 * 60000 - 250) == "w" && bed.warning());
+    CHECK(run(15 * 60000, 16 * 60000) == "s" && !bed.on());
+    bed.set(0, 15 * 60000), run(0, 14 * 60000 + 30000), bed.cancel();
+    CHECK(run(14 * 60000 + 30000, 20 * 60000).empty());
+    bed.set(0, 15 * 60000), run(0, 14 * 60000 + 30000), bed.set(14 * 60000 + 30000, 15 * 60000);
+    CHECK(!bed.warning() && run(14 * 60000 + 30000, 40 * 60000) == "ws");
+    // L'ordinateur s'est endormi tout seul, et on le rallume le lendemain : il ne se rendort pas aussitôt.
+    bed.set(0, 60 * 60000), run(0, 5 * 60000);
+    CHECK(run(500 * 60000, 510 * 60000).empty() && !bed.on());
+    // Une petite sieste au milieu ne change rien.
+    bed.set(0, 60 * 60000), run(0, 5 * 60000);
+    CHECK(run(20 * 60000, 61 * 60000) == "ws");
+}
+
+static void tileTests() {
+    const auto apart = [](const std::vector<Box>& all, const Box& area) {
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            const Box& a = all[i];
+            if (a.left < area.left || a.top < area.top || a.right > area.right || a.bottom > area.bottom || a.right - a.left < 100 || a.bottom - a.top < 100) return false;
+            for (std::size_t j = 0; j < i; ++j)
+                if (a.left < all[j].right && all[j].left < a.right && a.top < all[j].bottom && all[j].top < a.bottom) return false;
+        }
+        return true;
+    };
+    for (const Box& area : {Box{0, 0, 1920, 1032}, Box{0, 0, 1367, 721}, Box{60, 0, 1080, 1920}, Box{-1920, 200, 0, 1200}})
+        for (int count = 2; count <= 4; ++count) CHECK(int(places(area, count, 8).size()) == count && apart(places(area, count, 8), area));
+    CHECK(places({0, 0, 1000, 800}, 1, 8).empty() && places({0, 0, 1000, 800}, 5, 8).empty());
+    const auto two = places({0, 0, 1000, 800}, 2, 8), three = places({0, 0, 1000, 800}, 3, 8);
+    CHECK(two[0].left == 8 && two[0].right == 496 && two[1].left == 504 && two[1].right == 992 && two[1].bottom == 792);
+    const auto upright = places({0, 0, 800, 1000}, 2, 8);
+    CHECK(upright[0].bottom == 496 && upright[1].top == 504 && upright[0].right == 792);
+    // Chacune va à la place la plus proche, mais celle de devant garde la grande.
+    const Box left{0, 0, 400, 400}, right{600, 0, 1000, 400}, low{600, 400, 1000, 800};
+    CHECK((seats({right, left}, two) == std::vector<std::size_t>{1, 0}) && (seats({left, right}, two) == std::vector<std::size_t>{0, 1}));
+    CHECK((seats({low, left, right}, three) == std::vector<std::size_t>{0, 2, 1}) || seats({low, left, right}, three)[0] == 0);
+    CHECK((seats({left, low, right}, three) == std::vector<std::size_t>{0, 2, 1}));
+    CHECK(seats({left}, two).empty() && seats({}, {}).empty());
+    // Elle avance toujours, sans dépasser.
+    Box last = left;
+    for (int i = 0; i <= 30; ++i) {
+        const Box now = glide(left, low, float(i) / 30);
+        CHECK(now.left >= last.left && now.top >= last.top && now.left <= low.left && now.bottom <= low.bottom);
+        last = now;
+    }
+    CHECK(last.left == low.left && last.bottom == low.bottom && glide(left, low, -1).right == left.right && glide(left, low, 9).right == low.right);
+    const Box inside = keptInside({700, 500, 1300, 900}, {0, 0, 1000, 800}), huge = keptInside({-50, -50, 1400, 900}, {0, 0, 1000, 800});
+    CHECK(inside.left == 400 && inside.top == 400 && inside.right == 1000 && huge.left == 0 && huge.top == 0 && huge.right == 1450);
+}
+
 int main() {
+    choreTests(), tileTests();
     edgeTests(), programTests(), bellTests();
     payloadTests();
     giftTests();

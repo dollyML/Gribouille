@@ -13,6 +13,7 @@
 #include "../core/gift.h"
 #include "../core/outfit.h"
 #include "atelier.h"
+#include "chores.h"
 #include "pet.h"
 #include "shelf.h"
 #include "text.h"
@@ -31,6 +32,10 @@ constexpr int kTipMs = 9000;
 constexpr int kWelcomeMs = 120000;    // la mascotte laisse le temps de lire
 constexpr int kTalkMs = 2800;
 constexpr int kPageWidth = 290;
+#ifndef GRIBOUILLE_MINUTE
+#define GRIBOUILLE_MINUTE 60000  // les essais comptent plus vite
+#endif
+constexpr std::int64_t kMinute = GRIBOUILLE_MINUTE;
 constexpr grib::Color kRose = grib::rgb(0xffb3c0), kYellow = grib::rgb(0xffe27a);
 
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
@@ -114,6 +119,16 @@ Art drawingOf(grib::Slot slot, int what, int tint) {
 // Lui, debout, dans un carré de 24 sur 24.
 Art dressedIn(const grib::Look& look) {
     return [=](grib::Pen& pen) { pen.at(0, 11, 0, 0.145f, 0.145f, [&] { grib::drawFigure(pen, look, grib::standing(), 0); }); };
+}
+void loupe(grib::Pen& pen) {
+    pen.line({{3, 3}, {9, 9}}, grib::kInk, 5.5f), pen.line({{5, 5}, {9, 9}}, grib::rgb(0xb9824f), 2.6f);
+    pen.draw(grib::circle(-2.5f, -2.5f, 7), {grib::rgb(0xd6f1ff), grib::kInk, 2.2f});
+    pen.line({{-6, -3.5f}, {-3.5f, -6}}, grib::kPaper, 2);
+}
+void screen(grib::Pen& pen) {
+    pen.line({{0, 5}, {0, 9}}, grib::kInk, 3), pen.line({{-5, 9.5f}, {5, 9.5f}}, grib::kInk, 2.4f);
+    pen.draw(grib::roundRect(-10.5f, -9, 21, 14.5f, 2.5f), grib::inked(grib::rgb(0xa9d8ff), 0.1f, 2));
+    pen.draw(grib::heart(0, -2, 3.6f), grib::flat(grib::rgb(0xff8fa3)));
 }
 Entry cell(Art art, std::function<void()> action, bool on, bool locked) {
     Entry item;
@@ -223,7 +238,10 @@ void Pet::openMenu() {
     auto& items = sheet.items;
     if (mood == grib::Mood::Angry) items.push_back(words(say(L"Fâché… Un câlin ?", L"Upset… How about a hug?"), true));
     if (mood == grib::Mood::Sad) items.push_back(words(say(L"Un peu triste… Un câlin ?", L"A bit sad… How about a hug?"), true));
-    Entry missions = button(std::wstring(say(L"Missions du jour : ", L"Today’s missions: ")) + std::to_wstring(brain_.memory().doneToday()) + L"/" + std::to_wstring(grib::kMissions), Icon::Star, [this] { openMissions(); });
+    Entry missions = button(std::wstring(say(L"Missions ", L"Missions ")) + std::to_wstring(brain_.memory().doneToday()) + L"/" + std::to_wstring(grib::kMissions), Icon::Star, [this] { openMissions(); }, 2);
+    Entry help = button(say(L"Ton PC", L"Your PC"), Icon::None, [this] { openHelp(); }, 2);
+    help.art = screen;
+    help.on = bedtime_.on() || awakeUntil_;
     missions.on = brain_.memory().doneToday() == grib::kMissions;
     // Un voisin est assis à côté : ils peuvent faire quelque chose ensemble.
     if (const grib::Neighbour* mate = brain_.company(false)) {
@@ -232,6 +250,7 @@ void Pet::openMenu() {
         items.push_back(both);
     }
     items.push_back(missions);
+    items.push_back(help);
     items.push_back(tile(say(L"Câlin", L"Hug"), Icon::Heart, asking(Ask::Hug), 2));
     items.push_back(tile(say(L"Manger", L"Eat"), Hold::Cookie, [this] { openSnacks(); }, 2));
     items.push_back(tile(say(L"Jouer", L"Play"), Hold::Ball, [this] { openGames(); }, 2));
@@ -857,6 +876,222 @@ void Pet::openStudy() {
            words(say(L"Je travaille en silence à côté de toi, et je te félicite à la fin.", L"I’ll work quietly next to you, and cheer for you at the end."), true), lasting(15), lasting(25), lasting(50),
            backTo(&Pet::openMore)},
           kPageWidth});
+}
+
+// ————— Il aide l'ordinateur —————
+
+std::wstring Pet::lasting(std::int64_t left) const {
+    const int minutes = int((left + 59999) / 60000);
+    return minutes < 60 ? std::to_wstring(minutes) + L" min" : std::to_wstring(minutes / 60) + L" h" + (minutes % 60 ? (minutes % 60 < 10 ? L" 0" : L" ") + std::to_wstring(minutes % 60) : L"");
+}
+
+void Pet::openHelp() {
+    before_ = chores::running(), beforeAt_ = now();  // un premier relevé, pour voir ensuite qui travaille
+    Entry sleepy = tile(say(L"Mettre en veille", L"Put to sleep"), Icon::Moon, [this] { openSleep(); }, 2), awake = tile(say(L"Rester éveillé", L"Stay awake"), Hold::Mug, [this] { openAwake(); }, 2);
+    sleepy.on = bedtime_.on(), awake.on = awakeUntil_ != 0;
+    Entry look = button(say(L"Qu’est-ce qui le ralentit ?", L"What slows it down?"), Icon::None, [this] { openScan(); });
+    look.art = loupe;
+    look.fill = kYellow;
+    Entry tidy = button(say(L"Ranger mes fenêtres", L"Tidy my windows"), Icon::Window, [this] { openWindows(); });
+    open({{title(say(L"Ton PC", L"Your PC")), look, sleepy, awake, tidy, backTo(&Pet::openMenu)}, kPageWidth});
+}
+
+void Pet::openWindows() {
+    const int count = int(Tidy::movable().size());
+    const auto shaped = [&](int many, const wchar_t* name) {
+        Entry item = tile(name, Icon::None, [this, many] {
+            bubble_.hide();
+            brain_.ask(Ask::Tidy);
+            tidy_.arrange(many, desktop_.dpi);
+        });
+        item.art = [many](grib::Pen& pen) {
+            const std::vector<core::Box> places = core::places({0, 0, 240, 176}, many, 14);
+            constexpr grib::Color kFills[] = {grib::rgb(0xa9d8ff), grib::rgb(0xffe27a), grib::rgb(0xffb3c0), grib::rgb(0xb6ecc4)};
+            for (std::size_t i = 0; i < places.size(); ++i) {
+                const core::Box& b = places[i];
+                pen.draw(grib::roundRect(float(b.left) / 10 - 12, float(b.top) / 10 - 9, float(b.right - b.left) / 10, float(b.bottom - b.top) / 10, 1.6f), grib::inked(kFills[i], 0, 1.6f));
+            }
+        };
+        if (count < many) item.action = {};  // pas assez de fenêtres pour ce dessin
+        return item;
+    };
+    Sheet sheet{{title(say(L"Mes fenêtres", L"My windows")),
+                 words(count < 2 ? say(L"Ouvre au moins deux fenêtres, et je les range !", L"Open at least two windows, and I’ll tidy them!") : say(L"Celle de devant prend la plus grande place.", L"The front one gets the biggest spot."), true),
+                 shaped(2, say(L"Deux", L"Two")), shaped(3, say(L"Trois", L"Three")), shaped(4, say(L"Quatre", L"Four"))},
+                kPageWidth};
+    if (tidy_.restorable()) {
+        Entry undo = button(say(L"Comme avant", L"Put them back"), Icon::Loop, [this] {
+            bubble_.hide();
+            brain_.ask(Ask::Tidy);
+            tidy_.restore();
+        });
+        undo.fill = kYellow;
+        sheet.items.push_back(undo);
+    }
+    sheet.items.push_back(backTo(&Pet::openHelp));
+    open(std::move(sheet));
+}
+
+void Pet::openSleep() {
+    if (bedtime_.on())
+        return open({{title(say(L"Mise en veille", L"Going to sleep")), words(say(L"Dans ", L"In ") + lasting(bedtime_.left(now())) + say(L", ton PC s’endort.", L", your PC goes to sleep.")),
+                      button(say(L"Annuler", L"Cancel"), Icon::None, [this] {
+                          bedtime_.cancel();
+                          openSleep();
+                      }),
+                      backTo(&Pet::openHelp)},
+                     kPageWidth});
+    const auto after = [this](int minutes) {
+        return button(lasting(std::int64_t(minutes) * 60000), Icon::None, [this, minutes] {
+            stopAwake();
+            bedtime_.set(now(), minutes * kMinute);
+            bubble_.hide();
+            speak(say(L"D’accord, dodo dans ", L"OK, sleep in ") + lasting(std::int64_t(minutes) * 60000) + say(L" !", L"!"), kTalkMs, true);
+        }, 2);
+    };
+    open({{title(say(L"Mettre en veille", L"Put to sleep")), words(say(L"Rien ne se ferme. Je te préviens une minute avant, et tu peux encore dire non.", L"Nothing gets closed. I’ll warn you one minute before, and you can still say no."), true), after(15), after(30), after(60), after(120),
+           backTo(&Pet::openHelp)},
+          kPageWidth});
+}
+
+void Pet::openAwake() {
+    if (awakeUntil_)
+        return open({{title(say(L"On reste éveillés !", L"We’re staying awake!")), words(say(L"Encore ", L"For ") + lasting(awakeUntil_ - now()) + say(L".", L" more.")),
+                      button(say(L"Arrêter", L"Stop"), Icon::None, [this] {
+                          stopAwake();
+                          openAwake();
+                      }),
+                      backTo(&Pet::openHelp)},
+                     kPageWidth});
+    const auto during = [this](int hours) {
+        return button(lasting(std::int64_t(hours) * 3600000), Icon::None, [this, hours] {
+            bedtime_.cancel();
+            awakeUntil_ = now() + hours * 60 * kMinute;
+            chores::stayAwake(true);
+            bubble_.hide();
+            speak(say(L"Je veille sur ton PC !", L"I’ll keep your PC awake!"), kTalkMs, true);
+        }, 3);
+    };
+    open({{title(say(L"Rester éveillé", L"Stay awake")),
+           words(say(L"Ton PC ne s’endort pas tout seul : pratique pour un long téléchargement. Laisse ton portable ouvert et branché.", L"Your PC won’t fall asleep on its own: handy for a long download. Keep your laptop open and plugged in."), true), during(1), during(3), during(8),
+           backTo(&Pet::openHelp)},
+          kPageWidth});
+}
+
+void Pet::stopAwake() {
+    if (awakeUntil_) awakeUntil_ = 0, chores::stayAwake(false);
+}
+
+// À chaque battement, même caché derrière un film : c'est justement là qu'on s'endort.
+void Pet::watchOver() {
+    const std::int64_t time = now();
+    if (awakeUntil_ && time >= awakeUntil_) stopAwake(), speak(say(L"J’ai fini de veiller !", L"I’m done keeping watch!"), kTalkMs, true);
+    switch (bedtime_.step(time)) {
+        case core::Bedtime::Step::Nothing: break;
+        case core::Bedtime::Step::Warn: {
+            lookAtDesktop();  // il revient devant le film
+            brain_.ask(Ask::Nap);
+            Entry no = button(say(L"Annuler", L"Cancel"), Icon::None, [this] {
+                bedtime_.cancel();
+                bubble_.hide();
+                if (brain_.asleep()) brain_.ask(Ask::Wake);
+            }, 2);
+            no.fill = kYellow;
+            open({{title(say(L"Dodo dans une minute", L"Sleep in one minute")), words(say(L"Je mets ton PC en veille. Rien ne se ferme.", L"I’m putting your PC to sleep. Nothing gets closed.")), no,
+                   button(say(L"15 min de plus", L"15 more min"), Icon::None, [this] {
+                       bedtime_.set(now(), 15 * kMinute);
+                       bubble_.hide();
+                   }, 2)},
+                  kPageWidth},
+                 int(core::Bedtime::kWarning));
+            break;
+        }
+        case core::Bedtime::Step::Sleep:
+            bubble_.hide(false);
+            remember(true);
+            chores::sleep(window_);
+            nextLook_ = 0;
+            break;
+    }
+    if (!closing_.path.empty() && time >= nextClose_) followClosing();
+}
+
+void Pet::openScan() {
+    const std::vector<core::Running> list = chores::running();
+    const double lasted = double(now() - beforeAt_) * 10000;  // dans l'unité de Windows
+    const bool timed = !before_.empty() && lasted > 3e6;
+    const std::vector<core::Hog> all = chores::hogs(list, timed ? before_ : std::vector<core::Running>());
+    const int used = chores::memoryUsed();
+    std::wstring state = say(L"Mémoire utilisée : ", L"Memory in use: ") + std::to_wstring(used) + L" %. ";
+    state += used < 75 ? say(L"Tout va bien !", L"All good!") : used < 90 ? say(L"Ça commence à être serré.", L"It’s getting tight.") : say(L"C’est presque plein !", L"It’s almost full!");
+    Sheet sheet{{title(say(L"J’ai regardé !", L"I had a look!")), words(state)}, kPageWidth};
+    SYSTEM_INFO machine;
+    GetSystemInfo(&machine);
+    const auto busiest = std::max_element(all.begin(), all.end(), [](const core::Hog& a, const core::Hog& b) { return a.work < b.work; });
+    // Un quart de tout le processeur à elle seule : c'est elle qu'on entend souffler.
+    if (timed && busiest != all.end() && double(busiest->work) > 0.25 * lasted * machine.dwNumberOfProcessors) {
+        Entry busy = button(chores::nameOf(busiest->path) + say(L" travaille très fort", L" is working hard"), Icon::Bolt, [this, path = busiest->path] { openHog(path); });
+        busy.fill = kYellow;
+        sheet.items.push_back(busy);
+    }
+    for (std::size_t i = 0; i < std::min<std::size_t>(all.size(), 5); ++i)
+        sheet.items.push_back(button(chores::nameOf(all[i].path) + L" : " + text::widen(core::weight(all[i].memory, manifest_.french)), Icon::None, [this, path = all[i].path] { openHog(path); }));
+    sheet.items.push_back(words(say(L"Clique sur une application pour la fermer. Rien n’est gardé ni envoyé.", L"Click an app to close it. Nothing is kept or sent."), true));
+    sheet.items.push_back(backTo(&Pet::openHelp));
+    open(std::move(sheet));
+    if (brain_.habit() != grib::Habit::Inspect) brain_.ask(Ask::Inspect);
+}
+
+// Une application de la liste. Entre-temps, elle a pu changer, ou partir.
+void Pet::openHog(const std::string& path) {
+    const std::vector<core::Hog> all = chores::hogs(chores::running(), {});
+    const auto hog = std::find_if(all.begin(), all.end(), [&](const core::Hog& one) { return one.path == path; });
+    if (hog == all.end()) return openScan();
+    const std::size_t windows = chores::windowsOf(hog->ids).size();
+    Sheet sheet{{title(chores::nameOf(path)), words(say(L"Mémoire : ", L"Memory: ") + text::widen(core::weight(hog->memory, manifest_.french)))}, kPageWidth};
+    if (windows) {
+        sheet.items.push_back(words(windows > 1 ? manifest_.french ? L"Je ferme ses " + std::to_wstring(windows) + L" fenêtres, comme avec le X. Si on te demande d’enregistrer, réponds." : L"I’ll close its " + std::to_wstring(windows) + L" windows, just like the X. If it asks to save, answer it."
+                                                : std::wstring(say(L"Je la ferme comme avec le X. Si on te demande d’enregistrer, réponds.", L"I’ll close it just like the X. If it asks to save, answer it.")), true));
+        Entry keep = button(say(L"Laisser", L"Keep"), Icon::None, [this] { openScan(); }, 2);
+        keep.fill = kYellow;
+        sheet.items.push_back(button(say(L"Fermer", L"Close"), Icon::None, [this, path] { closeHog(path); }, 2));
+        sheet.items.push_back(keep);
+    } else {
+        sheet.items.push_back(words(say(L"Elle travaille sans fenêtre : je préfère ne pas y toucher.", L"It works without a window, so I’d rather leave it alone."), true));
+        sheet.items.push_back(backTo(&Pet::openScan));
+    }
+    open(std::move(sheet));
+}
+
+void Pet::closeHog(const std::string& path) {
+    bubble_.hide(false);  // sa question d'enregistrer prendra le clavier
+    for (const core::Hog& hog : chores::hogs(chores::running(), {}))
+        if (hog.path == path) {
+            if (!chores::close(chores::windowsOf(hog.ids))) return speak(say(L"Windows ne me laisse pas la fermer.", L"Windows won’t let me close it."), kTipMs / 2, true);
+            closing_ = hog, closeBy_ = now() + 6000, nextClose_ = now() + 500;
+        }
+}
+
+// Il ne dit « fermé » que quand c'est vrai.
+void Pet::followClosing() {
+    nextClose_ = now() + 500;
+    const std::vector<core::Hog> all = chores::hogs(chores::running(), {});
+    const auto still = std::find_if(all.begin(), all.end(), [&](const core::Hog& one) { return one.path == closing_.path; });
+    const bool late = now() >= closeBy_;
+    if (still != all.end() && !late) return;
+    const std::wstring name = chores::nameOf(closing_.path);
+    closing_ = {};
+    if (still == all.end()) return speak(say(L"Voilà, c’est fermé !", L"There, it’s closed!"), kTalkMs, true);
+    if (!chores::windowsOf(still->ids).empty()) return speak(name + say(L" attend peut-être ta réponse.", L" may be waiting for your answer."), kTipMs / 2, true);
+    speak(say(L"Sa fenêtre est fermée, mais ", L"Its window is closed, but ") + name + say(L" continue en arrière-plan.", L" keeps running in the background."), kTipMs / 2, true);
+}
+
+// Son ordinateur souffle : il propose de regarder, sans ouvrir de page devant ce qu'on fait.
+void Pet::offerScan() {
+    before_ = chores::running(), beforeAt_ = now();
+    offerUntil_ = now() + 60000;
+    load_.told();
+    speak(say(L"Ton PC rame ? Clic droit sur moi, je regarde pourquoi !", L"Is your PC slow? Right-click me, I’ll see why!"), 2 * kTalkMs);
 }
 
 // ————— Ce qu'il remarque —————

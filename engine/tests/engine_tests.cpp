@@ -1152,7 +1152,7 @@ static void habitTests() {
         life.each = [&] { shown = shown || isProp(life.brain.pose().hold); };
         life.pass(customOf(habit).least + 1);
         CHECK(life.brain.habit() != habit);
-        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff;
+        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff || habit == Habit::Conduct;  // sa baguette vient de ses tours de magie
         CHECK(shown != bare);
         life.pass(3);
         CHECK(life.brain.act() == Act::Sit || life.brain.act() == Act::Walk || life.brain.act() == Act::Happy || life.brain.height() == 0);
@@ -1178,6 +1178,12 @@ static void habitTests() {
             }
         }
     }
+    // Il sort sa loupe quand on lui demande, même fâché, et reprend sa place ; jamais de lui-même (voir la semaine plus bas).
+    Life clue;
+    clue.brain.ask(Ask::Scold), clue.brain.ask(Ask::Inspect), clue.pass(1);
+    CHECK(clue.brain.habit() == Habit::Inspect && clue.brain.pose().hold == Hold::Loupe);
+    clue.pass(12);
+    CHECK(clue.brain.habit() != Habit::Inspect && std::fabs(clue.brain.x() - clue.world.home) < 1);
     // Huit manies chacun, et deux compagnons n'ont pas les mêmes.
     std::set<std::string> characters;
     for (std::uint32_t seed = 1; seed <= 40; ++seed) {

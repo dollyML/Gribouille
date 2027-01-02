@@ -7,6 +7,7 @@
 
 #include "../../../engine/brain.h"
 #include "../core/manifest.h"
+#include "../core/chores.h"
 #include "bubble.h"
 #include "desktop.h"
 #include "ears.h"
@@ -14,6 +15,7 @@
 #include "senses.h"
 #include "settings.h"
 #include "speaker.h"
+#include "tidy.h"
 
 inline constexpr wchar_t kPetClass[] = L"GribouillePet";
 
@@ -101,6 +103,18 @@ private:
     void openChoice(grib::Slot slot, const std::wstring& note = {});
     std::wstring petName(grib::Species species) const;
     void openStudy();
+    void openHelp();
+    void openSleep();
+    void openAwake();
+    void openScan();
+    void openWindows();
+    void openHog(const std::string& path);
+    void closeHog(const std::string& path);
+    void followClosing();
+    void offerScan();
+    void stopAwake();
+    void watchOver();
+    std::wstring lasting(std::int64_t left) const;
     void openSenses();
     void openSettings();
     void openCity(const std::wstring& note);
@@ -137,6 +151,13 @@ private:
     senses::Load load_;
     bool climbs_ = true, likeYou_ = true, calls_ = true, busy_ = false, askedDance_ = false;
     shared::Dance dance_ = shared::Dance::Unasked;
+    core::Bedtime bedtime_;          // l'heure où il met l'ordinateur en veille
+    std::int64_t awakeUntil_ = 0;    // jusque-là, l'ordinateur ne s'endort pas ; 0 : il fait comme il veut
+    std::vector<core::Running> before_;  // ce qui tournait quand on a commencé à regarder
+    std::int64_t beforeAt_ = 0, offerUntil_ = 0;
+    Tidy tidy_;
+    core::Hog closing_;              // l'application qu'on vient de lui faire fermer
+    std::int64_t closeBy_ = 0, nextClose_ = 0;
     int questions_ = 0;  // combien de fois on a déjà demandé à danser, quand il est arrivé
     std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
     std::vector<grib::Neighbour> neighbours_;

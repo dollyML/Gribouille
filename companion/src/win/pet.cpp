@@ -231,7 +231,7 @@ void Pet::lookAtDesktop() {
     findSeat();
     followWeather();
 
-    const bool hide = fullScreenAppRunning(desktop_.screen);
+    const bool hide = fullScreenAppRunning(desktop_.screen) && !bedtime_.warning();  // avant d'éteindre, il prévient même devant un film
     if (hide != hidden_) {
         hidden_ = hide;
         if (hide) bubble_.hide(), speaker_.stop(), heard_ = {};
@@ -404,6 +404,7 @@ int Pet::tick() {
     const std::int64_t time = now();
     if (time >= nextLook_) lookAtDesktop();
     if (time >= nextSave_) remember();
+    watchOver();
     if (bubbleUntil_ && time >= bubbleUntil_) {
         bubbleUntil_ = 0;
         bubble_.hide();
@@ -434,7 +435,8 @@ int Pet::tick() {
                 std::wstring name = text::widen(manifest_.french ? won.fr : won.en);
                 if (!name.ends_with(L'!')) name += say(L" !", L"!");
                 speak(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n") + name, 2 * kTalkMs, true);
-            } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
+            } else if (said == grib::Say::Busy) offerScan();
+            else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         }
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();
         if (!hidden_) render();
@@ -447,6 +449,7 @@ int Pet::tick() {
         pace = calm && !held_ && !bubble_.moving() && time > ridingUntil_ ? 31 : 14;
     }
     if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
+    if (tidy_.moving()) tidy_.step(), pace = std::min(pace, 14);
     return pace;
 }
 
@@ -551,7 +554,8 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         case WM_RBUTTONUP:
-            openMenu();
+            now() < offerUntil_ ? openScan() : openMenu();
+            offerUntil_ = 0;
             return 0;
         case WM_DISPLAYCHANGE:
         case WM_SETTINGCHANGE:

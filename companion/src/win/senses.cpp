@@ -12,17 +12,13 @@ namespace senses {
 namespace {
 
 constexpr float kHeavy = 0.85f;
-constexpr ULONGLONG kHeavyFor = 20000;
+constexpr DWORD kFull = 95;  // en % de la mémoire
+constexpr ULONGLONG kHeavyFor = 20000, kQuietFor = 3 * 3600000;
 
 DWORD processOf(HWND window) {
     DWORD process = 0;
     GetWindowThreadProcessId(window, &process);
     return process;
-}
-
-bool hiddenByWindows(HWND window) {
-    DWORD cloaked = 0;  // les applications endormies et les autres bureaux virtuels
-    return SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) && cloaked;
 }
 
 std::wstring kindOf(HWND window) {
@@ -71,6 +67,13 @@ DWORD insideFrame(HWND window) {
 
 }  // namespace
 
+bool cloaked(HWND window) {
+    DWORD cloaked = 0;
+    return SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) && cloaked;
+}
+
+DWORD behindWindow(HWND window) { return kindOf(window) == L"ApplicationFrameWindow" ? insideFrame(window) : processOf(window); }
+
 bool boxOf(HWND window, core::Box& box) {
     RECT r{};
     if (!IsWindowVisible(window) || IsIconic(window)) return false;
@@ -84,7 +87,7 @@ std::vector<core::Pane> openWindows() {
     EnumWindows([](HWND window, LPARAM data) -> BOOL {
         auto& list = *reinterpret_cast<std::vector<core::Pane>*>(data);
         core::Pane pane;
-        if (!boxOf(window, pane.box) || pane.box.right <= pane.box.left || pane.box.bottom <= pane.box.top || hiddenByWindows(window)) return TRUE;
+        if (!boxOf(window, pane.box) || pane.box.right <= pane.box.left || pane.box.bottom <= pane.box.top || cloaked(window)) return TRUE;
         if (const std::wstring kind = kindOf(window); isOurs(kind) || isBar(kind) || isDesk(kind)) return TRUE;
         const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
         // Les calques transparents posés par-dessus tout (outils, superpositions) ne cachent rien.
@@ -99,7 +102,7 @@ std::vector<core::Pane> openWindows() {
 
 HWND behind(HWND before) {
     const std::wstring kind = kindOf(before);
-    if (IsWindowVisible(before) && !IsIconic(before) && !hiddenByWindows(before) && !isOurs(kind) && !isBar(kind)) return before;
+    if (IsWindowVisible(before) && !IsIconic(before) && !cloaked(before) && !isOurs(kind) && !isBar(kind)) return before;
     for (const core::Pane& pane : openWindows()) {
         const HWND window = HWND(std::intptr_t(pane.id));
         if (!(GetWindowLongPtrW(window, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) && GetWindowTextLengthW(window) > 0) return window;
@@ -110,8 +113,7 @@ HWND behind(HWND before) {
 
 DWORD frontProcess() {
     const HWND front = GetForegroundWindow();
-    if (!front) return 0;
-    return kindOf(front) == L"ApplicationFrameWindow" ? insideFrame(front) : processOf(front);
+    return front ? behindWindow(front) : 0;
 }
 
 std::string pathOf(DWORD process) {
@@ -159,7 +161,12 @@ bool Load::heavy() {
     const ULONGLONG time = GetTickCount64();
     if (!total_ || total <= total_ || float(rest - idle_) / float(total - total_) > 1 - kHeavy) calm_ = time;
     idle_ = rest, total_ = total;
-    return time - calm_ > kHeavyFor;
+    MEMORYSTATUSEX memory{};
+    memory.dwLength = sizeof memory;
+    if (!GlobalMemoryStatusEx(&memory) || memory.dwMemoryLoad < kFull) roomy_ = time;
+    return time - calm_ > kHeavyFor || (time - roomy_ > kHeavyFor && time > quiet_);
 }
+
+void Load::told() { quiet_ = GetTickCount64() + kQuietFor; }
 
 }  // namespace senses

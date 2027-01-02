@@ -240,6 +240,7 @@ bool Brain::seated(Act act) const {
 
 void Brain::begin(const Step& step) {
     const bool wasSeated = seated(act_.act), sharp = step.act == Act::Held || step.act == Act::PopUp;
+    if (act_.act == Act::Moonwalk) pace_ = facing_ * gliding_, gliding_ = 0;  // coupé en pleine glissade, il ralentit au lieu de se figer
     pose_.lean = std::remainder(pose_.lean, 2 * kPi);  // un tour complet ne se déroule pas à l'envers
     blend_ = 0;
     from_ = x_;
@@ -1300,7 +1301,7 @@ void Brain::ask(Ask what) {
     roaming_ = false;
     lastTouch_ = now_;
     const bool upset = memory_.sulking;
-    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold && what != Ask::Praise && what != Ask::Study) {
+    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold && what != Ask::Praise && what != Ask::Study && what != Ask::Inspect && what != Ask::Tidy) {
         actStart_ = now_;
         return say(Say::Sulking);
     }
@@ -1367,6 +1368,8 @@ void Brain::ask(Ask what) {
         case Ask::Unwrap:
             if (world_.gifts >= kSurpriseGifts) return indulge(Habit::Surprise);
             return;
+        case Ask::Inspect: return now({habitual(Habit::Inspect)});
+        case Ask::Tidy: return now({habitual(Habit::Conduct)});
         case Ask::Bubbles: case Ask::Moonwalk: case Ask::Magic: case Ask::Spin: case Ask::Float: case Ask::Jig:
             if (!unlocked(what)) return;
             now({trick(what), {Act::Happy, 1.8f}}), feel(0.2f), befriend(1), advance(Goal::Rare);
@@ -1442,7 +1445,7 @@ void Brain::update(const World& world) {
         // Le pied posé recule aussi vite que le corps avance : il ne glisse pas.
         gait_ += pace / (act_.act == Act::Run ? 60.f : strideOf(pace_));
         if (std::fabs(act_.to - x_) < 0.5f) x_ = act_.to, pace_ = 0, next();
-    } else if (pace_ > 1 && act_.act != Act::Held && act_.act != Act::Air && act_.act != Act::PopUp) {
+    } else if (std::fabs(pace_) > 1 && act_.act != Act::Held && act_.act != Act::Air && act_.act != Act::PopUp) {
         // Interrompu en marchant, il finit son élan au lieu de s'arrêter net.
         x_ += facing_ * pace_ * step_;
         pace_ *= std::exp(-step_ * 12);
@@ -1530,6 +1533,7 @@ void Brain::update(const World& world) {
         facing_ = t < half ? -way : way;
         const float there = from_ + way * 105 * k;
         gait_ += std::fabs(there - x_) / 15;
+        if (step_ > 0) gliding_ = (there - x_) / step_;
         x_ = there;
     } else if (!travelling && t >= act_.seconds) {
         if (act_.act == Act::Bye) {
