@@ -101,7 +101,7 @@ Tools; Shot '24-outils'; $b = Page; [M]::Click($b.L + 54, $b.B - 122); [M]::At(7
 Check 'la pipette copie une couleur' { (Get-Clipboard) -match '^#[0-9A-F]{6}$' }
 Tools; $b = Page; [M]::Click($b.L + 149, $b.B - 122); Shot '27-clavier'; $b = Page; [M]::Click($b.L + 149, $b.B - 84); Start-Sleep 1; Shot '28-bloque'
 Set-Clipboard 'rien'; [M]::Click(700, 300); [System.Windows.Forms.SendKeys]::SendWait('abc'); Start-Sleep 1; Shot '29-rien'
-$b = Page; [M]::Click($b.L + 149, $b.B - 44); Start-Sleep 1; Shot '30-propre'; [M]::Click(700, 300); [System.Windows.Forms.SendKeys]::SendWait('oui'); Start-Sleep 1; Shot '30-oui'; [System.Windows.Forms.SendKeys]::SendWait('^a^c'); Start-Sleep 1; Say "écrit : $(Get-Clipboard)"; Check 'le clavier bloqué puis rendu' { (Get-Clipboard) -eq 'oui' } 1
+$b = Page; [M]::Click($b.L + 149, $b.B - 44); Start-Sleep 1; Shot '30-propre'; [M]::Click(700, 300); [System.Windows.Forms.SendKeys]::SendWait('oui'); Start-Sleep 1; Shot '30-oui'; [System.Windows.Forms.SendKeys]::SendWait('^(a)'); [System.Windows.Forms.SendKeys]::SendWait('^(c)'); Start-Sleep 1; Say "écrit : $(Get-Clipboard)"; Check 'le clavier bloqué puis rendu' { (Get-Clipboard) -eq 'oui' } 1
 Tools; $b = Page; [M]::Click($b.L + 242, $b.B - 122); $b = Page; [M]::Click($b.L + 149, $b.B - 84); [M]::Click(700, 300); Start-Sleep 13; Tools; $b = Page; [M]::Click($b.L + 242, $b.B - 122); Shot '31-journee'
 # Dans un vrai dossier de l'Explorateur.
 New-Item -ItemType Directory -Force C:\dest | Out-Null; explorer C:\dest; Start-Sleep 5
