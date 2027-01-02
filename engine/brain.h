@@ -228,7 +228,7 @@ private:
     Step study(Say say);
     Step imitate();
     float beatIn(float soon) const;  // le temps de la musique dans un instant : son corps suit ses gestes avec un peu de retard
-    void goHome();
+    void goHome(float slack = 30);
     bool climbNear(Say say);
     bool hop();
     bool outing();

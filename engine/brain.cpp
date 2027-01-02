@@ -505,8 +505,8 @@ Brain::Step Brain::imitate() {
     return {Act::Work, between(16, 32), float(app_), told ? Say::None : kWords[int(app_)]};
 }
 
-void Brain::goHome() {
-    if (!perch_ && std::fabs(x_ - world_.home) > 30) then({Act::Walk, 60, world_.home});
+void Brain::goHome(float slack) {
+    if (!perch_ && std::fabs(x_ - world_.home) > slack) then({Act::Walk, 60, world_.home});
 }
 
 // ————— Sur les fenêtres —————

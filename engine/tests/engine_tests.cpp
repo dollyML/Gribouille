@@ -1281,6 +1281,11 @@ static void duoTests() {
             couple.one.brain.invite(Family(family));
             for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
             CHECK(couple.one.brain.duo() && pairOf(*couple.one.brain.duo()).family == Family(family));
+            // Puis chacun reprend exactement sa place, pas à peu près.
+            while (couple.one.brain.mate()) couple.step(0.04f);
+            bool back[2] = {};
+            for (int i = 0; i < 400; ++i) couple.step(0.04f), back[0] |= std::fabs(couple.one.brain.x() - couple.one.world.home) < 2, back[1] |= std::fabs(couple.two.brain.x() - couple.two.world.home) < 2;
+            CHECK(back[0] && back[1]);
         }
     for (int family = 0; family <= int(Family::Count); ++family) {
         Couple couple(friends(2222, 50), friends(1111, 50), 7 + family);

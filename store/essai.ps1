@@ -211,7 +211,8 @@ try {
     Press @together
     Check "l'un invite l'autre, et ils jouent ensemble" { [Win]::With((Pet 'Kiro')) -and [Win]::With((Pet 'Bambou')) } 25
     Start-Sleep 5; Shot '9-ensemble'
-    Check 'le concert fini, chacun rentre à sa place' { -not [Win]::With((Pet 'Kiro')) -and -not [Win]::With((Pet 'Bambou')) -and [Win]::FromHome((Pet 'Kiro')) -lt 5 -and [Win]::FromHome((Pet 'Bambou')) -lt 5 } 60
+    Check 'le concert finit' { -not [Win]::With((Pet 'Kiro')) -and -not [Win]::With((Pet 'Bambou')) } 40
+    foreach ($name in 'Kiro', 'Bambou') { Check "et $name reprend sa place" { [Win]::FromHome((Pet $name)) -lt 5 } 40 { "(à $([Win]::FromHome((Pet $name))) pixels)" } }
 
     # Le cadeau d'un ami : une boîte tombe, on l'ouvre, et celui qui en sort reste.
     Invoke-Item "$store/Cadeau.gribouille"
