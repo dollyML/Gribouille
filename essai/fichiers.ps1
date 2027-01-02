@@ -84,7 +84,7 @@ Help; Shot '20-ton-pc'; $b = Page; [M]::Click($b.L + 77, $b.B - 84); Start-Sleep
 Say "coupé : $((Volumes) -join ' | ')"; Check 'tous les micros sont muets' { $m = @(Volumes | Select-String '^micro'); $m.Count -gt 0 -and -not ($m -match 'muet=0') }
 Start-Sleep 4; Shot '22-pancarte'; Help; Shot '23-rouvrir'; $b = Page; [M]::Click($b.L + 77, $b.B - 84); Check 'et se rouvrent' { -not (@(Volumes | Select-String '^micro') -match 'muet=1') }
 # La musique, puis un appel.
-$song = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-c', "`$p = [System.Media.SoundPlayer]::new('$pwd\build\musique.wav'); `$p.PlayLooping(); Start-Sleep 60"
+$song = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-c', "`$p = [System.Media.SoundPlayer]::new('$pwd\build\morceau.wav'); `$p.PlayLooping(); Start-Sleep 60"
 Start-Sleep 6; $mine = { @(Volumes | Select-String "pid=$($song.Id) ") -join ' ' }; Say "musique : $(& $mine)"
 Start-Process build\Discord.exe -ArgumentList "$pwd\build\sonnerie.wav", 0.1, 12 -WindowStyle Hidden; Start-Sleep 6; Say "appel : $(& $mine)"
 Check 'la musique baisse pendant un appel' { (& $mine) -match 'volume=35' } 3
