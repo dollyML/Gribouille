@@ -1,0 +1,4 @@
+micro 0 muet=0
+ecoute pid=0 etat=0 volume=100
+son pid=0 etat=0 volume=100
+son pid=0 etat=0 volume=100

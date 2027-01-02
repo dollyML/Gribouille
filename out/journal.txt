@@ -1,0 +1,102 @@
+langues : en-US ; lecture : Language.OCR~~~en-US~0.0.1.0
+== lire "C:\Users\runneradmin\Downloads\note.png" : code 0
+Devoir de physique
+Remettre vendredi 15 janvier
+Local B-312
+
+ok    il lit une image
+== lire "C:\Users\runneradmin\Downloads\tournée.jpg" : code 0
+Devoir de physique
+Remettre vendredi 15 janvier
+Local B-312
+
+ok    même tournée
+== lire "C:\Users\runneradmin\Downloads\vide.png" : code 0
+
+ok    une image sans texte ne dit rien
+== alleger "C:\Users\runneradmin\Downloads\grande.jpg" : code 0
+3321196
+1190501
+C:\Users\runneradmin\Downloads\grande (mini).jpg
+
+taille 2560 x 1920
+ok    la copie est dans le bon sens, et plus petite
+== gros : code 0
+3321196	C:\Users\runneradmin\Downloads\double.jpg
+3321196	C:\Users\runneradmin\Downloads\grande.jpg
+1190501	C:\Users\runneradmin\Downloads\grande (mini).jpg
+24210	C:\Users\runneradmin\Downloads\tournée.jpg
+11560	C:\Users\runneradmin\Downloads\note.png
+1334	C:\Users\runneradmin\Downloads\vide.png
+
+== doublons : code 0
+3321196	C:\Users\runneradmin\Downloads\double.jpg
+3321196	C:\Users\runneradmin\Downloads\grande.jpg
+
+
+ok    les doublons
+== ranger fr : code 0
+6	0
+
+C:\Users\runneradmin\Downloads\Images\double.jpg
+C:\Users\runneradmin\Downloads\Images\grande (mini).jpg
+C:\Users\runneradmin\Downloads\Images\grande.jpg
+C:\Users\runneradmin\Downloads\Images\note.png
+C:\Users\runneradmin\Downloads\Images\tournée.jpg
+C:\Users\runneradmin\Downloads\Images\vide.png
+ok    les accents tiennent
+== annuler : code 0
+6	0
+
+ok    deux fichiers dans sa poche
+ok    les deux sortent ensemble
+ok    sa poche est vide
+ok    le texte est copié
+mémoire : 6 Mo privés, 28 Mo en tout
+ok    aucune aide ne traîne
+avant : micro 0 muet=0 | ecoute pid=0 etat=0 volume=100 | son pid=0 etat=0 volume=100 | son pid=0 etat=0 volume=100
+coupé : micro 0 muet=1 | ecoute pid=0 etat=0 volume=100 | son pid=0 etat=0 volume=100 | son pid=0 etat=0 volume=100
+ok    tous les micros sont muets
+ok    et se rouvrent
+musique : son pid=3448 etat=1 volume=100
+appel : son pid=3448 etat=1 volume=35 ; micro 0 muet=0 | ecoute pid=0 etat=0 volume=100 | ecoute pid=4872 etat=1 volume=100 | son pid=0 etat=0 volume=100 | son pid=3448 etat=1 volume=35 | son pid=4872 etat=0 volume=100 | son pid=0 etat=0 volume=100 ; micro : ouvert
+ok    la musique baisse pendant un appel
+après : son pid=3448 etat=1 volume=100
+ok    et remonte après
+couleur : #FFFFFF
+ok    la pipette copie une couleur
+écrit : oui
+ok    le clavier bloqué puis rendu
+dest : devoir.txt ; encore là : True
+mémoire à la fin : 7 Mo privés, 34 Mo en tout
+ok    le deuxième coupe le micro
+ok    il part, le micro reste coupé
+ok    le dernier part, le micro se rouvre
+ok    il est toujours là après la veille
+The following sleep states are not available on this system:
+    Standby (S1)
+	The system firmware does not support this standby state.
+	The hypervisor does not support this standby state.
+
+    Standby (S2)
+	The system firmware does not support this standby state.
+	The hypervisor does not support this standby state.
+
+    Standby (S3)
+	The system firmware does not support this standby state.
+	The hypervisor does not support this standby state.
+
+    Hibernate
+	The system firmware does not support hibernation.
+
+    Standby (S0 Low Power Idle)
+	The system firmware does not support this standby state.
+
+    Hybrid Sleep
+	Standby (S3) is not available.
+	Hibernation is not available.
+	The hypervisor does not support this standby state.
+
+    Fast Startup
+	Hibernation is not available.
+
