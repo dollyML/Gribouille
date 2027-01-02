@@ -70,6 +70,8 @@ std::vector<core::Running> running() {
             one.memory = memoryOf(process);
             CloseHandle(process);
         }
+        // Les services de Windows, l'antivirus : personne ne peut les fermer, et il n'en parle pas.
+        if (DWORD session = 0; ProcessIdToSessionId(one.id, &session) && session == 0) one.path.clear();
         list.push_back(std::move(one));
     }
     CloseHandle(all);

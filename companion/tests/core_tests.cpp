@@ -6,6 +6,7 @@
 #include "../src/core/manifest.h"
 #include "../src/core/outfit.h"
 #include "../src/core/chores.h"
+#include "../src/core/days.h"
 #include "../src/core/files.h"
 #include "../src/core/gift.h"
 #include "../src/core/payload.h"
@@ -347,6 +348,21 @@ static void tileTests() {
     CHECK(inside.left == 400 && inside.top == 400 && inside.right == 1000 && huge.left == 0 && huge.top == 0 && huge.right == 1450);
 }
 
+static void dayTests() {
+    Days days;
+    CHECK(days.empty() && days.of(20270102).empty() && days.before(20270102) == 0);
+    days.add(20270102, "C:\\a.exe", 60), days.add(20270102, "C:\\b.exe", 200), days.add(20270102, "C:\\a.exe", 30), days.add(20270102, "", 30), days.add(20270102, "C:\\c.exe", -5);
+    CHECK(days.of(20270102).size() == 2 && days.of(20270102)[0].path == "C:\\b.exe" && days.of(20270102)[1].seconds == 90 && days.total(20270102) == 290);
+    for (int day = 1; day <= 9; ++day) days.add(20261220 + day, "x", day);
+    // Sept jours au plus, les plus récents.
+    CHECK(days.total(20270102) == 290 && days.before(20270102) == 20261229 && days.of(20261223).empty() && days.total(20261224) == 4);
+    const Days again = Days::read(days.write() + "pas une ligne\n1\tdeux\tz\n\n");
+    CHECK(again.write() == days.write() && Days::read("").empty());
+    days.add(20270102, "C:\\a.exe", 1000000);
+    CHECK(days.of(20270102)[0].seconds == 86400);
+    CHECK(lasted(20) == "< 1 min" && lasted(125) == "2 min" && lasted(7500) == "2 h 05" && lasted(7200) == "2 h" && lasted(4260) == "1 h 11");
+}
+
 static void fileTests() {
     CHECK(weight(900 * 1024, true) == "900 Ko" && weight(10, false) == "1 KB" && weight(252ull << 30, true) == "252 Go" && weight(3ull << 29, true) == "1,5 Go");
     CHECK(heapOf("Photo.JPG") == Heap::Images && heapOf("tp1.final.pdf") == Heap::Documents && heapOf("film.mkv") == Heap::Videos && heapOf("air.flac") == Heap::Music && heapOf("Setup.exe") == Heap::Installers && heapOf("a.tar.gz") == Heap::Archives);
@@ -371,7 +387,7 @@ static void fileTests() {
 }
 
 int main() {
-    choreTests(), tileTests(), fileTests();
+    choreTests(), tileTests(), fileTests(), dayTests();
     edgeTests(), programTests(), bellTests();
     payloadTests();
     giftTests();

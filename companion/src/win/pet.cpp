@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "../core/placement.h"
+#include "disk.h"
 #include "shelf.h"
 #include "text.h"
 #include "weather.h"
@@ -107,7 +108,8 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
       badge_(badgeOf(manifest.id)),
       guest_(guest),
       visitor_(visitor),
-      basket_([this] { if (!dragging_) speak(say(L"Donne, je le garde !", L"Give it to me, I’ll keep it!"), kTalkMs, true); }, [this](std::vector<std::wstring> paths) { if (!dragging_) given(std::move(paths)); }) {
+      basket_([this] { if (!dragging_) speak(say(L"Donne, je le garde !", L"Give it to me, I’ll keep it!"), kTalkMs, true); }, [this](std::vector<std::wstring> paths) { if (!dragging_) given(std::move(paths)); }),
+      dropper_(instance) {
     settings_.refreshAutostart();
     questions_ = shared::danceQuestions();
     askedDance_ = questions_ >= kDanceQuestions;
@@ -124,6 +126,8 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
     CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kind.lpszClassName,
                     text::widen(manifest.name).c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, this);
 
+    // Le dernier est parti d'un coup, sans rouvrir le micro : on ne laisse personne muet.
+    if (pets().size() < 2) mic::restore();
     lookAtDesktop();
     brain_.start(world());
     brain_.update(world());
@@ -141,6 +145,9 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
 
 Pet::~Pet() {
     remember(true);
+    keyboard::unlock();
+    if (first_ && !days_.empty()) disk::note(L"journee.txt", days_.write());
+    if (pets().size() < 2) mic::restore();
     if (window_) RevokeDragDrop(window_), DestroyWindow(window_);
 }
 
@@ -222,6 +229,10 @@ void Pet::lookAtDesktop() {
     seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), mingles_ = shared::mingles(), sound_ = shared::sound();
     climbs_ = shared::climbs(), likeYou_ = shared::likeYou(), calls_ = shared::calls(), dance_ = shared::dance();
     busy_ = load_.heavy(), gifts_ = shared::gifts();
+    dayOn_ = shared::day(), hushes_ = shared::hushes();
+    first_ = !guest_;
+    for (const HWND other : pets()) first_ = first_ && (other == window_ || !cameBefore(other, window_));
+    if ((muted_ = mic::off()) && first_ && now() >= nextMic_) nextMic_ = now() + 1500, mic::watch(), muted_ = mic::off();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
     if (canvas_.width() == 0 || scale != scale_) {
         brain_.zoomed(scale_ / scale);
@@ -241,7 +252,7 @@ void Pet::lookAtDesktop() {
     }
     // Derrière un film ou un jeu en plein écran, il n'écoute plus rien.
     const bool curious = dance_ == shared::Dance::Unasked && !askedDance_ && !guest_;
-    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, !hidden_ && calls_);
+    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, !hidden_ && calls_, first_ && hushes_);
     // La barre des tâches se remet parfois devant : on reprend sa place, sans voler le clavier.
     // À deux, celui qui suit reste derrière celui qui mène : sinon ils se passeraient devant sans arrêt.
     if (!hidden_) SetWindowPos(window_, mate_ && !brain_.leads() ? mate_ : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -392,6 +403,7 @@ grib::World Pet::world() const {
     w.music = ears_.music() && !ears_.ringing() && !ears_.talking(), w.tempo = ears_.tempo(), w.beat = beat_;
     w.app = ears_.talking() ? grib::App::Call : app_;
     w.ringing = ears_.ringing();
+    w.muted = muted_;
     w.studying = studyEnd_ != 0, w.busy = busy_;
     return w;
 }
@@ -407,6 +419,10 @@ int Pet::tick() {
     if (time >= nextLook_) lookAtDesktop();
     if (time >= nextSave_) remember();
     watchOver();
+    if (cleanBy_) followCleaning();
+    if (time >= nextCount_) nextCount_ = time + 5000, countDay(senses::frontProcess(), 5);
+    if (const auto color = dropper_.taken()) openColor(*color);
+    dropper_.step();
     if (auto answer = helper_.poll()) answer_ = std::move(answer);
     // Il ne remplace pas une page qu'on est en train de lire, et attend la fin d'un film.
     if (answer_ && !hidden_ && !held_ && (!bubble_.visible() || bubble_.speaking())) hear(*std::exchange(answer_, std::nullopt));
@@ -454,6 +470,7 @@ int Pet::tick() {
         pace = calm && !held_ && !bubble_.moving() && time > ridingUntil_ ? 31 : 14;
     }
     if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
+    if (dropper_.on()) pace = std::min(pace, 14);
     if (tidy_.moving()) tidy_.step(), pace = std::min(pace, 14);
     return pace;
 }
@@ -585,6 +602,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             return 0;
         case WM_ENDSESSION:
             remember(true);
+            if (w && first_) mic::restore();  // l'ordinateur s'éteint : demain, le micro marche
             return 0;
         case WM_CLOSE:
             brain_.leave();

@@ -1152,7 +1152,7 @@ static void habitTests() {
         life.each = [&] { shown = shown || isProp(life.brain.pose().hold); };
         life.pass(customOf(habit).least + 1);
         CHECK(life.brain.habit() != habit);
-        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff || habit == Habit::Conduct;  // sa baguette vient de ses tours de magie
+        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff || habit == Habit::Conduct || habit == Habit::Hush;  // sa baguette vient de ses tours de magie
         CHECK(shown != bare);
         life.pass(3);
         CHECK(life.brain.act() == Act::Sit || life.brain.act() == Act::Walk || life.brain.act() == Act::Happy || life.brain.height() == 0);
@@ -1184,6 +1184,13 @@ static void habitTests() {
     CHECK(clue.brain.habit() == Habit::Inspect && clue.brain.pose().hold == Hold::Loupe);
     clue.pass(12);
     CHECK(clue.brain.habit() != Habit::Inspect && std::fabs(clue.brain.x() - clue.world.home) < 1);
+    // « Chut », et un coup de chiffon. Sa pancarte reste tant que le micro est coupé.
+    clue.brain.ask(Ask::Hush), clue.world.muted = true, clue.pass(1);
+    CHECK(clue.brain.habit() == Habit::Hush && clue.brain.muted());
+    clue.pass(5), clue.brain.ask(Ask::Wipe), clue.pass(1);
+    CHECK(clue.brain.habit() == Habit::Wipe && clue.brain.pose().hold == Hold::Cloth && clue.brain.muted());
+    clue.world.muted = false, clue.pass(12);
+    CHECK(clue.brain.habit() != Habit::Wipe && !clue.brain.muted());
     // Huit manies chacun, et deux compagnons n'ont pas les mêmes.
     std::set<std::string> characters;
     for (std::uint32_t seed = 1; seed <= 40; ++seed) {

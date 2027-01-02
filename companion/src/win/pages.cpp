@@ -845,7 +845,10 @@ void Pet::openHelp() {
     Entry look = button(say(L"Qu’est-ce qui le ralentit ?", L"What slows it down?"), Icon::None, [this] { openScan(); });
     look.art = loupe;
     look.fill = kYellow;
-    open({{title(say(L"Ton PC", L"Your PC")), look, sleepy, awake, drawn(say(L"Fenêtres", L"Windows"), twoWindows, [this] { openWindows(); }, 2), drawn(say(L"Fichiers", L"Files"), drawFolder, [this] { openFiles(); }, 2), backTo(&Pet::openMenu)}, kPageWidth});
+    Entry quiet = button(muted_ ? say(L"Rouvrir", L"Unmute") : say(L"Micro", L"Mic"), Icon::None, [this] { toggleMic(); }, 2), tools = button(say(L"Outils", L"Tools"), Icon::Gear, [this] { openTools(); }, 2);
+    quiet.art = [](grib::Pen& pen) { pen.at(0, 0, 0, 0.72f, 0.72f, [&] { grib::drawMuted(pen, 0, 0); }); };
+    quiet.on = muted_;
+    open({{title(say(L"Ton PC", L"Your PC")), look, sleepy, awake, drawn(say(L"Fenêtres", L"Windows"), twoWindows, [this] { openWindows(); }, 2), drawn(say(L"Fichiers", L"Files"), drawFolder, [this] { openFiles(); }, 2), quiet, tools, backTo(&Pet::openMenu)}, kPageWidth});
 }
 
 void Pet::openWindows() {
@@ -987,7 +990,7 @@ void Pet::openScan() {
         sheet.items.push_back(busy);
     }
     for (std::size_t i = 0; i < std::min<std::size_t>(all.size(), 5); ++i)
-        sheet.items.push_back(button(chores::nameOf(all[i].path) + L" : " + text::widen(core::weight(all[i].memory, manifest_.french)), Icon::None, [this, path = all[i].path] { openHog(path); }));
+        sheet.items.push_back(button(text::widen(core::shortName(text::narrow(chores::nameOf(all[i].path)), 22)) + L" : " + text::widen(core::weight(all[i].memory, manifest_.french)), Icon::None, [this, path = all[i].path] { openHog(path); }));
     sheet.items.push_back(words(say(L"Clique sur une application pour la fermer. Rien n’est gardé ni envoyé.", L"Click an app to close it. Nothing is kept or sent."), true));
     sheet.items.push_back(backTo(&Pet::openHelp));
     open(std::move(sheet));
@@ -1009,7 +1012,7 @@ void Pet::openHog(const std::string& path) {
         sheet.items.push_back(button(say(L"Fermer", L"Close"), Icon::None, [this, path] { closeHog(path); }, 2));
         sheet.items.push_back(keep);
     } else {
-        sheet.items.push_back(words(say(L"Elle travaille sans fenêtre : je préfère ne pas y toucher.", L"It works without a window, so I’d rather leave it alone."), true));
+        sheet.items.push_back(words(say(L"Elle n’a pas de fenêtre ouverte. Regarde près de l’horloge : un clic droit sur son dessin permet souvent de la quitter.", L"It has no open window. Look near the clock: right-clicking its icon often lets you quit it."), true));
         sheet.items.push_back(backTo(&Pet::openScan));
     }
     open(std::move(sheet));
@@ -1065,6 +1068,7 @@ void Pet::openSenses() {
            }),
            check(say(L"Mon appli, pour faire pareil", L"My app, to do the same"), likeYou_, toggled(shared::setLikeYou, likeYou_)),
            check(say(L"Mes appels, pour m’avertir", L"My calls, to let me know"), calls_, toggled(shared::setCalls, calls_)),
+           check(say(L"Et baisser le son des autres", L"And turn the rest down"), calls_ && hushes_, calls_ ? std::function<void()>(toggled(shared::setHushes, hushes_)) : nullptr),
            words(say(L"Rien n’est gardé ni envoyé : tout reste sur ton ordinateur.", L"Nothing is kept or sent: it all stays on your computer."), true), backTo(&Pet::openSettings)},
           kPageWidth});
 }

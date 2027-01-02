@@ -15,7 +15,7 @@ enum class Habit : std::uint8_t {
     Stars, Plant, Diary, Fly, Sweep, NodOff,          // dans la lune
     Wish, Saucer, Egg,                                // les très rares
     Surprise,                                         // gagné avec trois cadeaux reçus
-    Inspect, Conduct,                                 // jamais de lui-même : il cherche ce qui ralentit l'ordinateur ; il range les fenêtres
+    Inspect, Conduct, Hush, Wipe,                     // jamais de lui-même : il cherche ce qui ralentit l'ordinateur ; il range les fenêtres ; chut ; il nettoie
     Count
 };
 inline constexpr int kHabits = int(Habit::Count), kCommonHabits = int(Habit::Wish);

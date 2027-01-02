@@ -277,6 +277,19 @@ Bin bin() {
 
 bool emptyBin() { return SUCCEEDED(SHEmptyRecycleBinW(nullptr, nullptr, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND)); }
 
+std::string note(const wchar_t* name) { return readAll(journal(name)); }
+void note(const wchar_t* name, const std::string& text) {
+    const std::wstring path = journal(name), fresh = path + L".nouveau";
+    if (path.empty()) return;
+    if (text.empty()) return void(DeleteFileW(path.c_str()));
+    // Écrit à côté puis échangé : une coupure de courant ne laisse pas un carnet à moitié vide.
+    const HANDLE file = CreateFileW(fresh.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    DWORD written = 0;
+    const bool ok = file != INVALID_HANDLE_VALUE && WriteFile(file, text.data(), DWORD(text.size()), &written, nullptr) && written == text.size();
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    ok ? MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) : DeleteFileW(fresh.c_str());
+}
+
 bool exists(const std::wstring& path) { return GetFileAttributesW(longer(path).c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 unsigned long long sizeOf(const std::wstring& path) {

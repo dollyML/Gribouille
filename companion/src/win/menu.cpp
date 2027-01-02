@@ -25,6 +25,7 @@ float heightOf(Entry::Kind kind) {
         case Entry::Kind::Cell: return 56;
         case Entry::Kind::Dot: return 21;
         case Entry::Kind::Picture: return 92;
+        case Entry::Kind::Bar: return 29;
         default: return 34;
     }
 }
@@ -36,6 +37,7 @@ Letters::Hand handOf(const Entry& item, bool speech, float scale) {
         case Entry::Kind::Tile: return {size(item.share >= 4 ? 13.f : item.share == 3 ? 14.f : 16.f), true, true, true};
         case Entry::Kind::Button: return {size(item.share == 3 ? 14.f : 15.f), true, item.icon == Entry::Icon::None && !item.art, true};
         case Entry::Kind::Check: return {size(15), false, false, true};
+        case Entry::Kind::Bar: return {size(14), true, false, true};
         case Entry::Kind::Field: return {size(16), false, false, true};
         default: return {size(speech ? 17.f : 14.f), speech, true, false};
     }
@@ -246,6 +248,13 @@ void Layout::paint(Canvas& canvas, Letters& letters, int hot, core::Side side, i
         pen.at(float(boxes_[i].left) / scale, float(boxes_[i].top) / scale, 0, 1, 1, [&] {
             const bool lit = int(i) == hot;
             if (item.kind == Entry::Kind::Hearts) heartRow(pen, w, h, item.value);
+            if (item.kind == Entry::Kind::Bar) {
+                const Path whole = roundRect(1, 1, w - 2, h - 2, 7);
+                const float full = (w - 2) * clamp01(item.value);
+                pen.draw(whole, flat(rgb(0xf4f3f7)));
+                pen.inside(whole, [&] { pen.draw(poly({{0, 0}, {full, 0}, {full, h}, {0, h}}), flat(rgb(0xbfe3ff))); });
+                pen.draw(whole, line(kInk, 1.8f));
+            }
             if (item.kind == Entry::Kind::Field) {
                 pen.draw(roundRect(1, 1, w - 2, h - 2, 8), inked(rgb(0xfffbea), 0, 2.2f));
             } else if (item.kind == Entry::Kind::Cell) {
@@ -297,6 +306,16 @@ void Layout::paint(Canvas& canvas, Letters& letters, int hot, core::Side side, i
         if (item.kind == Entry::Kind::Tile) box.left += px(5), box.right -= px(5), box.top = box.bottom - px(28);
         if (item.kind == Entry::Kind::Check) box.left += px(28);
         Letters::Hand hand = handOf(item, sheet_.isSpeech, scale);
+        if (item.kind == Entry::Kind::Bar) {  // « nom, tabulation, valeur » : l'un à gauche, l'autre à droite
+            const std::size_t tab = item.text.find(L'\t');
+            const std::wstring name = item.text.substr(0, tab), value = tab == std::wstring::npos ? L"" : item.text.substr(tab + 1);
+            box.left += px(10), box.right -= px(10);
+            const int wide = letters.measure(value, hand, 9999).cx;
+            RECT right = box;
+            right.left = right.right - wide - px(2), box.right = right.left - px(8);
+            letters.write(canvas, right, value, hand, kInk), letters.write(canvas, box, name, hand, kInk);
+            continue;
+        }
         if (item.kind != Entry::Kind::Field) {
             // Un mot un peu long s'écrit un peu plus petit, plutôt que d'être coupé.
             const int smallest = hand.size * 3 / 4;

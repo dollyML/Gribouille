@@ -1301,7 +1301,7 @@ void Brain::ask(Ask what) {
     roaming_ = false;
     lastTouch_ = now_;
     const bool upset = memory_.sulking;
-    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold && what != Ask::Praise && what != Ask::Study && what != Ask::Inspect && what != Ask::Tidy) {
+    if (upset && what != Ask::Console && what != Ask::Hug && what != Ask::Hello && what != Ask::Scold && what != Ask::Praise && what != Ask::Study && (what < Ask::Inspect || what > Ask::Wipe)) {
         actStart_ = now_;
         return say(Say::Sulking);
     }
@@ -1370,6 +1370,8 @@ void Brain::ask(Ask what) {
             return;
         case Ask::Inspect: return now({habitual(Habit::Inspect)});
         case Ask::Tidy: return now({habitual(Habit::Conduct)});
+        case Ask::Hush: return now({habitual(Habit::Hush)});
+        case Ask::Wipe: return now({habitual(Habit::Wipe)});
         case Ask::Bubbles: case Ask::Moonwalk: case Ask::Magic: case Ask::Spin: case Ask::Float: case Ask::Jig:
             if (!unlocked(what)) return;
             now({trick(what), {Act::Happy, 1.8f}}), feel(0.2f), befriend(1), advance(Goal::Rare);
@@ -2211,6 +2213,16 @@ Pose Brain::play(float t) {
     return p;
 }
 
+// Un micro barré, dans un petit rond : tant qu'il est là, personne ne t'entend.
+void drawMuted(Pen& pen, float x, float y) {
+    pen.at(x, y, 0, 1, 1, [&] {
+        pen.draw(circle(0, 0, 14), inked(rgb(0xff8fa3), 0, 2.4f));
+        pen.draw(roundRect(-3.6f, -9, 7.2f, 11.5f, 3.6f), flat(kInk));
+        pen.line({{-6.5f, -1}, {-4.5f, 4}, {0, 5.6f}, {4.5f, 4}, {6.5f, -1}}, kInk, 2), pen.line({{0, 5.6f}, {0, 9}}, kInk, 2);
+        pen.line({{-8.5f, -8.5f}, {8.5f, 8.5f}}, kPaper, 4.6f), pen.line({{-8.5f, -8.5f}, {8.5f, 8.5f}}, kInk, 2.4f);
+    });
+}
+
 void drawScene(Raster& raster, const Look& look, const Brain& brain, float scale, float ox, float oy) {
     const float time = brain.time();
     Pen pen(raster, {scale, 0, 0, scale, ox, oy}, 0);
@@ -2218,6 +2230,7 @@ void drawScene(Raster& raster, const Look& look, const Brain& brain, float scale
     const auto everyone = [&] {
         drawFigure(pen, worn, brain.pose(), time);
         brain.critter().draw(pen, time);
+        if (brain.muted()) drawMuted(pen, brain.asleep() ? 62 : 48, -brain.face() - 34);
     };
     if (brain.sunk() <= 0) return everyone();
     pen.inside(poly({{-400, -600}, {400, -600}, {400, 0}, {-400, 0}}), [&] { pen.at(0, brain.sunk(), 0, 1, 1, everyone); });

@@ -25,7 +25,7 @@ enum class Snack : std::uint8_t { Cookie, Coffee, Apple, Melon, IceCream, Candy,
 enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music, Climb, Praise,
     Bubbles, Moonwalk, Magic, Spin, Float,      // les gestes de l'album
     Jig, Unwrap,                                // et ceux des cadeaux
-    Inspect, Tidy,                              // il sort sa loupe, ou sa baguette
+    Inspect, Tidy, Hush, Wipe,                  // il sort sa loupe, sa baguette ; chut ; un coup de chiffon
     Study,
     PetLove, PetFeed, PetPlay, PetTrick };  // son animal
 enum class Mood : std::uint8_t { Fine, Happy, Sad, Angry, Shy };
@@ -81,6 +81,7 @@ struct World {
     bool studying = false;  // on travaille ensemble : il reste concentré
     bool busy = false;      // le processeur est au maximum
     bool ringing = false;   // un appel arrive
+    bool muted = false;     // le micro est coupé : une petite pancarte le rappelle
     bool talking = false;   // son menu est ouvert : il reste là et il écoute
     bool climbs = true, listens = true;  // ce qu'il a le droit de faire : pas de mission impossible
     bool missions = true;                // le site s'en passe
@@ -173,6 +174,7 @@ public:
     const Wear& wear() const { return wear_; }
     float x() const { return x_; }
     float height() const { return height_; }  // au-dessus du bord
+    bool muted() const { return world_.muted && act_.act != Act::Bye; }
     float face() const;                       // le milieu de son visage, au-dessus de ses pieds
     float sunk() const { return sunk_; }      // caché derrière la barre : rien ne se dessine sous le bord
     float time() const;  // pour ce qui bouge tout seul ; repart de zéro de temps en temps, sans que ça se voie
@@ -378,6 +380,7 @@ private:
 void musicPose(Pose& pose, const Brain::Song& piece, float t, float life);
 
 // Le dessin du moment : tenue du jour, tremblement du trait, et rien sous le bord quand il est derrière la barre.
+void drawMuted(Pen& pen, float x, float y);
 void drawScene(Raster& raster, const Look& look, const Brain& brain, float scale, float ox, float oy);
 
 }  // namespace grib
