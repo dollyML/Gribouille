@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { MOMENTS, Story } from '../../src/data/moments';
-import { COATS, OUTFITS, TABS, outfitIn } from '../../src/data/wardrobe';
-import { Beast, type Life, Puppet, SPECIES, type Still, type World, phrase, speciesName, startEngine } from '../../src/engine/engine';
+import { COATS, OUTFITS, TABS, fits, outfitIn } from '../../src/data/wardrobe';
+import { ACTS, APPS, ASKS, Beast, type Life, MOODS, Puppet, SPECIES, type Still, type World, phrase, speciesName, startEngine } from '../../src/engine/engine';
 import { type Part, readParts, writeParts } from '../../src/look';
 
 // Le seul morceau du navigateur dont le moteur se sert.
@@ -20,6 +20,14 @@ const picture = (text: string, kind: Still = 'sitting'): string => Buffer.from(n
 const HUMAN = 'skin=f3c9a5;eyes=big,3f7fbf;hair=short,5b3a29;top=tee,e5243b,ffffff;bottom=jeans,4a63a8;shoes=sneakers,ffffff';
 
 describe('moteur', () => {
+  it('parle la même langue que le site : mêmes gestes, mêmes demandes, dans le même ordre', () => {
+    const source = readFileSync(resolve(import.meta.dirname, '../../../engine/brain.h'), 'utf8').replace(/\/\/.*/g, '');
+    const names = (list: string): string[] => source.match(new RegExp(`enum class ${list} : std::uint8_t \\{([^}]*)\\}`))![1]!.split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
+    expect([...ASKS]).toEqual(names('Ask'));
+    expect([...ACTS]).toEqual(names('Act'));
+    expect([...MOODS]).toEqual(names('Mood'));
+    expect([...APPS]).toEqual(names('App'));
+  });
   it('sait dessiner chaque choix de l’atelier', () => {
     const twins: string[] = [];
     for (const group of TABS.flatMap((tab) => tab.groups)) {
@@ -38,6 +46,19 @@ describe('moteur', () => {
     }
     expect(twins).toEqual([]);
   });
+  it('montre chaque chapeau et chaque accessoire sur tout le monde', () => {
+    const groups = TABS.flatMap((tab) => tab.groups), styles = (slot: string) => groups.find((group) => group.slot === slot)!.options.map((option) => option.style);
+    const everyone = [...styles('hair').map((hair) => HUMAN.replace('hair=short', `hair=${hair}`)), ...styles('body').filter(Boolean).map((body) => `skin=${COATS[body]![0]};body=${body},${COATS[body]![1]},${COATS[body]![2]};top=tee,e5243b`)];
+    const hidden: string[] = [];
+    for (const one of everyone) {
+      const parts = readParts(one);
+      for (const group of groups.filter((g) => ['hat', 'glasses', 'neck', 'back', 'hand'].includes(g.slot) && fits(g, parts, false))) {
+        const without = picture(one);
+        for (const { style } of group.options) if (style && picture(writeParts({ ...parts, [group.slot]: [style, '9a7af0', 'ffd23e'] })) === without) hidden.push(`${one} : ${group.slot} ${style}`);
+      }
+    }
+    expect(hidden).toEqual([]);
+  }, 60_000);
   it('sait dessiner chaque tenue', () => {
     const drawn = OUTFITS.map((outfit) => picture(`skin=f3c9a5;${outfitIn(outfit, '3f8ae0')}`));
     expect(new Set(drawn).size).toBe(OUTFITS.length);

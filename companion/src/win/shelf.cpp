@@ -5,6 +5,9 @@
 #include <objbase.h>
 #include <shlobj.h>
 
+#include <algorithm>
+#include <utility>
+
 #include "../core/outfit.h"
 #include "settings.h"
 
@@ -50,10 +53,63 @@ std::wstring keep(core::Bytes file, const std::string& id) {
     CreateDirectoryW(home.c_str(), nullptr);
     if (!write(copy, file)) return {};
     setLastPet(id);
-    // Un compagnon encore assis tient son fichier : Windows refuse de l'effacer, ce sera pour la prochaine fois.
-    for (const std::wstring& other : ids())
-        if (other != mine && !returns(other)) DeleteFileW((home + other + kExtension.data()).c_str());
+    // Ceux de la première génération ne s'ouvrent plus : ils ne servent plus à personne.
+    for (const std::wstring& other : ids()) {
+        if (other == mine) continue;
+        const std::wstring file = home + other + kExtension.data();
+        const auto bytes = read(file);
+        const auto payload = core::Payload::parse(bytes);
+        const auto text = payload ? payload->find("manifest") : std::nullopt;
+        if (text && core::Manifest::firstGeneration({reinterpret_cast<const char*>(text->data()), text->size()})) DeleteFileW(file.c_str());
+    }
     return copy;
+}
+
+std::vector<Friend> others(const std::string& me) {
+    std::vector<std::pair<std::uint64_t, Friend>> found;
+    for (const std::wstring& name : ids()) {
+        const std::wstring file = folder() + name + kExtension.data();
+        const auto bytes = read(file);
+        const auto manifest = core::Manifest::of(core::Payload::parse(bytes));
+        WIN32_FILE_ATTRIBUTE_DATA about{};
+        if (!manifest || manifest->id == me || !GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &about)) continue;
+        found.push_back({std::uint64_t(about.ftLastWriteTime.dwHighDateTime) << 32 | about.ftLastWriteTime.dwLowDateTime, {manifest->id, file, *manifest}});
+    }
+    std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<Friend> all;
+    for (auto& [when, one] : found) all.push_back(std::move(one));
+    return all;
+}
+
+bool bring(const std::wstring& file) {
+    std::wstring exe(32768, L'\0');
+    exe.resize(GetModuleFileNameW(nullptr, exe.data(), DWORD(exe.size())));
+    std::wstring command = L"\"" + exe + L"\" \"" + file + L"\"";
+    STARTUPINFOW start{};
+    start.cb = sizeof start;
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &process)) return false;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return true;
+}
+
+void forget(const Friend& one) {
+    Settings(one.id).forget();
+    DeleteFileW(one.file.c_str());
+}
+
+bool wear(const std::wstring& file, const std::string& outfit) {
+    const auto bytes = read(file);
+    const auto payload = core::Payload::parse(bytes);
+    const auto manifest = core::Manifest::of(payload);
+    if (!manifest) return false;
+    const core::Bytes text = *payload->find("manifest");
+    auto kept = outfits();
+    core::keepOutfit(kept, core::outfitOf(manifest->look));
+    core::keepOutfit(kept, outfit);
+    setOutfits(kept);
+    return write(file, payload->with("manifest", core::Manifest::dressed({reinterpret_cast<const char*>(text.data()), text.size()}, core::wearing(manifest->look, outfit))));
 }
 
 std::vector<std::uint8_t> read(const std::wstring& file) {

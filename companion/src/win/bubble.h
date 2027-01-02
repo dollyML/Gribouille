@@ -25,6 +25,7 @@ public:
     bool moving() const { return shown_ ? rise_ < 1 : rise_ > 0; }
     void animate();
     bool visible() const { return shown_; }
+    bool pressed() const { return pressed_ >= 0; }
     bool speaking() const { return shown_ && layout_.sheet().isSpeech; }
     const std::wstring& typed() const { return typed_; }
     void type(std::wstring text) { typed_ = std::move(text); }  // avant d'ouvrir une page avec un champ
@@ -44,6 +45,7 @@ private:
     Canvas canvas_;
     std::wstring typed_;
     int hot_ = -1, pressed_ = -1;
+    POINT pressedAt_{};
     core::Spot spot_;
     int dpi_ = 96;
     bool shown_ = false, focus_ = false;

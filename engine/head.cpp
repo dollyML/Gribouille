@@ -198,10 +198,7 @@ void lowerFace(const Face& f, float mouthY = 0) {
     }
     if (look.beard.is("goatee")) f.draw(blob({{-8, 23}, {0, 21.5f}, {8, 23}, {5, 33}, {0, 37}, {-5, 33}}), inked(color, 0.16f, 2));
     if (look.beard.is("stubble")) for (Pt p : Pts{{-22, 17}, {-16, 22}, {-9, 25}, {-2, 27}, {5, 26}, {12, 24}, {19, 20}, {24, 15}}) f.draw(circle(p.x, p.y, 0.9f), flat(shade(look.skin, -0.45f)));
-    if (look.glasses.is("mask")) {
-        f.draw(blob({{-30, 6}, {0, 4}, {30, 6}, {26, 21}, {13, 29}, {0, 31}, {-13, 29}, {-26, 21}}), inked(look.glasses.main, 0.16f));
-        return;
-    }
+    if (look.glasses.is("mask")) return;  // sa bouche est dessous
     if (!look.marked("nose") && !full && look.human() && !look.beard.is("mustache")) f.seam({{-1.4f, 9.6f}, {1, 11}, {2.2f, 9.4f}}, shade(look.skin, -0.45f), 1.9f);
     mouth(f, mouthY, full && color.r + color.g + color.b < 1.6f ? kPaper : kInk);
     if (look.beard.is("mustache") || look.beard.is("handlebar")) {
@@ -217,6 +214,7 @@ void glasses(const Face& f, float dy = 0) {
     const Item& g = f.look.glasses;
     const auto bridge = [&](float y) { f.seam({{-4, y}, {0, y - 1}, {4, y}}, g.main, 2.4f); };
     switch (g.kind) {
+        case key("mask"): f.draw(blob({{-30, 6 + dy}, {0, 4 + dy}, {30, 6 + dy}, {26, 21 + dy}, {13, 29 + dy}, {0, 31 + dy}, {-13, 29 + dy}, {-26, 21 + dy}}), inked(g.main, 0.16f)); return;
         case key("glasses"): case key("round"): case key("catseye"):
             for (float s : {-1.f, 1.f}) {
                 const Path lens = g.is("round") ? circle(s * 13.5f, 4 + dy, 10.5f) : g.is("catseye") ? blob({{s * 4, -3 + dy}, {s * 25, -9 + dy}, {s * 23, 9 + dy}, {s * 12, 13 + dy}, {s * 5, 9 + dy}}) : roundRect(s * 13.5f - 10.5f, -6 + dy, 21, 19, 6);
@@ -652,6 +650,13 @@ void hatFront(const Face& f, float lift = 0) {
                 pen.draw(swung(curve({{0, -37}, {30, -32}, {34, -14}}), sway, -30), line(second, 2.4f));
                 pen.draw(swung(ellipse(34, -12, 3, 5), sway, -30), inked(second, 0, 1.4f));
                 break;
+            case key("giftbox"):
+                d(roundRect(-20, -52, 40, 32, 2), fill);
+                d(roundRect(-4.5f, -52, 9, 32, 0.5f), inked(second, 0, 1.6f));
+                d(roundRect(-24, -60, 48, 11, 2.5f), inked(shade(main, 0.16f), 0.1f));
+                d(roundRect(-4.5f, -60, 9, 11, 0.5f), inked(second, 0, 1.6f));
+                for (const float s : {-1.f, 1.f}) pen.draw(swung(blob({{0, -60}, {s * 6, -74}, {s * 17, -73}, {s * 15, -61}}), sway, -60), inked(second, 0.12f, 2));
+                break;
             case key("party"):
                 d(poly({{-19, -23}, {0, -66}, {19, -23}}), fill);
                 pen.inside(f.hat(poly({{-19, -23}, {0, -66}, {19, -23}})), [&] { for (float y : {-30.f, -43.f, -55.f}) seam({{-22, y + 4}, {22, y - 5}}, second, 4); });
@@ -929,7 +934,7 @@ void head(Pen& pen, const Look& look, const Pose& pose) {
     }
     if (look.body.is("robot")) {
         robot(f);
-        if (look.glasses && !look.glasses.is("mask")) glasses(f, -4);
+        glasses(f, -4);
         hatFront(f, -1);
         return;
     }
@@ -970,7 +975,7 @@ void head(Pen& pen, const Look& look, const Pose& pose) {
     brows(f);
     lowerFace(f);
     earrings(f);
-    if (look.glasses && !look.glasses.is("mask")) glasses(f);
+    glasses(f);
     if (covering(look.hat)) pen.inside(poly({{-70, look.hat.is("fez") ? -24.f : -19.f}, {70, look.hat.is("fez") ? -24.f : -19.f}, {70, 60}, {-70, 60}}), [&] { hairFront(f); });
     else hairFront(f);
     hatFront(f);

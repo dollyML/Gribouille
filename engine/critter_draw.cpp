@@ -12,7 +12,6 @@ constexpr Color kGold = rgb(0xffc933), kPink = rgb(0xff9aa8), kRed = rgb(0xe5243
 constexpr Color kBands[6] = {rgb(0xff9fa6), rgb(0xffc98a), rgb(0xfff09a), rgb(0xa6e7b5), rgb(0xa0cdff), rgb(0xcdb0ff)};
 
 float blend(float a, float b, float k) { return a + (b - a) * k; }
-float wave(float t, float speed) { return std::sin(t * speed); }
 float luma(Color c) { return c.r * 0.3f + c.g * 0.59f + c.b * 0.11f; }
 
 // L'arc-en-ciel donne une couleur à chaque morceau.
@@ -49,6 +48,13 @@ void pelt(Pen& pen, const Dress& d, Pt at, Pt size, float ink, float time) {
             const float x = at.x - size.x * 1.8f + std::fmod(time, 4.f) / 1.2f * size.x * 3.6f;
             pen.draw(poly({{x, at.y - size.y * 1.3f}, {x + 6, at.y - size.y * 1.3f}, {x - 2, at.y + size.y * 1.3f}, {x - 8, at.y + size.y * 1.3f}}), flat(rgb(0xffffff, 0.55f)));
             pen.draw(ellipse(at.x - size.x * 0.4f, at.y - size.y * 0.5f, size.x * 0.4f, size.y * 0.22f, -0.4f), flat(rgb(0xffffff, 0.45f)));
+            break;
+        }
+        case kWrapped: {
+            // Du papier cadeau : des pois, et un ruban en croix.
+            for (int i = -3; i <= 3; ++i)
+                for (int j = -3; j <= 3; ++j) pen.draw(circle(at.x + (float(i) + (j & 1 ? 0.5f : 0)) * size.x * 0.52f, at.y + float(j) * size.y * 0.42f, 1.5f), flat(rgb(0xffffff, 0.85f)));
+            pen.draw(roundRect(at.x - size.x * 0.13f, at.y - size.y * 1.6f, size.x * 0.26f, size.y * 3.2f, 0.5f), flat(kGold));
             break;
         }
         default: break;

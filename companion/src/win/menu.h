@@ -11,14 +11,15 @@
 
 // Le contenu d'une bulle : une liste de lignes, de haut en bas. Plusieurs petits éléments partagent une ligne.
 struct Entry {
-    // Tile : un gros dessin, un mot dessous ; Cell : un dessin seul ; Dot : une couleur ; Picture : une grande image.
-    enum class Kind { Title, Text, Tile, Button, Check, Field, Hearts, Cell, Dot, Picture };
+    // Tile : un gros dessin, un mot dessous ; Cell : un dessin seul ; Dot : une couleur ; Picture : une grande image ; Bar : un mot, une valeur, et une barre.
+    enum class Kind { Title, Text, Tile, Button, Check, Field, Hearts, Cell, Dot, Picture, Bar };
     // Petits dessins des boutons. Les objets viennent du moteur (grib::Hold).
-    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Dots, Window, Clock, Bubbles, Thing };
+    enum class Icon { None, Heart, Star, Drop, Bolt, Moon, Sun, Gear, Plus, Wave, Back, Lock, Blanket, Gift, Hand, Loop, Note, Dots, Window, Clock, Bubbles, Pair, Thing };
 
     Kind kind = Kind::Text;
     std::wstring text;
     std::function<void()> action;  // vide : on ne peut pas cliquer
+    std::function<void()> drag;    // la souris l'emporte ailleurs
     int share = 1;                 // 2 : la moitié de la largeur, 3 : le tiers
     bool on = false;               // case cochée, choix en cours
     bool locked = false;           // on le voit, mais il reste à gagner

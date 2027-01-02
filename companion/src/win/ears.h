@@ -10,8 +10,9 @@ public:
     ~Ears();
 
     // Ce qu'elles ont le droit de remarquer : qu'il y a du son, le rythme de la musique, les appels.
+    // `hush` : pendant un appel, il baisse le son des autres programmes, et le remonte après.
     // Sans rien à remarquer, tout s'arrête.
-    void allow(bool sound, bool music, bool calls);
+    void allow(bool sound, bool music, bool calls, bool hush);
     // Il joue lui-même : ce n'est pas la musique de l'ordinateur.
     void ignore(bool on) { ignored_ = on; }
 
@@ -27,7 +28,7 @@ private:
     void stop();
 
     std::thread thread_;
-    std::atomic<bool> wantMusic_ = false, wantCalls_ = false, quit_ = false, ignored_ = false;
+    std::atomic<bool> wantMusic_ = false, wantCalls_ = false, wantHush_ = false, quit_ = false, ignored_ = false;
     std::atomic<bool> sound_ = false, music_ = false, ringing_ = false, talking_ = false;
     std::atomic<float> tempo_ = 0.5f;
     mutable std::mutex lock_;

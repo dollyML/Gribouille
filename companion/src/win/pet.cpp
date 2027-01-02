@@ -9,8 +9,8 @@
 #include <string>
 #include <utility>
 
-#include "../core/outfit.h"
 #include "../core/placement.h"
+#include "disk.h"
 #include "shelf.h"
 #include "text.h"
 #include "weather.h"
@@ -35,7 +35,6 @@ constexpr float kBody = 46;  // la moitié de sa largeur, une fois assis
 constexpr float kMargin = grib::kDanceRoom - kBody;  // sa distance au bord droit, au-dessus de l'horloge : il y danse sans sortir de l'écran
 constexpr float kPetRoom = 44;  // la place de son animal, à sa gauche
 constexpr float kPetHalf = 34;  // la moitié de la largeur de l'animal
-constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
 
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
 
@@ -47,11 +46,34 @@ double seconds() {
     return double(count.QuadPart) / double(each.QuadPart);
 }
 
+int prop(HWND window, const wchar_t* name) { return int(HandleToLong(GetPropW(window, name))); }
+
+// Ce que les compagnons se disent, écrit sur leurs fenêtres. Le dernier mot tient tout ce qui change d'un coup :
+// écrit après les autres et lu avant eux, il ne peut pas parler d'un vieux rendez-vous.
+constexpr const wchar_t *kWho = L"Who", *kWith = L"With", *kAt = L"At", *kPlace = L"Place", *kWord = L"Word";
+int wordOf(const grib::Note& n) { return n.duo | int(n.stage) << 8 | int(n.free) << 16 | int(n.sad) << 17 | int(n.calls) << 18; }
+grib::Note noteOn(HWND pet) {
+    grib::Note n;
+    const int word = prop(pet, kWord);
+    n.who = prop(pet, kWho), n.with = prop(pet, kWith), n.at = prop(pet, kAt), n.place = prop(pet, kPlace);
+    n.duo = word & 0xFF, n.stage = grib::Note::Stage(std::min(word >> 8 & 0xFF, int(grib::Note::Playing))), n.free = word >> 16 & 1, n.sad = word >> 17 & 1, n.calls = word >> 18 & 1;
+    return n;
+}
+// Son numéro pour ses voisins : le même d'un jour à l'autre, puisqu'ils se souviennent de leur amitié.
+int numberOf(const std::string& id) { return int(core::crc32({reinterpret_cast<const std::uint8_t*>(id.data()), id.size()}) & 0x7FFFFFFF) | 1; }
+
 std::wstring badgeOf(const std::string& id) { return L"Gribouille-" + text::widen(id); }
 
-HWND nextPet(HWND after) { return FindWindowExW(nullptr, after, kPetClass, nullptr); }
-
-int prop(HWND window, const wchar_t* name) { return int(HandleToLong(GetPropW(window, name))); }
+// Tous les compagnons assis. La liste est prise d'un coup : chercher de fenêtre en fenêtre en oublie quand l'une d'elles passe devant entre-temps.
+std::vector<HWND> pets() {
+    std::vector<HWND> found;
+    EnumWindows([](HWND window, LPARAM list) -> BOOL {
+        wchar_t kind[32] = {};
+        if (GetClassNameW(window, kind, 32) && !wcscmp(kind, kPetClass)) reinterpret_cast<std::vector<HWND>*>(list)->push_back(window);
+        return TRUE;
+    }, LPARAM(&found));
+    return found;
+}
 
 // Qui était là le premier. Windows en réveille parfois plusieurs au même instant : le numéro de leur fenêtre les départage.
 bool cameBefore(HWND one, HWND other) {
@@ -75,7 +97,7 @@ grib::Nature natureOf(const core::Manifest& manifest) {
 
 }  // namespace
 
-Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest)
+Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest, bool visitor)
     : manifest_(manifest),
       settings_(manifest.id, command),
       letters_(instance),
@@ -84,7 +106,10 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
       brain_(nature_, GetTickCount() | 1, grib::Memory::read(settings_.memory())),
       file_(file),
       badge_(badgeOf(manifest.id)),
-      guest_(guest) {
+      guest_(guest),
+      visitor_(visitor),
+      basket_([this] { if (!dragging_) speak(say(L"Donne, je le garde !", L"Give it to me, I’ll keep it!"), kTalkMs, true); }, [this](std::vector<std::wstring> paths) { if (!dragging_) given(std::move(paths)); }),
+      dropper_(instance) {
     settings_.refreshAutostart();
     questions_ = shared::danceQuestions();
     askedDance_ = questions_ >= kDanceQuestions;
@@ -101,15 +126,18 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
     CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kind.lpszClassName,
                     text::widen(manifest.name).c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, this);
 
+    // Le dernier est parti d'un coup, sans rouvrir le micro : on ne laisse personne muet.
+    if (pets().size() < 2) mic::restore();
     lookAtDesktop();
     brain_.start(world());
     brain_.update(world());
     render();
     ShowWindow(window_, hidden_ ? SW_HIDE : SW_SHOWNOACTIVATE);
+    if (!guest_) RegisterDragDrop(window_, &basket_);
     tick();
 
     if (guest_) welcome();
-    else if (!settings_.askedAutostart()) {
+    else if (!visitor_ && !settings_.askedAutostart()) {
         settings_.setAskedAutostart();
         askAutostart();
     }
@@ -117,19 +145,31 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
 
 Pet::~Pet() {
     remember(true);
-    if (window_) DestroyWindow(window_);
+    keyboard::unlock();
+    keepDays();
+    if (pets().size() < 2) mic::restore();
+    if (window_) RevokeDragDrop(window_), DestroyWindow(window_);
 }
 
 void Pet::greet(const std::string& id) {
-    for (HWND other = nullptr; (other = nextPet(other));)
+    for (const HWND other : pets())
         if (GetPropW(other, badgeOf(id).c_str())) PostMessageW(other, kGreet, 0, 0);
+}
+
+int Pet::freeSpot(const Desktop& desktop, float scale) {
+    const int room = int(112 * scale);
+    int spot = desktop.screen.right - room;
+    RECT r{};
+    for (const HWND other : pets())
+        if (GetWindowRect(other, &r)) spot = std::min<int>(spot, (r.left + r.right) / 2 - room);
+    return std::max<int>(spot, desktop.screen.left + room);
 }
 
 void Pet::sendGuestsAway() {
     // On attend qu'elle soit partie : le nouveau venu s'assoit exactement à sa place.
     for (int i = 0; i < 100; ++i, Sleep(50)) {
         bool gone = true;
-        for (HWND other = nullptr; (other = nextPet(other));) {
+        for (const HWND other : pets()) {
             if (!GetPropW(other, kGuest)) continue;
             if (i == 0) PostMessageW(other, WM_CLOSE, 0, 0);
             gone = false;
@@ -139,7 +179,7 @@ void Pet::sendGuestsAway() {
 }
 
 bool Pet::seated(const std::string& id) {
-    for (HWND other = nullptr; (other = nextPet(other));)
+    for (const HWND other : pets())
         if (GetPropW(other, badgeOf(id).c_str())) return true;
     return false;
 }
@@ -164,25 +204,18 @@ void Pet::reread() {
         if (!hidden_) brain_.ask(Ask::Hello);
         return;
     }
+    const grib::Look before = look_;
     become(*manifest, *payload);
     SetWindowTextW(window_, text::widen(manifest_.name).c_str());
     if (nature_ != natureOf(manifest_)) brain_.setNature(nature_ = natureOf(manifest_));
     bubble_.hide();
-    brain_.showOff();
+    brain_.redress(before, look_);
+    remember();
 }
 
 // Une tenue de sa garde-robe. Celle qu'il quitte y est rangée : rien ne se perd.
 void Pet::wear(const std::string& outfit) {
-    const auto bytes = shelf::read(file_);
-    const auto payload = core::Payload::parse(bytes);
-    const auto text = payload ? payload->find("manifest") : std::nullopt;
-    if (!text) return;
-    auto outfits = shelf::outfits();
-    core::keepOutfit(outfits, core::outfitOf(manifest_.look));
-    core::keepOutfit(outfits, outfit);
-    shelf::setOutfits(outfits);
-    const std::string look = core::wearing(manifest_.look, outfit);
-    if (shelf::write(file_, payload->with("manifest", core::Manifest::dressed({reinterpret_cast<const char*>(text->data()), text->size()}, look)))) reread();
+    if (shelf::wear(file_, outfit)) reread();
 }
 
 // ————— Le monde autour de lui —————
@@ -193,9 +226,14 @@ void Pet::lookAtDesktop() {
     nextLook_ = now() + kLookEveryMs;
     desktop_ = Desktop::read();
     size_ = shared::size();
-    seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), sound_ = shared::sound();
+    seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), mingles_ = shared::mingles(), sound_ = shared::sound();
     climbs_ = shared::climbs(), likeYou_ = shared::likeYou(), calls_ = shared::calls(), dance_ = shared::dance();
-    busy_ = load_.heavy();
+    busy_ = load_.heavy(), gifts_ = shared::gifts();
+    dayOn_ = shared::day(), hushes_ = shared::hushes();
+    first_ = !guest_;
+    for (const HWND other : pets()) first_ = first_ && (other == window_ || !cameBefore(other, window_));
+    if (!dayOn_ || !first_) days_ = {};  // on a tout effacé, ou c'est un voisin qui compte
+    if ((muted_ = mic::off()) && first_ && now() >= nextMic_) nextMic_ = now() + 1500, mic::watch(), muted_ = mic::off();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
     if (canvas_.width() == 0 || scale != scale_) {
         brain_.zoomed(scale_ / scale);
@@ -207,23 +245,24 @@ void Pet::lookAtDesktop() {
     findSeat();
     followWeather();
 
-    const bool hide = fullScreenAppRunning(desktop_.screen);
+    const bool hide = fullScreenAppRunning(desktop_.screen) && !bedtime_.warning();  // avant d'éteindre, il prévient même devant un film
     if (hide != hidden_) {
         hidden_ = hide;
         if (hide) bubble_.hide(), speaker_.stop(), heard_ = {};
         ShowWindow(window_, hide ? SW_HIDE : SW_SHOWNOACTIVATE);
     }
-    // Derrière un film ou un jeu en plein écran, il n'écoute plus rien.
+    // Derrière un film ou un jeu en plein écran, il n'écoute plus rien. Seul un appel déjà commencé est suivi jusqu'au bout.
     const bool curious = dance_ == shared::Dance::Unasked && !askedDance_ && !guest_;
-    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, !hidden_ && calls_);
+    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, (!hidden_ || ears_.talking()) && calls_, first_ && hushes_);
     // La barre des tâches se remet parfois devant : on reprend sa place, sans voler le clavier.
-    if (!hidden_) SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    // À deux, celui qui suit reste derrière celui qui mène : sinon ils se passeraient devant sans arrêt.
+    if (!hidden_) SetWindowPos(window_, mate_ && !brain_.leads() ? mate_ : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 // Chacun écrit sur sa fenêtre où il habite : les voisins ne s'assoient pas au même endroit, même quand il se promène.
 void Pet::findSeat() {
     std::vector<core::Span> taken;
-    for (HWND other = nullptr; (other = nextPet(other));) {
+    for (const HWND other : pets()) {
         // Seul le plus ancien garde sa place, sinon deux voisins se fuiraient sans fin.
         const int left = prop(other, L"HomeLeft"), width = prop(other, L"HomeWidth");
         if (width > 0 && cameBefore(other, window_)) taken.push_back({left - 1, left - 1 + width});
@@ -264,14 +303,14 @@ void Pet::lookAround() {
         if (moved) ridingUntil_ = time + 400, seat_ = box;
     }
     if (moved || time >= nextScan_) {
-        edges_.clear(), neighbours_.clear();
+        edges_.clear();
         if (climbs_) edges_ = core::edgesOf(senses::openWindows(), {int(desktop_.screen.left), int(desktop_.screen.top), int(desktop_.screen.right), int(desktop_.screen.bottom)}, desktop_.ground, float(desktop_.dpi) / 96);
         nextScan_ = time + (perch || act == Act::Held || act == Act::Air ? 150 : 1000);
-        RECT r{};
-        for (HWND other = nullptr; (other = nextPet(other));)
-            if (other != window_ && IsWindowVisible(other) && GetWindowRect(other, &r))
-                neighbours_.push_back({(float(r.left + r.right) / 2 - float(desktop_.screen.left)) / scale_, float(desktop_.ground - r.bottom) / scale_ + kBelow});
     }
+    // Cinq fois par seconde ; à deux, il suit l'autre à chaque image.
+    const bool search = time >= nextMates_;
+    if (search) nextMates_ = time + 200, around_ = pets();
+    if (search || brain_.mate()) lookAtMates();
 
     if (time < nextApp_) return;
     nextApp_ = time + 1000;
@@ -285,6 +324,35 @@ void Pet::lookAround() {
         case core::Program::Write: app_ = grib::App::Write; break;
         default: app_ = grib::App::None; break;
     }
+}
+
+void Pet::lookAtMates() {
+    neighbours_.clear();
+    HWND mate = nullptr;
+    RECT r{};
+    for (const HWND other : around_) {
+        if (other == window_ || !IsWindowVisible(other) || !GetWindowRect(other, &r)) continue;
+        const grib::Note note = noteOn(other);
+        neighbours_.push_back({(float(r.left + r.right) / 2 - float(desktop_.screen.left)) / scale_, float(desktop_.ground - r.bottom) / scale_ + kBelow, note});
+        if (note.who && note.who == brain_.mate()) mate = other;
+    }
+    if (mate == mate_) return;
+    mate_ = mate;
+    if (mate_ && !brain_.leads() && !hidden_) SetWindowPos(window_, mate_, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void Pet::tellMates() {
+    const grib::Note note = brain_.note();
+    const auto write = [&](const wchar_t* name, int now, int before) { if (now != before) SetPropW(window_, name, LongToHandle(now)); };
+    write(kWho, note.who, told_.who), write(kWith, note.with, told_.with), write(kAt, note.at, told_.at), write(kPlace, note.place, told_.place);
+    write(kWord, wordOf(note), wordOf(told_));
+    told_ = note;
+}
+
+HWND Pet::windowOf(int who) const {
+    for (const HWND other : pets())
+        if (who && prop(other, kWho) == who) return other;
+    return nullptr;
 }
 
 // Il compte les temps sans à-coups, et se recale doucement sur la musique.
@@ -331,10 +399,12 @@ grib::World Pet::world() const {
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable, edge.climbRight, float(desktop_.ground - edge.bottom) / scale_, edge.roof});
     }
     w.neighbours = neighbours_;
+    w.me = guest_ ? 0 : numberOf(manifest_.id), w.mingles = mingles_, w.gifts = gifts_;
     // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
     w.music = ears_.music() && !ears_.ringing() && !ears_.talking(), w.tempo = ears_.tempo(), w.beat = beat_;
     w.app = ears_.talking() ? grib::App::Call : app_;
     w.ringing = ears_.ringing();
+    w.muted = muted_;
     w.studying = studyEnd_ != 0, w.busy = busy_;
     return w;
 }
@@ -349,6 +419,14 @@ int Pet::tick() {
     const std::int64_t time = now();
     if (time >= nextLook_) lookAtDesktop();
     if (time >= nextSave_) remember();
+    watchOver();
+    if (cleanBy_) followCleaning();
+    if (time >= nextCount_) nextCount_ = time + 5000, countDay(senses::frontProcess(), 5);
+    if (const auto color = dropper_.taken()) openColor(*color);
+    dropper_.step();
+    if (auto answer = helper_.poll()) answer_ = std::move(answer);
+    // Il ne remplace pas une page qu'on est en train de lire, et attend la fin d'un film.
+    if (answer_ && !hidden_ && !held_ && (!bubble_.visible() || bubble_.speaking())) hear(*std::exchange(answer_, std::nullopt));
     if (bubbleUntil_ && time >= bubbleUntil_) {
         bubbleUntil_ = 0;
         bubble_.hide();
@@ -361,6 +439,7 @@ int Pet::tick() {
         const grib::World around = world();
         if (around.talking && around.idle > kForgotten) bubble_.hide();  // un menu oublié ne part pas en promenade avec lui
         brain_.update(around);
+        tellMates();
         if (brain_.gone()) {
             PostQuitMessage(0);
             return pace;
@@ -378,7 +457,8 @@ int Pet::tick() {
                 std::wstring name = text::widen(manifest_.french ? won.fr : won.en);
                 if (!name.ends_with(L'!')) name += say(L" !", L"!");
                 speak(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n") + name, 2 * kTalkMs, true);
-            } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
+            } else if (said == grib::Say::Busy) offerScan();
+            else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         }
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();
         if (!hidden_) render();
@@ -391,6 +471,8 @@ int Pet::tick() {
         pace = calm && !held_ && !bubble_.moving() && time > ridingUntil_ ? 31 : 14;
     }
     if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
+    if (dropper_.on()) pace = std::min(pace, 14);
+    if (tidy_.moving()) tidy_.step(), pace = std::min(pace, 14);
     return pace;
 }
 
@@ -408,7 +490,7 @@ void Pet::playSong() {
     if (!started) {
         // Un seul musicien à la fois : les voisins jouent en silence.
         bool quiet = true;
-        for (HWND other = nullptr; (other = nextPet(other));) quiet = quiet && (other == window_ || !prop(other, L"Playing"));
+        for (const HWND other : pets()) quiet = quiet && (other == window_ || !prop(other, L"Playing"));
         if (quiet) {
             std::vector<std::int16_t> samples = grib::recorded(song.instrument, song.tune);
             samples.erase(samples.begin(), samples.begin() + std::ptrdiff_t(std::min(samples.size(), std::size_t(song.since * grib::kSampleRate))));
@@ -494,8 +576,12 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
                 ReleaseCapture();
             }
             return 0;
+        case WM_TIMER:
+            if (dragging_) tick();  // pendant qu'on emporte un fichier, Windows garde la main : il continue de vivre
+            return 0;
         case WM_RBUTTONUP:
-            openMenu();
+            now() < offerUntil_ ? openScan() : openMenu();
+            offerUntil_ = 0;
             return 0;
         case WM_DISPLAYCHANGE:
         case WM_SETTINGCHANGE:
@@ -517,12 +603,14 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             return 0;
         case WM_ENDSESSION:
             remember(true);
+            if (w) keepDays();
+            if (w && first_) mic::restore();  // l'ordinateur s'éteint : demain, le micro marche
             return 0;
         case WM_CLOSE:
             brain_.leave();
             return 0;
         case WM_NCDESTROY:
-            for (const wchar_t* name : {L"Seat", L"HomeLeft", L"HomeWidth", L"Playing", kGuest, badge_.c_str()}) RemovePropW(window_, name);
+            for (const wchar_t* name : {L"Seat", L"HomeLeft", L"HomeWidth", L"Playing", kWho, kWith, kAt, kPlace, kWord, kGuest, badge_.c_str()}) RemovePropW(window_, name);
             window_ = nullptr;
             return 0;
     }

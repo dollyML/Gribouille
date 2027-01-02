@@ -6,8 +6,8 @@
 11 RCDATA "fonts/shantell-bold.ttf"
 
 1 VERSIONINFO
-FILEVERSION 2,1,0,0
-PRODUCTVERSION 2,1,0,0
+FILEVERSION 2,3,0,0
+PRODUCTVERSION 2,3,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -17,11 +17,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "Haitam Magdoul"
       VALUE "FileDescription", "Compagnon Gribouille"
-      VALUE "FileVersion", "2.1.0"
+      VALUE "FileVersion", "2.3.0"
       VALUE "InternalName", "gribouille"
       VALUE "OriginalFilename", "gribouille.exe"
       VALUE "ProductName", "Gribouille"
-      VALUE "ProductVersion", "2.1.0"
+      VALUE "ProductVersion", "2.3.0"
     END
   END
   BLOCK "VarFileInfo"

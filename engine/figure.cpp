@@ -26,12 +26,10 @@ using namespace parts;
 
 Look dressed(const Look& look, const Wear& wear) {
     Look out = look;
-    if (wear.hat) out.hat = wear.hat;
-    if (wear.glasses) out.glasses = wear.glasses;
-    if (wear.neck) out.neck = wear.neck;
-    if (wear.top && !look.photo) out.top = wear.top;
-    if (wear.top && look.photo) out.top = wear.top;
-    if (wear.back) out.back = wear.back;
+    const auto add = [](Item& chosen, const Item& more) {
+        if (more && !(more.spare && chosen)) chosen = more;
+    };
+    add(out.hat, wear.hat), add(out.glasses, wear.glasses), add(out.neck, wear.neck), add(out.top, wear.top), add(out.back, wear.back);
     return out;
 }
 
@@ -151,7 +149,9 @@ void drawEffects(Pen& pen, const Pose& pose, float time, Pt head) {
         for (int i = 0; i < 4; ++i) {
             const float t = cycle(0.5f, float(i) * 0.25f), dir = pose.turn > 0 ? -1.f : 1.f;
             show(on, t);
-            pen.draw(blob({{dir * (18 + t * 46) - 5, -4}, {dir * (18 + t * 46), -10 - t * 7}, {dir * (18 + t * 46) + 6, -5}, {dir * (18 + t * 46), 0}}), {rgb(0xf0ead8), rgb(0x9a937f), 1.5f});
+            const float x = dir * (18 + t * 46), size = 3.2f * (1 - t * 0.5f);
+            pen.draw(circle(x, -4 - t * 6, size), {rgb(0xf0ead8), rgb(0x9a937f), 1.4f});
+            pen.draw(circle(x - dir * 5, -2.5f - t * 3, size * 0.65f), {rgb(0xf0ead8), rgb(0x9a937f), 1.3f});
         }
     if (const float on = pose.fx[FxSnow]; on > 0.02f)
         for (int i = 0; i < 7; ++i) {
@@ -234,6 +234,10 @@ void drawBlanket(Pen& pen, const Pose& pose, float breath) {
 
 // Trois balles en l'air, ou un ballon qui rebondit à côté de lui.
 void drawToys(Pen& pen, const Pose& pose, float time, Pt head) {
+    if (isProp(pose.hold)) {
+        const float way = pose.mirror ? -1.f : 1.f;
+        pen.at(0, 0, 0, way, 1, [&] { around(pen, pose.mirror ? mirrored(pose) : pose, time, {head.x * way, head.y}); });
+    }
     if (pose.hold == Hold::Juggle)
         for (int i = 0; i < 3; ++i) {
             const float t = std::fmod(time * 0.9f + float(i) / 3, 1.f), side = std::fmod(time * 0.9f + float(i) / 3, 2.f) < 1 ? 1.f : -1.f;
@@ -259,6 +263,7 @@ void drawBody(Pen& pen, const Look& look, const Pose& pose, float time) {
         pen.at(0, std::sin(time * 2.2f) * 2.5f - 4, 0, 1, 1, [&] {
             const float top = shoulder.y - 8, sway = pose.sway;
             const float w = std::sin(time * 3) * 2;
+            head(headBack);
             pen.draw(swung(blob({{-26, top}, {26, top}, {28, top + 20}, {29, 3 + w}, {19, -3}, {10, 5 - w}, {0, -3}, {-10, 5 + w}, {-19, -3}, {-29, 3 - w}, {-28, top + 20}}), sway * 1.5f, top), inked(look.skin, 0.14f));
             head(parts::head);
             held(pen, look, pose, shoulder, false);

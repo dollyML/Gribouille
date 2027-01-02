@@ -15,7 +15,7 @@ float roll(std::uint32_t& state);  // un tirage de 0 à 1 ; `state` ne doit pas 
 // Ce qu'on choisit pour lui. Zéro : rien, ou sa première couleur.
 enum class Slot : std::uint8_t { Coat, Pattern, Hat, Glasses, Neck, Back };
 inline constexpr int kSlots = 6, kTints = 10;
-inline constexpr int kChoices[kSlots] = {12, 8, 12, 8, 8, 8};
+inline constexpr int kChoices[kSlots] = {13, 8, 12, 8, 8, 8};
 struct Dress {
     std::uint8_t what[kSlots] = {}, tint[kSlots] = {};  // teinte zéro : la couleur d'origine
     int of(Slot slot) const { return what[int(slot)]; }
@@ -126,7 +126,7 @@ struct Coat {
     Color fur, belly, dark;  // le poil, le ventre, et la troisième couleur : taches, crinière, carapace…
 };
 Coat coatOf(Species species, int coat);
-inline constexpr int kRainbow = 9, kGalaxy = 10, kGolden = 11;  // les trois pelages de l'album
+inline constexpr int kRainbow = 9, kGalaxy = 10, kGolden = 11, kWrapped = 12;  // les trois pelages de l'album, et celui des cadeaux
 void drawPetHat(Pen& pen, int hat, int tint, float ink, float look, float sway, float time);
 void drawPetGlasses(Pen& pen, int glasses, int tint, float ink, float look, float eyes);
 void drawPetNeck(Pen& pen, int neck, int tint, float ink, float sway);

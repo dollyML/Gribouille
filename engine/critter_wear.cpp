@@ -29,13 +29,14 @@ constexpr Coat kFancy[] = {
     {rgb(0xffa3c7), rgb(0xffe8f1), rgb(0xe8558f)}, {rgb(0x93d2ff), rgb(0xecf8ff), rgb(0x3f8fd8)}, {rgb(0x93e5c0), rgb(0xeefff7), rgb(0x3aa87c)},
     {rgb(0xc8adff), rgb(0xf5eeff), rgb(0x7f5bd9)}, {rgb(0xffdb5c), rgb(0xfff8d6), rgb(0xe89a1a)},
     {rgb(0xffb3c4), rgb(0xffffff), rgb(0x8f7be8)}, {rgb(0x453b82), rgb(0x8f7fe0), rgb(0x2a2358)}, {rgb(0xf9c846), rgb(0xfff3bd), rgb(0xcb8f14)},
+    {rgb(0xf0526a), rgb(0xfff3df), rgb(0xa92a44)},
 };
 
 constexpr const char* kSpeciesNames[kSpecies][2] = {{"Chat", "Cat"}, {"Chien", "Dog"}, {"Lapin", "Bunny"}, {"Hamster", "Hamster"}, {"Renard", "Fox"}, {"Panda", "Panda"},
     {"Pingouin", "Penguin"}, {"Hibou", "Owl"}, {"Tortue", "Turtle"}, {"Axolotl", "Axolotl"}, {"Licorne", "Unicorn"}, {"Dragon", "Dragon"}};
 
 constexpr const char* kCoatNames[][2] = {{"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Au naturel", "Natural"}, {"Rose", "Pink"}, {"Ciel", "Sky"}, {"Menthe", "Mint"},
-    {"Lilas", "Lilac"}, {"Soleil", "Sunny"}, {"Arc-en-ciel", "Rainbow"}, {"Galaxie", "Galaxy"}, {"Doré", "Golden"}};
+    {"Lilas", "Lilac"}, {"Soleil", "Sunny"}, {"Arc-en-ciel", "Rainbow"}, {"Galaxie", "Galaxy"}, {"Doré", "Golden"}, {"Papier cadeau", "Gift wrap"}};
 constexpr const char* kPatternNames[][2] = {{"Uni", "Plain"}, {"Rayures", "Stripes"}, {"Taches", "Patches"}, {"Pois", "Dots"}, {"Tache sur l’œil", "Eye patch"}, {"Chaussettes", "Socks"},
     {"Cœur", "Heart"}, {"Étoiles", "Stars"}};
 constexpr const char* kHatNames[][2] = {{"Rien", "None"}, {"Nœud", "Bow"}, {"Fleur", "Flower"}, {"Petite pousse", "Little sprout"}, {"Bonnet", "Beanie"}, {"Casquette", "Cap"}, {"Béret", "Beret"},
@@ -87,6 +88,7 @@ const char* choiceName(Slot slot, int what, bool french) {
 }
 
 int starsFor(Slot slot, int what) {
+    if (slot == Slot::Coat && what == kWrapped) return 1 << 24;  // il ne s'achète pas avec des étoiles : il se reçoit
     for (int i = 0; i < kRewards; ++i)
         if (const Reward& one = reward(i); one.prize == Prize::Dress && one.what == int(slot) * 100 + what) return one.stars;
     return 0;

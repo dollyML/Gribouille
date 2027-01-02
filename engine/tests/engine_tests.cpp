@@ -1,13 +1,16 @@
 // Petits tests sans dépendance : chaque CHECK raté est affiché et fait échouer le programme.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 
 #include "../beat.h"
 #include "../brain.h"
+#include "../parcel.h"
 
 using namespace grib;
 using Act = Brain::Act;
@@ -301,9 +304,66 @@ static void worldTests() {
     CHECK(!hatOn(1, 15, 14, 15, Sky::Cloudy).hat);  // la météo l'emporte sur la saison
     CHECK(hatOn(7, 10, 14, 1000, Sky::Unknown).glasses.is("sunglasses"));
     CHECK(!hatOn(7, 10, 23, 1000, Sky::Unknown).glasses && hatOn(7, 10, 23, 1000, Sky::Unknown).hat.is("nightcap"));
-    CHECK(hatOn(5, 10, 14, 12, Sky::Rain).top.is("raincoat"));
+    CHECK(hatOn(5, 10, 14, 12, Sky::Rain).top.is("raincoat") && hatOn(5, 10, 14, 12, Sky::Rain).top.spare);
     CHECK(hatOn(12, 31, 23, 1000, Sky::Unknown).hat.is("party"));
     CHECK(hatOn(12, 20, 14, 1000, Sky::Unknown).hat.is("santa"));
+}
+
+// Ce qu'on lui a choisi se voit toujours : toute l'année, à toute heure, par tous les temps, et quoi qu'on fasse sur l'ordinateur.
+static void chosenTests() {
+    const Look chosen = Look::parse("hat=cap,e5243b;glasses=round,3f8ae0;neck=tie,1fa35a;top=tee,ff7a3d;back=wings,ffffff");
+    const auto shown = [&](const Brain& brain) {
+        const Look seen = dressed(chosen, brain.wear());
+        return seen.hat == chosen.hat && seen.glasses == chosen.glasses && seen.neck == chosen.neck && seen.top == chosen.top && seen.back == chosen.back;
+    };
+    // Une journée pareille à l'autre ne compte qu'une fois : il se réveille, et s'habille pour ce jour-là.
+    Life year;
+    year.world.seasonal = true;
+    int added = 0;
+    for (int month = 1; month <= 12; ++month)
+        for (int day = 1; day <= 31; ++day)
+            for (const int hour : {3, 10, 15, 23})
+                for (const float celsius : {-20.f, 12.f, 33.f, 1000.f})
+                    for (const Sky sky : {Sky::Unknown, Sky::Clear, Sky::Rain, Sky::Snow}) {
+                        World& w = year.world;
+                        w.month = month, w.day = day, w.minute = hour * 60, w.celsius = celsius, w.sky = sky;
+                        w.app = App((month + day + hour) % 7), w.music = day % 3 == 0, w.studying = day % 5 == 0, w.idle = 0;
+                        year.step(0.04f);
+                        if (year.brain.act() != Act::Magic) CHECK(shown(year.brain));
+                        added += year.brain.wear().any();  // … et s'il n'a rien de choisi, il s'habille bien selon le jour
+                    }
+    CHECK(added > 12000);
+
+    // Sans chapeau, c'est aussi un choix : le jour où on l'habille, il n'ajoute rien. Le lendemain, si.
+    Life party;
+    party.world.seasonal = true, party.world.month = 1, party.world.day = 1;
+    party.step(0.04f);
+    CHECK(party.brain.wear().hat.is("party"));
+    party.brain.redress(chosen, Look::parse("top=hoodie,e5243b"));
+    party.pass(60);
+    CHECK(!party.brain.wear().any() && Memory::read(party.brain.memory().write()).dressed == 101);
+    party.world.day = 15, party.step(0.04f);
+    CHECK(party.brain.wear().hat.is("tuque"));
+
+    // Une tenue de l'album ou un cadeau d'amitié le cachent, parce qu'on les lui a mis. Mais le dernier choix gagne.
+    Memory rich;
+    rich.stars = 1000, rich.friendship = 300;
+    const Look other = Look::parse("hat=beret,3f8ae0;glasses=round,3f8ae0;neck=tie,1fa35a;top=tee,ff7a3d;back=wings,ffffff");
+    for (int number = 1; number <= kOutfits; ++number) {
+        Life l(Nature::Lively, rich);
+        l.world.gifts = 20, l.pass(0.1f);
+        l.brain.wearOutfit(number), l.pass(1);
+        CHECK(!shown(l.brain));
+        l.brain.redress(other, chosen);
+        CHECK(l.brain.memory().outfit == (outfit(number).hat ? 0 : number) && dressed(chosen, l.brain.wear()).hat == chosen.hat);
+    }
+    for (int level = 2; level <= kLevels; ++level) {
+        Life l(Nature::Lively, rich);
+        l.brain.wearGift(level), l.pass(1);
+        CHECK(l.brain.memory().gift == level && !shown(l.brain));
+        l.brain.redress(Look{}, chosen);
+        CHECK(l.brain.memory().gift == 0 && shown(l.brain));
+    }
 }
 
 static void lifeTests() {
@@ -912,7 +972,7 @@ static void missionTests() {
             locked += starsFor(Slot(slot), i) > 0;
             CHECK(choiceName(Slot(slot), i, true)[0] && choiceName(Slot(slot), i, false)[0]);
         }
-    CHECK(locked == 5 && starsFor(Slot::Hat, 11) == 21 && starsFor(Slot::Coat, 0) == 0);
+    CHECK(locked == 6 && starsFor(Slot::Hat, 11) == 21 && starsFor(Slot::Coat, 0) == 0);
     life.brain.wearOutfit(1), life.pass(1);
     CHECK(life.brain.memory().outfit == 0);
     life.brain.ask(Ask::Spin), life.pass(1);
@@ -921,6 +981,7 @@ static void missionTests() {
     rich.stars = 100;
     Life star(Nature::Lively, rich);
     star.world.seasonal = true, star.world.month = 12, star.world.day = 24;
+    star.world.gifts = 10, star.pass(0.1f);
     for (int i = 1; i <= kOutfits; ++i) {
         star.brain.wearOutfit(i), star.pass(4);
         CHECK(star.brain.memory().outfit == i && outfit(i).any() && star.brain.wear().top.kind == outfit(i).top.kind);
@@ -1079,12 +1140,419 @@ static void beatTests() {
     }
 }
 
+// Ses petites habitudes : chacune se joue en entier, se laisse interrompre n'importe quand, et personne n'a les mêmes manies.
+static void habitTests() {
+    for (int i = 0; i < kHabits; ++i) {
+        const Habit habit = Habit(i);
+        Life life;
+        life.brain.indulge(habit);
+        life.pass(0.1f);
+        CHECK(life.brain.habit() == habit);
+        bool shown = false;
+        life.each = [&] { shown = shown || isProp(life.brain.pose().hold); };
+        life.pass(customOf(habit).least + 1);
+        CHECK(life.brain.habit() != habit);
+        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff || habit == Habit::Conduct || habit == Habit::Hush;  // sa baguette vient de ses tours de magie
+        CHECK(shown != bare);
+        life.pass(3);
+        CHECK(life.brain.act() == Act::Sit || life.brain.act() == Act::Walk || life.brain.act() == Act::Happy || life.brain.height() == 0);
+        // On l'attrape, on clique dessus, on lui dit au revoir au milieu : rien ne traîne.
+        for (int way = 0; way < 4; ++way) {
+            Life cut;
+            cut.brain.indulge(habit);
+            cut.pass(customOf(habit).least * (0.25f + 0.2f * float(way)));
+            if (way == 0) {
+                cut.brain.press(cut.brain.x(), -40), cut.brain.move(cut.brain.x() + 60, -160), cut.pass(1);
+                CHECK(cut.brain.act() == Act::Held && !isProp(cut.brain.pose().hold));
+                cut.brain.release(), cut.pass(25);
+                CHECK(cut.brain.height() == 0);
+            } else if (way == 1) {
+                cut.tap(), cut.pass(0.5f);
+                CHECK(cut.brain.act() == Act::Annoyed && !isProp(cut.brain.pose().hold));
+            } else if (way == 2) {
+                cut.brain.leave(), cut.pass(4);
+                CHECK(cut.brain.gone());
+            } else {
+                cut.world.ringing = true, cut.pass(1.2f);
+                CHECK(cut.brain.act() == Act::Ring && cut.brain.pose().hold == Hold::Phone);
+            }
+        }
+    }
+    // Il sort sa loupe quand on lui demande, même fâché, et reprend sa place ; jamais de lui-même (voir la semaine plus bas).
+    Life clue;
+    clue.brain.ask(Ask::Scold), clue.brain.ask(Ask::Inspect), clue.pass(1);
+    CHECK(clue.brain.habit() == Habit::Inspect && clue.brain.pose().hold == Hold::Loupe);
+    clue.pass(12);
+    CHECK(clue.brain.habit() != Habit::Inspect && std::fabs(clue.brain.x() - clue.world.home) < 1);
+    // « Chut », et un coup de chiffon. Sa pancarte reste tant que le micro est coupé.
+    clue.brain.ask(Ask::Hush), clue.world.muted = true, clue.pass(1);
+    CHECK(clue.brain.habit() == Habit::Hush && clue.brain.muted());
+    clue.pass(5), clue.brain.ask(Ask::Wipe), clue.pass(1);
+    CHECK(clue.brain.habit() == Habit::Wipe && clue.brain.pose().hold == Hold::Cloth && clue.brain.muted());
+    clue.world.muted = false, clue.pass(12);
+    CHECK(clue.brain.habit() != Habit::Wipe && !clue.brain.muted());
+    // Huit manies chacun, et deux compagnons n'ont pas les mêmes.
+    std::set<std::string> characters;
+    for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+        const Brain one(Nature(seed % 4), seed * 7919, {});
+        std::string mine;
+        for (int i = 0; i < kHabits; ++i) mine += one.fond(Habit(i)) ? '1' : '0';
+        CHECK(std::count(mine.begin(), mine.end(), '1') == 8 && mine.find('1', kCommonHabits) == std::string::npos);
+        characters.insert(mine);
+    }
+    CHECK(characters.size() == 40);
+    // Une semaine de huit heures par jour : tout se voit, ses manies reviennent souvent, jamais deux fois de suite la même.
+    int mine = 0, all = 0, twice = 0, wonders = 0;
+    double busy = 0, total = 0;
+    std::set<Habit> met;
+    for (int day = 0; day < 7; ++day) {
+        Life life(Nature(day % 4), {}, 100 + day);
+        std::optional<Habit> before, last;
+        life.each = [&] {
+            const auto now = life.brain.habit();
+            total += 0.1, busy += now ? 0.1 : 0;
+            if (now && now != before) {
+                ++all, mine += life.brain.fond(*now), wonders += *now >= Habit::Wish, met.insert(*now);
+                twice += last == now;
+                last = now;
+            }
+            before = now;
+        };
+        for (int hour = 8; hour < 24; hour += 2) life.world.minute = hour * 60, life.pass(3600, true, 0.1f);
+    }
+    std::printf("habitudes : %d en une semaine, %d manies, %d merveilles, %zu différentes, %.0f %% du temps\n", all, mine, wonders, met.size(), busy / total * 100);
+    CHECK(int(met.size()) >= kCommonHabits && twice == 0 && mine > all * 0.5 && mine < all * 0.85 && wonders <= 9 && busy < total * 0.45);
+}
+
+// Deux compagnons, chacun chez lui, qui ne se parlent que par leurs notes, comme sous Windows.
+struct Couple {
+    Life one, two;
+    double hear[2] = {0, 0};
+    std::uint32_t blink = 1;
+    std::map<Duo, int> played;
+    int together = 0, apart = 0;  // images où ils font la même chose, et où un seul des deux le fait
+    std::function<void()> each = [] {};
+    explicit Couple(Memory a = {}, Memory b = {}, std::uint32_t seed = 7) : one(Nature::Lively, a, seed), two(Nature::Shy, b, seed + 11) {
+        one.world.me = 1111, two.world.me = 2222;
+        two.world.home = 1400;
+        for (int i = 0; i < 100; ++i) step(0.04f);  // le temps de se voir
+        played.clear(), together = apart = 0;
+    }
+    void listen(Life& me, const Life& other, double& next) {
+        // Au repos, il regarde autour de lui cinq fois par seconde ; occupé avec l'autre, à chaque image.
+        if (me.world.now < next && !me.brain.mate()) return;
+        next = me.world.now + 0.2;
+        me.world.neighbours = {{other.brain.x(), other.brain.height(), other.brain.note()}};
+        // Windows l'oublie parfois, le temps d'une image.
+        if (blink = blink * 1103515245 + 12345; (blink >> 16) % 50 == 0) me.world.neighbours.clear();
+    }
+    void step(float dt, bool present = true) {
+        std::optional<Duo> before = one.brain.duo();
+        two.world.now = one.world.now;
+        if (present) one.world.idle = two.world.idle = 0;
+        listen(one, two, hear[0]), one.step(dt);
+        listen(two, one, hear[1]), two.step(dt);
+        const auto a = one.brain.duo(), b = two.brain.duo();
+        if (a && a == b) {
+            ++together;
+            const float gap = std::fabs(one.brain.x() - two.brain.x());
+            CHECK(travels(*a) || std::fabs(gap - pairOf(*a).gap) < 1.5f);
+        } else if (a || b) ++apart;
+        if (a && a != before) ++played[*a];
+        each();
+    }
+    void pass(float seconds, bool present = true, float dt = 0.04f) { for (float t = 0; t < seconds; t += dt) step(dt, present); }
+};
+
+static Memory friends(int who, float points) {
+    Memory m;
+    m.closer(who, points);
+    return m;
+}
+
+static void duoTests() {
+    Memory m = friends(2147483647, 46);
+    m.closer(12, 13);
+    const Memory back = Memory::read(m.write());
+    CHECK(back.pals.size() == 2 && back.bondWith(2147483647) == 2 && back.bondWith(12) == 1 && back.bondWith(13) == 0);
+    for (int i = 20; i < 50; ++i) m.closer(i, 1);
+    CHECK(m.pals.size() == 12 && m.bondWith(2147483647) == 2);
+    CHECK(Memory::read("j=,;j=5;j=;j=99999999999999,3;f=10").friendship == 1);
+
+    // Seul, il ne demande rien à personne, et le dit si on insiste.
+    Life alone;
+    alone.world.me = 5;
+    alone.brain.invite(), alone.pass(1);
+    CHECK(alone.said.count(Say::MateBusy) && !alone.brain.mate());
+
+    // Chaque famille, à la demande.
+    // Chaque bouton fait quelque chose dès le premier jour, même sans fenêtre, sans musique et sans concert.
+    for (int family = 0; family < int(Family::Count); ++family)
+        for (int seed = 0; seed < 6; ++seed) {
+            Couple couple({}, {}, 70 + seed);
+            couple.one.world.concerts = couple.two.world.concerts = seed % 2;
+            couple.one.brain.invite(Family(family));
+            for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+            CHECK(couple.one.brain.duo() && pairOf(*couple.one.brain.duo()).family == Family(family));
+            // Puis chacun reprend exactement sa place, pas à peu près.
+            while (couple.one.brain.mate()) couple.step(0.04f);
+            bool back[2] = {};
+            for (int i = 0; i < 400; ++i) couple.step(0.04f), back[0] |= std::fabs(couple.one.brain.x() - couple.one.world.home) < 2, back[1] |= std::fabs(couple.two.brain.x() - couple.two.world.home) < 2;
+            CHECK(back[0] && back[1]);
+        }
+    for (int family = 0; family <= int(Family::Count); ++family) {
+        Couple couple(friends(2222, 50), friends(1111, 50), 7 + family);
+        if (family == int(Family::Count)) couple.one.brain.invite();
+        else couple.one.brain.invite(Family(family));
+        for (int i = 0; i < 500 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        CHECK(couple.one.brain.duo() && (family == int(Family::Count) || pairOf(*couple.one.brain.duo()).family == Family(family)));
+        couple.pass(40);
+        CHECK(couple.together > 60 && couple.apart < 12 && couple.one.brain.memory().pointsWith(2222) > 50 && couple.two.brain.memory().pointsWith(1111) > 50);
+        CHECK(!couple.one.brain.mate() && !couple.two.brain.mate());
+    }
+
+    // On attrape l'un au milieu : l'autre s'arrête, réagit, et tous les deux rentrent chez eux.
+    for (int way = 0; way < 6; ++way) {
+        Couple couple(friends(2222, 50), friends(1111, 50), 40 + way);
+        couple.one.brain.invite();
+        for (int i = 0; i < 600 && !couple.two.brain.duo(); ++i) couple.step(0.04f);
+        CHECK(couple.two.brain.duo().has_value());
+        couple.pass(1);
+        Life &cut = way % 2 ? couple.one : couple.two, &left = way % 2 ? couple.two : couple.one;
+        left.said.clear();
+        if (way < 2) cut.brain.press(cut.brain.x(), -40), cut.brain.move(cut.brain.x() + 40, -150), couple.pass(0.3f), cut.brain.release();
+        else if (way < 4) cut.tap();
+        else cut.world.app = App::Call;
+        couple.pass(1);
+        CHECK(!left.brain.duo() && !cut.brain.duo() && left.said.count(Say::MateGone));
+        couple.pass(40);
+        if (way >= 2) CHECK(std::fabs(left.brain.x() - left.world.home) < 31 || left.brain.mate() || left.brain.habit() || left.brain.act() != Act::Beckon);
+    }
+    // L'autre ferme son programme : plus personne en face.
+    {
+        Couple couple;
+        couple.one.brain.invite();
+        for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        couple.one.world.neighbours.clear();
+        couple.one.pass(1);
+        CHECK(!couple.one.brain.duo() && !couple.one.brain.mate());
+        couple.one.pass(60);
+        CHECK(std::fabs(couple.one.brain.x() - couple.one.world.home) < 31);
+    }
+    // Ils se proposent quelque chose au même instant : un seul l'emporte, et ils jouent quand même.
+    {
+        Couple couple;
+        couple.one.brain.invite(), couple.two.brain.invite();
+        for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        couple.pass(0.5f);
+        CHECK(couple.one.brain.duo() && couple.one.brain.duo() == couple.two.brain.duo() && couple.one.brain.leads() != couple.two.brain.leads());
+    }
+    // L'un est triste : l'autre vient le consoler.
+    {
+        Memory blue;
+        blue.spirits = -0.9f;
+        Couple couple({}, blue);
+        for (int i = 0; i < 12 && !couple.played.count(Duo::Console); ++i) couple.one.brain.invite(Family::Kind), couple.pass(20);
+        CHECK(couple.played.count(Duo::Console));
+    }
+    // La courte échelle : le premier part des mains de l'autre et arrive en haut.
+    {
+        Couple couple;
+        for (Life* life : {&couple.one, &couple.two}) life->world.ledges = {{1, 1200, 1700, 420, 1200, 1700, false, false, 0}};
+        for (int i = 0; i < 40 && !couple.played.count(Duo::Boost); ++i) couple.one.brain.invite(Family::Silly), couple.pass(12);
+        CHECK(couple.played.count(Duo::Boost));
+        CHECK(couple.one.brain.height() == 420 || couple.one.did(Act::Leap));
+    }
+    // L'un des deux est en haut d'une fenêtre : il descend d'abord.
+    for (const bool caller : {true, false}) {
+        Couple couple;
+        for (Life* life : {&couple.one, &couple.two}) life->world.ledges = {{1, 1100, 1500, 420, 1100, 1500, true, true, 0}};
+        Life& up = caller ? couple.one : couple.two;
+        up.brain.ask(Ask::Climb);
+        for (int i = 0; i < 1500 && up.brain.height() < 400; ++i) couple.step(0.04f);
+        CHECK(up.brain.height() > 400);
+        couple.pass(4);
+        couple.one.brain.invite();
+        for (int i = 0; i < 700 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        CHECK(couple.one.brain.duo() && couple.two.brain.duo());
+    }
+    // On travaille, et ils font comme nous : ils jouent quand même ensemble, et viennent quand on les appelle.
+    for (const App app : {App::None, App::Code, App::Write, App::Draw}) {
+        Couple couple;
+        for (Life* life : {&couple.one, &couple.two}) life->world.app = app, life->world.minute = 27, life->world.celsius = -8;
+        couple.pass(7200, true, 0.05f);
+        int times = 0, came = 0;
+        for (const auto& [duo, many] : couple.played) times += many;
+        for (int i = 0; i < 20; ++i) {
+            couple.pass(37 + 3.3f * float(i % 7), true, 0.05f);
+            couple.one.brain.invite(Family::Play);
+            for (int k = 0; k < 400 && !couple.one.brain.duo(); ++k) couple.step(0.05f);
+            came += couple.one.brain.duo().has_value();
+            couple.pass(25, true, 0.05f);
+        }
+        std::printf("à deux, application %d : %.1f fois par heure, %d invitations sur 20\n", int(app), times / 2.0, came);
+        CHECK(times >= 14 && came >= 19);
+    }
+    // Deux jours de huit heures : ils deviennent meilleurs amis, et tout finit par se voir.
+    Couple couple;
+    for (Life* life : {&couple.one, &couple.two}) life->world.ledges = {{1, 300, 900, 420, 300, 900, true, true, 0}};
+    const auto both = [&](auto&& change) { change(couple.one.world), change(couple.two.world); };
+    int level[3] = {};
+    for (int hour = 0; hour < 48; ++hour) {
+        both([&](World& w) { w.minute = (8 + hour % 16) * 60, w.sky = hour % 7 == 3 ? Sky::Rain : Sky::Clear, w.celsius = hour % 5 == 2 ? 2.f : 18.f, w.music = hour % 9 == 4; });
+        couple.pass(1200, hour % 6 != 5, 0.05f);
+        ++level[couple.one.brain.memory().bondWith(2222)];
+    }
+    int total = 0;
+    for (const auto& [duo, times] : couple.played) total += times;
+    std::printf("à deux : %d activités en seize heures, %zu différentes, timides %d, copains %d, meilleurs amis %d ; ensemble %d, décalés %d\n", total, couple.played.size(), level[0], level[1], level[2], couple.together, couple.apart);
+    for (int i = 0; i < kDuos; ++i) if (!couple.played.count(Duo(i)) && Duo(i) != Duo::Console) std::printf("  jamais vu : %d\n", i);
+    CHECK(total > 60 && couple.played.size() >= 20 && level[1] > 0 && level[2] > 0 && couple.apart < couple.together / 50);
+}
+
+// Chaque activité à deux, coupée tôt puis tard, en attrapant l'un ou l'autre : personne ne reste figé, et chacun rentre chez lui.
+static void cutTests() {
+    std::map<Duo, int> cuts;
+    for (int n = 0; n < 900 && cuts.size() < std::size_t(kDuos); ++n) {
+        const bool blue = n % 6 == 5;
+        Memory sad = friends(1111, 50);
+        if (blue) sad.spirits = -0.9f;
+        Couple couple(friends(2222, 50), sad, 1000 + unsigned(n) * 7);
+        for (Life* life : {&couple.one, &couple.two}) {
+            life->world.ledges = {{1, 1200, 1800, 420, 1200, 1800, true, true, 0}};
+            life->world.sky = n % 4 == 1 ? Sky::Rain : Sky::Clear, life->world.celsius = n % 4 == 2 ? 2.f : 18.f, life->world.minute = n % 4 == 3 ? 23 * 60 : 600;
+        }
+        couple.step(0.04f);
+        couple.one.brain.invite(Family(n % int(Family::Count)));
+        for (int i = 0; i < 700 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        const auto what = couple.one.brain.duo();
+        if (!what || cuts[*what] >= 1) { if (what && cuts[*what] == 0) cuts.erase(*what); continue; }
+        ++cuts[*what];
+        for (const bool late : {false, true}) {
+            Life &cut = late ? couple.one : couple.two, &left = late ? couple.two : couple.one;
+            if (late) {
+                // On recommence, n'importe laquelle de la même famille, et on coupe l'autre, plus tard.
+                couple.one.brain.invite(pairOf(*what).family);
+                for (int i = 0; i < 900 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+                if (!couple.one.brain.duo()) continue;
+            }
+            couple.pass(pairOf(*what).seconds * (late ? 0.7f : 0.2f));
+            if (!left.brain.duo()) continue;
+            cut.brain.press(cut.brain.x(), -40), cut.brain.move(cut.brain.x() + 30, -160), couple.pass(0.5f);
+            CHECK(!left.brain.duo() && !left.brain.mate() && !cut.brain.duo() && !cut.brain.mate());
+            cut.brain.release();
+            couple.pass(25);
+            for (Life* life : {&couple.one, &couple.two}) CHECK(life->brain.mate() || life->brain.height() > 0 || std::fabs(life->brain.x() - life->world.home) < 800);
+        }
+    }
+    if (cuts.size() != std::size_t(kDuos)) std::printf("coupées : %zu sur %d\n", cuts.size(), kDuos);
+    CHECK(cuts.size() == std::size_t(kDuos));
+}
+
+// Une semaine d'affilée tout seul, à l'ordinateur huit heures par jour : toujours quelque chose de nouveau, jamais bloqué.
+static void weekTests() {
+    Life life(Nature::Lively, {}, 77);
+    life.world.ledges = {{1, 300, 900, 420, 300, 900, true, true, 0}};
+    std::set<int> seen;
+    Act last = Act::Sit;
+    float same = 0, longest = 0;
+    int changes = 0;
+    for (int day = 0; day < 7; ++day) {
+        life.world.day = 4 + day;
+        for (int hour = 9; hour < 17; ++hour) {
+            life.world.minute = hour * 60, life.world.music = hour == 15, life.world.sky = day == 3 ? Sky::Rain : Sky::Clear;
+            for (float t = 0; t < 3600; t += 0.1f) {
+                life.world.idle = 0, life.step(0.1f);
+                const Act act = life.brain.act();
+                if (act != last) last = act, same = 0, ++changes;
+                else longest = std::max(longest, same += 0.1f);
+                seen.insert(int(act) * 100 + (life.brain.habit() ? int(*life.brain.habit()) : 0));
+            }
+        }
+    }
+    std::printf("une semaine seul : %d changements, %zu choses différentes, jamais plus de %.0f s la même\n", changes, seen.size(), double(longest));
+    CHECK(seen.size() > 50 && longest < 400);
+}
+
+// Des souvenirs et des descriptions abîmés au hasard : il les lit sans tomber, et ce qu'il garde reste raisonnable.
+static void oddTests() {
+    std::uint32_t n = 9;
+    const auto roll = [&] { return (n = n * 1664525 + 1013904223) >> 12; };
+    Memory full = friends(77, 20);
+    full.friendship = 60, full.stars = 44, full.pet = Species::Fox, full.adopted = 3;
+    const std::string memory = full.write(), look = "skin=fbdcc4;eyes=big,3f7fbf;hair=spiky,3f3566;hat=band,e5243b;top=jersey,3a4a8a,ffffff;pattern=sash;number=10;photo=0.4,0.5,0.6,0.5";
+    for (int i = 0; i < 20000; ++i) {
+        std::string a = memory, b = look;
+        for (std::string* text : {&a, &b})
+            for (int k = 0; k < 1 + int(roll() % 5); ++k) {
+                if (text->empty()) break;
+                const std::size_t at = roll() % text->size();
+                if (roll() % 3 == 0) text->erase(at, 1 + roll() % 6);
+                else if (roll() % 2) (*text)[at] = char(roll() % 256);
+                else text->insert(at, std::string(1 + roll() % 12, char('0' + roll() % 10)));
+            }
+        const Memory read = Memory::read(a);
+        CHECK(read.stars >= 0 && read.pals.size() <= 12 && read.outfit <= kOutfits && std::isfinite(read.friendship) && read.level() >= 1 && read.level() <= kLevels);
+        CHECK(Memory::read(read.write()).write() == read.write());
+        Look::parse(b);
+    }
+}
+
+// Ce qu'ouvrent les cadeaux reçus : rien avant, tout après, et jamais avec des étoiles.
+static void giftTests() {
+    Memory rich;
+    rich.stars = 1000, rich.pet = Species::Cat, rich.adopted = 0xFFF;
+    Life life(Nature::Lively, rich);
+    CHECK(!life.brain.mayWear(Slot::Coat, kWrapped) && !life.brain.unlocked(Ask::Jig));
+    for (int number = kAlbumOutfits + 1; number <= kOutfits; ++number) {
+        life.brain.wearOutfit(number);
+        CHECK(life.brain.memory().outfit == 0);
+    }
+    life.brain.ask(Ask::Jig), life.pass(1), life.brain.ask(Ask::Unwrap), life.pass(1);
+    CHECK(!life.did(Act::Jig) && life.brain.habit() != Habit::Surprise);
+    const int needed[] = {1, 5, 10};
+    for (int i = 0; i < 3; ++i) {
+        life.world.gifts = needed[i] - 1, life.pass(0.1f), life.brain.wearOutfit(kAlbumOutfits + 1 + i);
+        CHECK(life.brain.memory().outfit == 0);
+        life.world.gifts = needed[i], life.pass(0.1f), life.brain.wearOutfit(kAlbumOutfits + 1 + i);
+        CHECK(life.brain.memory().outfit == kAlbumOutfits + 1 + i && life.brain.wear().hat);
+    }
+    life.pass(6);
+    life.brain.ask(Ask::Unwrap), life.pass(1);
+    CHECK(life.brain.habit() == Habit::Surprise);
+    life.pass(12);
+    life.world.gifts = 20, life.pass(0.1f);
+    CHECK(life.brain.mayWear(Slot::Coat, kWrapped) && life.brain.unlocked(Ask::Jig));
+    life.brain.ask(Ask::Jig), life.pass(1);
+    CHECK(life.did(Act::Jig));
+    for (int i = 0; i < kThanks; ++i) CHECK(thanks(i).gifts > (i ? thanks(i - 1).gifts : 0) && *thanks(i).fr && *thanks(i).en);
+    std::uint32_t luck = 5;
+    for (int i = 0; i < 3000; ++i) CHECK(surprising(luck, 1000).of(Slot::Coat) != kWrapped);
+
+    // La boîte, à chaque instant.
+    Raster raster;
+    raster.resize(200, 200);
+    const Look who = Look::parse("skin=f3c9a5;hat=crown,ffd23f");
+    for (const Box stage : {Box::Falling, Box::Waiting, Box::Opening, Box::Open})
+        for (float t = 0; t < 3; t += 0.11f)
+            for (const Look* one : {&who, static_cast<const Look*>(nullptr)}) {
+                Pen pen(raster, {0.6f, 0, 0, 0.6f, 100, 160});
+                drawBox(pen, one, stage, t, t);
+            }
+}
+
 int main() {
+    duoTests();
+    cutTests();
+    weekTests();
+    oddTests();
+    giftTests();
+    habitTests();
     windowTests(), likeYouTests(), missionTests(), critterTests(), beatTests();
     musicTests();
     homeTests();
     smoothTests();
-    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), danceTests(), danceRoomTests(), faceTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), lifeTests(), wordTests(), lookTests();
+    memoryTests(), moodTests(), awayTests(), bedTests(), napTests(), talkTests(), danceTests(), danceRoomTests(), faceTests(), putTests(), blanketTests(), physicsTests(), snackTests(), friendshipTests(), worldTests(), chosenTests(), lifeTests(), wordTests(), lookTests();
     if (failures) std::printf("%d échec(s)\n", failures);
     else std::printf("moteur : tout va bien\n");
     return failures ? 1 : 0;
