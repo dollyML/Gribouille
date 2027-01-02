@@ -106,7 +106,8 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
       file_(file),
       badge_(badgeOf(manifest.id)),
       guest_(guest),
-      visitor_(visitor) {
+      visitor_(visitor),
+      basket_([this] { if (!dragging_) speak(say(L"Donne, je le garde !", L"Give it to me, I’ll keep it!"), kTalkMs, true); }, [this](std::vector<std::wstring> paths) { if (!dragging_) given(std::move(paths)); }) {
     settings_.refreshAutostart();
     questions_ = shared::danceQuestions();
     askedDance_ = questions_ >= kDanceQuestions;
@@ -128,6 +129,7 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
     brain_.update(world());
     render();
     ShowWindow(window_, hidden_ ? SW_HIDE : SW_SHOWNOACTIVATE);
+    if (!guest_) RegisterDragDrop(window_, &basket_);
     tick();
 
     if (guest_) welcome();
@@ -139,7 +141,7 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
 
 Pet::~Pet() {
     remember(true);
-    if (window_) DestroyWindow(window_);
+    if (window_) RevokeDragDrop(window_), DestroyWindow(window_);
 }
 
 void Pet::greet(const std::string& id) {
@@ -231,7 +233,7 @@ void Pet::lookAtDesktop() {
     findSeat();
     followWeather();
 
-    const bool hide = fullScreenAppRunning(desktop_.screen);
+    const bool hide = fullScreenAppRunning(desktop_.screen) && !bedtime_.warning();  // avant d'éteindre, il prévient même devant un film
     if (hide != hidden_) {
         hidden_ = hide;
         if (hide) bubble_.hide(), speaker_.stop(), heard_ = {};
@@ -404,6 +406,10 @@ int Pet::tick() {
     const std::int64_t time = now();
     if (time >= nextLook_) lookAtDesktop();
     if (time >= nextSave_) remember();
+    watchOver();
+    if (auto answer = helper_.poll()) answer_ = std::move(answer);
+    // Il ne remplace pas une page qu'on est en train de lire, et attend la fin d'un film.
+    if (answer_ && !hidden_ && !held_ && (!bubble_.visible() || bubble_.speaking())) hear(*std::exchange(answer_, std::nullopt));
     if (bubbleUntil_ && time >= bubbleUntil_) {
         bubbleUntil_ = 0;
         bubble_.hide();
@@ -434,7 +440,8 @@ int Pet::tick() {
                 std::wstring name = text::widen(manifest_.french ? won.fr : won.en);
                 if (!name.ends_with(L'!')) name += say(L" !", L"!");
                 speak(say(L"Surprise débloquée :\n", L"Surprise unlocked:\n") + name, 2 * kTalkMs, true);
-            } else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
+            } else if (said == grib::Say::Busy) offerScan();
+            else speak(text::widen(grib::words(said, manifest_.french, turn_++)), kTalkMs);
         }
         if (brain_.memory().stars != stars_) stars_ = brain_.memory().stars, remember();
         if (!hidden_) render();
@@ -447,6 +454,7 @@ int Pet::tick() {
         pace = calm && !held_ && !bubble_.moving() && time > ridingUntil_ ? 31 : 14;
     }
     if (bubble_.moving()) bubble_.animate(), pace = std::min(pace, 14);
+    if (tidy_.moving()) tidy_.step(), pace = std::min(pace, 14);
     return pace;
 }
 
@@ -550,8 +558,12 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
                 ReleaseCapture();
             }
             return 0;
+        case WM_TIMER:
+            if (dragging_) tick();  // pendant qu'on emporte un fichier, Windows garde la main : il continue de vivre
+            return 0;
         case WM_RBUTTONUP:
-            openMenu();
+            now() < offerUntil_ ? openScan() : openMenu();
+            offerUntil_ = 0;
             return 0;
         case WM_DISPLAYCHANGE:
         case WM_SETTINGCHANGE:

@@ -18,19 +18,22 @@ bool boxOf(HWND window, core::Box& box);
 HWND behind(HWND before);
 
 DWORD frontProcess();
+DWORD behindWindow(HWND window);  // le vrai programme d'une fenêtre
+bool cloaked(HWND window);        // une application endormie, ou sur un autre bureau
 std::string pathOf(DWORD process);  // l'adresse du programme, vide si Windows refuse de la donner
 // Une application d'appels, ou une page web qui en fait partie.
 bool callsFrom(DWORD process);
 bool sameFamily(DWORD one, DWORD other);
 
-// Le processeur est au maximum depuis un bon moment.
+// Le processeur est au maximum depuis un bon moment, ou la mémoire est pleine.
 class Load {
 public:
     bool heavy();  // à demander environ deux fois par seconde
+    void told();   // on l'a dit : une mémoire toujours pleine ne se répète pas avant trois heures
 
 private:
     unsigned long long idle_ = 0, total_ = 0;
-    ULONGLONG calm_ = 0;
+    ULONGLONG calm_ = 0, roomy_ = 0, quiet_ = 0;
 };
 
 }  // namespace senses

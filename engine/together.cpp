@@ -216,7 +216,7 @@ void Brain::leftAlone(bool playing) {
     nextDuo_ = now_ + between(60, 140);
     if (playing) now({{Act::Gasp, 0.5f}, {Act::Look, 3.2f, 0, Say::MateGone}});
     else now({{Act::Look, 3.2f}});
-    goHome();
+    goHome(1);
 }
 
 void Brain::finishDuo() {
@@ -248,7 +248,7 @@ void Brain::finishDuo() {
         climbNear(Say::None);
     } else if (done == Duo::Sleep) then({Act::Stretch, 2.4f});
     else then({Act::Sit, between(1, 2.5f)});
-    if (plan_.empty() || done != Duo::Boost) goHome();
+    if (plan_.empty() || done != Duo::Boost) goHome(1);  // à deux, ils s'étaient un peu poussés
     next();
 }
 

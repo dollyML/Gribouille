@@ -255,6 +255,13 @@ void inHands(Pen& pen, const Pose& pose, Pt r, Pt l, Pt shoulder, bool front) {
                 pen.line({{0, -98}, {0, -104}}, kInk, 3);
             });
             break;
+        case Hold::Loupe:
+            if (front) pen.at(r.x, r.y, 0.5f, size * 1.25f, size * 1.25f, [&] {
+                pen.line({{0, 6}, {0, -8}}, kInk, 7), pen.line({{0, 5}, {0, -8}}, kWood, 3.6f);
+                pen.draw(circle(0, -19, 11), {rgb(0xd6f1ff, 0.55f), kInk, 5.4f}), pen.draw(circle(0, -19, 11), line(kGold, 2.2f));
+                pen.line({{-5.5f, -20}, {-2, -25}}, kPaper, 2.2f);
+            });
+            break;
         case Hold::Parcel:
             // La boîte qu'il déballe : le couvercle saute, et ce qu'il y a dedans monte.
             if (!front) hold({mid.x, mid.y + 2}, 0, [&] {

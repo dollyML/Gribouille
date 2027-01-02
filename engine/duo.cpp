@@ -30,7 +30,7 @@ constexpr Pair kPairs[] = {
     {Family::Kind, 16, 60, {false, false}, 0, Say::Umbrella, 0.5f},      // Umbrella
     {Family::Kind, 9, 62, {false, false}, 0, Say::Comfort, 1},           // Console
     {Family::Kind, 11, 76, {false, false}, 1, Say::None, 0},             // Comb
-    {Family::Silly, 9, 64, {false, false}, 1, Say::Tickle, 0.3f},        // Tickle
+    {Family::Silly, 9, 64, {false, false}, 0, Say::Tickle, 0.3f},        // Tickle
     {Family::Silly, 11, 62, {false, false}, 1, Say::None, 0},            // Steal
     {Family::Silly, 14, 68, {false, false}, 1, Say::Sulking, 0.6f},      // Tiff
     {Family::Silly, 3.4f, 62, {true, true}, 0, Say::Boost, 0.2f},        // Boost

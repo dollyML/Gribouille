@@ -20,7 +20,7 @@ enum class Hold : std::uint8_t { Own, Nothing, Book, Pencil, Ball, Juggle, Mug, 
     Laptop, Popcorn, Gamepad, Phone, Wand, Flower, Blower,
     // Ceux de ses petites habitudes, dessinés dans props.cpp.
     Cell, Feed, Chat, Selfie, Console, File, Comb, Toothbrush, Mirror, Cloth, Cube, Knitting, Plane, Yoyo, Cards, Tissue, Gum, Noodles, Cocoa,
-    Stars, Can, Diary, Fly, Broom, Wish, Saucer, Egg, Parcel,
+    Stars, Can, Diary, Fly, Broom, Wish, Saucer, Egg, Parcel, Loupe,
     DuoBall, Sign, Chess, Clap, Whisper, Biscuit, BigUmbrella };  // à deux
 inline bool isProp(Hold hold) { return hold >= Hold::Cell; }
 inline bool isInstrument(Hold hold) { return hold >= Hold::Guitar && hold <= Hold::Trumpet; }

@@ -44,6 +44,7 @@ private:
     Canvas canvas_;
     std::wstring typed_;
     int hot_ = -1, pressed_ = -1;
+    POINT pressedAt_{};
     core::Spot spot_;
     int dpi_ = 96;
     bool shown_ = false, focus_ = false;

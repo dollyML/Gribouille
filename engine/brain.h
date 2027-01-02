@@ -25,6 +25,7 @@ enum class Snack : std::uint8_t { Cookie, Coffee, Apple, Melon, IceCream, Candy,
 enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music, Climb, Praise,
     Bubbles, Moonwalk, Magic, Spin, Float,      // les gestes de l'album
     Jig, Unwrap,                                // et ceux des cadeaux
+    Inspect, Tidy,                              // il sort sa loupe, ou sa baguette
     Study,
     PetLove, PetFeed, PetPlay, PetTrick };  // son animal
 enum class Mood : std::uint8_t { Fine, Happy, Sad, Angry, Shy };
@@ -228,7 +229,7 @@ private:
     Step study(Say say);
     Step imitate();
     float beatIn(float soon) const;  // le temps de la musique dans un instant : son corps suit ses gestes avec un peu de retard
-    void goHome();
+    void goHome(float slack = 30);
     bool climbNear(Say say);
     bool hop();
     bool outing();
@@ -311,6 +312,7 @@ private:
     Pose pose_, speed_ = still();
     float blend_ = 0, blendFor_ = 0.2f;  // début d'un geste : il y entre plus doucement
     float pace_ = 0;                     // vitesse de marche
+    float gliding_ = 0;                  // … et de sa glissade en arrière
     bool hop_ = false;
     Wear wear_;
 

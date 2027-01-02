@@ -43,6 +43,8 @@ constexpr Custom kCustoms[] = {
     {11, 11, true, {1, 1, 1, 1}, Say::Saucer, -1.6f},     // Saucer
     {13, 13, false, {1, 1, 1, 1}, Say::Egg, 7},           // Egg
     {7, 7, false, {6, 6, 6, 6}, Say::Surprise, 3},        // Surprise
+    {9, 9, false, {0, 0, 0, 0}, Say::None, 0},            // Inspect
+    {3.4f, 3.4f, false, {0, 0, 0, 0}, Say::None, 0},      // Conduct
 };
 static_assert(std::size(kCustoms) == kHabits);
 
@@ -372,6 +374,26 @@ void habitPose(Pose& p, Habit habit, float t, float life) {
             const float shake = pulse(t, 0.6f, 0.8f, 2, 2.2f), open = ease(t, 2.8f, 3.4f);
             take(Hold::Parcel), p.prop = open;
             p.hands[0] = {-14, 16 - std::fabs(wave(t, 14)) * 5 * shake + 6 * open}, p.hands[1] = {14 + 4 * open, 16 - std::fabs(wave(t, 14)) * 5 * shake + 6 * open}, p.tilt = 0.14f * shake, p.lookY = 0.6f - open, p.mouth = open > 0.3f ? Mouth::Happy : Mouth::Oh, p.joy = pulse(t, 4, 4.3f, 6, 6.4f), p.fx[FxSparkle] = open * on, p.fx[FxHearts] = pulse(t, 4, 4.5f, 6, 6.5f);
+            break;
+        }
+        case Habit::Inspect: {
+            // Sa loupe passe de gauche à droite, puis devant son œil : il a trouvé.
+            const float sweep = wave(t, 2.1f), close = pulse(t, 4.6f, 5, 6.6f, 7), found = ease(t, 7, 7.3f);
+            take(Hold::Loupe);
+            p.hands[1] = between({20 + sweep * 9, 6 - std::fabs(wave(t, 4.2f)) * 2}, {15, -13}, close), p.hands[0] = {-16, 20};
+            p.turn = 0.25f + 0.3f * sweep * (1 - close), p.lookX = 0.8f * (1 - close), p.lookY = 0.7f * (1 - close), p.headY = 2 * (1 - close), p.lean = 0.05f + 0.04f * sweep;
+            p.brow = 0.25f * (1 - found), p.mouth = found > 0.5f ? Mouth::Happy : Mouth::Flat, p.fx[FxQuestion] = pulse(t, 1, 1.4f, 3.6f, 4) * on;
+            dangle(p, t, 0.5f);
+            break;
+        }
+        case Habit::Conduct: {
+            // Un grand geste de baguette, comme un chef d'orchestre, et les fenêtres obéissent.
+            const float sweep = ease(t, 0.15f, 1.1f), proud = ease(t, 1.5f, 1.9f);
+            take(Hold::Wand);
+            p.hands[1] = {28 - 46 * sweep * (1 - proud) - 4 * proud, -8 - 26 * std::sin(sweep * kPi) - 14 * proud}, p.hands[0] = {-22, 14 - 20 * std::sin(sweep * kPi)};
+            p.lean = 0.07f * (1 - 2 * sweep) * (1 - proud), p.turn = (0.5f - sweep) * (1 - proud), p.lookX = (0.8f - 1.6f * sweep) * (1 - proud), p.lookY = -0.5f * (1 - proud);
+            p.mouth = proud > 0.4f ? Mouth::Happy : Mouth::Oh, p.joy = proud, p.fx[FxSparkle] = pulse(t, 0.2f, 0.5f, 2, 2.6f) * on;
+            dangle(p, t, 0.5f);
             break;
         }
         default: break;

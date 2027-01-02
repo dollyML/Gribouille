@@ -136,6 +136,13 @@ LRESULT Bubble::handle(UINT message, WPARAM w, LPARAM l) {
         case WM_MOUSEMOVE: {
             TRACKMOUSEEVENT track{sizeof track, TME_LEAVE, window_, 0};
             TrackMouseEvent(&track);
+            if (pressed_ >= 0 && w & MK_LBUTTON && (std::abs(point.x - pressedAt_.x) > GetSystemMetrics(SM_CXDRAG) || std::abs(point.y - pressedAt_.y) > GetSystemMetrics(SM_CYDRAG))) {
+                if (const auto drag = layout_.item(pressed_).drag) {  // une copie : la page peut changer pendant le trajet
+                    pressed_ = -1;
+                    drag();
+                    return 0;
+                }
+            }
             const int index = layout_.at(point, spot_.side);
             SetCursor(LoadCursorW(nullptr, index >= 0 ? IDC_HAND : IDC_ARROW));
             light(index);
@@ -147,7 +154,7 @@ LRESULT Bubble::handle(UINT message, WPARAM w, LPARAM l) {
             light(-1);
             return 0;
         case WM_LBUTTONDOWN:
-            pressed_ = layout_.at(point, spot_.side);
+            pressed_ = layout_.at(point, spot_.side), pressedAt_ = point;
             return 0;
         case WM_LBUTTONUP: {
             const int index = layout_.at(point, spot_.side);

@@ -12,6 +12,7 @@
 
 #include "atelier.h"
 #include "file.h"
+#include "helper.h"
 #include "parcel.h"
 #include "pet.h"
 #include "settings.h"
@@ -103,13 +104,13 @@ int live(HINSTANCE instance, core::Bytes bytes, const std::wstring& file, const 
         Pet::greet(manifest->id);
         return 0;
     }
-    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
+    if (FAILED(OleInitialize(nullptr))) return 1;  // pour lui donner des fichiers à la souris
     if (!guest) Pet::sendGuestsAway();
     {
         Pet pet(instance, *manifest, *payload, file, command, guest, visitor);
         keepAlive(pet);
     }
-    CoUninitialize();
+    OleUninitialize();
     if (single) CloseHandle(single);
     return 0;
 }
@@ -180,16 +181,19 @@ int welcome(HINSTANCE instance, const Paths& me) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    int count = 0;
+    PWSTR* const given = CommandLineToArgvW(GetCommandLineW(), &count);
+    const std::vector<std::wstring> arguments(given ? given + std::min(count, 1) : given, given ? given + count : given);
+    LocalFree(given);
+    if (const auto done = Helper::serve(arguments)) return *done;
+
     const Paths me = whereAmI();
     {
         const FileView self(me.exe);
         if (core::Payload::parse(self.bytes())) return live(instance, self.bytes(), {}, quoted(me.exe), false);
     }
 
-    int count = 0;
-    PWSTR* const arguments = CommandLineToArgvW(GetCommandLineW(), &count);
-    const std::wstring file = arguments && count > 1 ? arguments[1] : L"", which = arguments && count > 2 ? arguments[2] : L"";
-    LocalFree(arguments);
+    const std::wstring file = !arguments.empty() ? arguments[0] : L"", which = arguments.size() > 1 ? arguments[1] : L"";
     if (file == atelier::kCommand) return atelier::run(instance, text::narrow(which));
     if (!file.empty()) return openFile(instance, me, file);
 

@@ -15,7 +15,8 @@ jobs:
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends g++-mingw-w64-x86-64-posix
           cmake -S companion -B build/win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake && cmake --build build/win -j4
-          mkdir -p pret && python3 essai/sons.py pret
+          cmake --build build/win -j4 --target panier
+          mkdir -p pret && python3 essai/sons.py pret && cp build/win/gribouille.exe build/win/panier.exe pret/
           LOOK='skin=f3c9a5;eyes=big,7a4dff;brows=thick,3f3566;hair=spiky,3f3566;hat=band,e5243b;top=wrap,3d4a6b,e5243b;bottom=joggers,2f3a56;shoes=sandals,35303d;neck=scarf,e5243b;back=sword'
           python3 essai/kiro.py pret/Kiro.exe Kiro test-kiro lively "$LOOK" build/win/gribouille.exe
           python3 essai/kiro.py pret/Bambou.exe Bambou test-bambou gentle 'body=panda,35303d,ffffff;skin=35303d;neck=scarf,8fdca6' build/win/gribouille.exe
@@ -152,8 +153,8 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: "${{ github.token }}"
-      LU: "53228466492"
-      TRAVAIL: "164836988319"
+      LU: "53259740212"
+      TRAVAIL: "164936723917"
     steps:
       - uses: actions/checkout@v7
       - run: |
@@ -167,6 +168,27 @@ jobs:
           ls -la out paquet
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-5
+
+  # Ses pages de fichiers, et les outils de tous les jours.
+  aider:
+    needs: fabriquer
+    if: contains(github.event.head_commit.message, 'aider')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: pret, path: build }
+      - uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+      - shell: pwsh
+        continue-on-error: true
+        run: |
+          try { essai/fichiers.ps1 } catch { "ARRÊT $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
+          Get-Process Kiro,panier -ErrorAction Ignore | Stop-Process -Force
+      - shell: bash
+        run: |
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-6
 
   # Seulement l'atelier, avec le paquet déjà fabriqué.
   sonder:

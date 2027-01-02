@@ -1152,7 +1152,7 @@ static void habitTests() {
         life.each = [&] { shown = shown || isProp(life.brain.pose().hold); };
         life.pass(customOf(habit).least + 1);
         CHECK(life.brain.habit() != habit);
-        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff;
+        const bool bare = habit == Habit::PushUps || habit == Habit::Yoga || habit == Habit::Cartwheel || habit == Habit::Laces || habit == Habit::Hiccups || habit == Habit::NodOff || habit == Habit::Conduct;  // sa baguette vient de ses tours de magie
         CHECK(shown != bare);
         life.pass(3);
         CHECK(life.brain.act() == Act::Sit || life.brain.act() == Act::Walk || life.brain.act() == Act::Happy || life.brain.height() == 0);
@@ -1178,6 +1178,12 @@ static void habitTests() {
             }
         }
     }
+    // Il sort sa loupe quand on lui demande, même fâché, et reprend sa place ; jamais de lui-même (voir la semaine plus bas).
+    Life clue;
+    clue.brain.ask(Ask::Scold), clue.brain.ask(Ask::Inspect), clue.pass(1);
+    CHECK(clue.brain.habit() == Habit::Inspect && clue.brain.pose().hold == Hold::Loupe);
+    clue.pass(12);
+    CHECK(clue.brain.habit() != Habit::Inspect && std::fabs(clue.brain.x() - clue.world.home) < 1);
     // Huit manies chacun, et deux compagnons n'ont pas les mêmes.
     std::set<std::string> characters;
     for (std::uint32_t seed = 1; seed <= 40; ++seed) {
@@ -1273,6 +1279,20 @@ static void duoTests() {
     CHECK(alone.said.count(Say::MateBusy) && !alone.brain.mate());
 
     // Chaque famille, à la demande.
+    // Chaque bouton fait quelque chose dès le premier jour, même sans fenêtre, sans musique et sans concert.
+    for (int family = 0; family < int(Family::Count); ++family)
+        for (int seed = 0; seed < 6; ++seed) {
+            Couple couple({}, {}, 70 + seed);
+            couple.one.world.concerts = couple.two.world.concerts = seed % 2;
+            couple.one.brain.invite(Family(family));
+            for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+            CHECK(couple.one.brain.duo() && pairOf(*couple.one.brain.duo()).family == Family(family));
+            // Puis chacun reprend exactement sa place, pas à peu près.
+            while (couple.one.brain.mate()) couple.step(0.04f);
+            bool back[2] = {};
+            for (int i = 0; i < 400; ++i) couple.step(0.04f), back[0] |= std::fabs(couple.one.brain.x() - couple.one.world.home) < 2, back[1] |= std::fabs(couple.two.brain.x() - couple.two.world.home) < 2;
+            CHECK(back[0] && back[1]);
+        }
     for (int family = 0; family <= int(Family::Count); ++family) {
         Couple couple(friends(2222, 50), friends(1111, 50), 7 + family);
         if (family == int(Family::Count)) couple.one.brain.invite();
