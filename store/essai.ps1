@@ -343,7 +343,9 @@ Check "quand on s'absente, il part se promener" { [Win]::FromHome((Pet 'Kiro')) 
 Check 'quand on revient, il reprend sa place' { [Win]::Nudge(); [Win]::FromHome((Pet 'Kiro')) -lt 5 } 20
 
 # Une application bien lourde : sa loupe la met en tête de liste, et il la ferme comme avec sa croix.
-Start-Process "$store/panier.exe" "`"$env:TEMP/rien.txt`" `"$env:TEMP/recu.txt`" 600"
+# Il ne parle pas de ce qui est rangé avec lui : elle vit donc dans un autre dossier.
+$heavy = "$env:TEMP/lourde"; New-Item $heavy -ItemType Directory -Force | Out-Null; Copy-Item "$store/panier.exe" $heavy
+Start-Process "$heavy/panier.exe" "`"$env:TEMP/rien.txt`" `"$env:TEMP/recu.txt`" 600"
 Start-Sleep 3; Menu 'Kiro'; Press @help; Press @scan; Start-Sleep 1; Shot '16-scan'
 Press @first; Start-Sleep 1; Shot '16-application'
 Press @closes; Start-Sleep 1; Shot '16-fermee'
