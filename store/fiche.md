@@ -18,7 +18,7 @@
 
 ## Pourquoi `runFullTrust` (Submission options, en anglais, 500 caractères au plus)
 
-> Win32 desktop companion: a transparent always-on-top window that walks on the taskbar and climbs on windows. It reads window positions (never titles), the front program, idle time, battery, CPU and memory use. On request it arranges or closes windows, sorts or finds the user's files, mutes the mic, picks a screen color, or locks the keyboard for 30 s. With consent it follows the beat of PC sound. Nothing is recorded or sent. The UWP sandbox has no such features. Not elevated.
+> Win32 desktop companion: a transparent always-on-top window that walks on the taskbar and climbs on windows. It reads window positions (never titles), the front program, idle time, battery, CPU and memory use. On request it arranges or closes windows, sorts or finds the user's files, mutes the mic, picks a screen color, or locks the keyboard for 30 s. With consent it follows the beat of PC sound. Sound is never recorded, nothing is sent. The UWP sandbox has no such features. Not elevated.
 
 ## Notes for certification (en anglais)
 
@@ -50,7 +50,7 @@
 >
 > Il ne fait aucun bruit, sauf si tu coches « Avec le son » pour entendre ses instruments. Il se cache pendant tes films et tes jeux en plein écran. Pour lui dire au revoir, clique dessus avec le bouton droit de la souris.
 >
-> Ce qu'il remarque (où sont tes fenêtres, quelle application est devant, le rythme de ta musique, un appel qui sonne) et ce que tu lui demandes de chercher reste sur ton ordinateur. Rien n'est enregistré ni envoyé, et tu peux tout éteindre dans ses réglages.
+> Ce qu'il remarque (où sont tes fenêtres, quelle application est devant, le rythme de ta musique, un appel qui sonne) et ce que tu lui demandes de chercher reste sur ton ordinateur. Rien n'est envoyé, et tu peux tout éteindre dans ses réglages.
 >
 > C'est gratuit, sans compte et sans publicité. Ta photo ne quitte jamais ton appareil. Tous les personnages sont inventés pour Gribouille.
 
@@ -107,7 +107,7 @@
 >
 > It makes no sound, unless you tick "With sound" to hear its instruments. It hides during your full-screen movies and games. To say goodbye, right-click it.
 >
-> What it notices (where your windows are, which app is in front, the beat of your music, a call that rings) and what you ask it to find stays on your computer. Nothing is recorded or sent, and you can switch it all off in its settings.
+> What it notices (where your windows are, which app is in front, the beat of your music, a call that rings) and what you ask it to find stays on your computer. Nothing is sent, and you can switch it all off in its settings.
 >
 > It is free, with no account and no ads. Your photo never leaves your device. All the characters were made up for Gribouille.
 
