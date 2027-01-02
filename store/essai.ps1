@@ -107,7 +107,7 @@ function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Millis
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
 $outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 437; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
-$help = 208, 262; $scan = 149, 204; $awake = 208, 144; $tidy = 149, 84; $pair = 54, 122; $undo = 149, 84; $hour = 54, 84; $stop = 149, 84; $closes = 73, 44
+$help = 208, 262; $scan = 149, 280; $awake = 208, 220; $tidy = 77, 138; $files = 208, 138; $tools = 208, 78; $sort = 149, 125; $go = 149, 84; $back = 73, 44; $pair = 54, 122; $undo = 149, 84; $hour = 54, 84; $stop = 149, 84; $closes = 73, 44
 $mate = 120, 284; $together = 147, 262; $stay = 120, 183
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
@@ -283,6 +283,15 @@ Check 'au départ, il laisse dormir l''ordinateur' { -not (Awake) } 1
 Menu 'Kiro'; Press @help; Press @awake; Press @hour; Check '« Rester éveillé » le garde éveillé' { Awake } 5
 Menu 'Kiro'; Press @help; Press @awake; Press @stop; Check '« Arrêter » le laisse dormir de nouveau' { -not (Awake) } 5
 [Win]::Escape((Bubble)); Start-Sleep 1
+# Il range les téléchargements, avec son aide, puis remet tout.
+$loads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+Set-Content "$loads/devoir été.pdf" 'un devoir'; Set-Content "$loads/chanson.mp3" 'une chanson'
+Menu 'Kiro'; Press @help; Press @files; Shot '12-fichiers'; Press @sort; Shot '12-avant-de-ranger'; Press @go
+Check 'il range les téléchargements par genre' { (Test-Path "$loads/Documents/devoir été.pdf") -and (Test-Path "$loads/Musique/chanson.mp3") -and -not (Test-Path "$loads/chanson.mp3") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
+Start-Sleep 1; Shot '12-range'; Press @back
+Check '« Comme avant » remet tout, et enlève ses dossiers' { (Test-Path "$loads/devoir été.pdf") -and (Test-Path "$loads/chanson.mp3") -and -not (Test-Path "$loads/Musique") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
+Check 'son aide s''en va dès qu''elle a fini' { @(Get-Process Kiro).Count -eq 1 } 5
+Remove-Item "$loads/devoir été.pdf", "$loads/chanson.mp3" -ErrorAction Ignore; Start-Sleep 6
 # On écrivait : son menu refermé, le clavier revient à notre texte, sans recliquer dedans.
 [Win]::TouchUp($note, 300, 200); Start-Sleep 1; $open = Hug
 $who = { "(pendant : $open, après : $([Win]::Front()))" }
@@ -350,7 +359,10 @@ function Leaf($times) {
 Leaf 5; $light = Weight; Leaf 40; $after = Weight
 $weights = "$($light.Memory) puis $($after.Memory) Mo, $($light.Kept) puis $($after.Kept) objets"
 Write-Host "::notice title=Poids::$weights"
-Check "quarante menus plus tard, il est toujours aussi léger ($weights)" { $after.Memory - $light.Memory -lt 8 -and $after.Kept - $light.Kept -lt 12 -and $after.Memory -lt 120 } 1
+Check "quarante menus plus tard, il est toujours aussi léger ($weights)" { $after.Memory - $light.Memory -lt 8 -and $after.Kept - $light.Kept -lt 12 -and $after.Memory -le 15 } 1
+# Et il reste léger quand une page est ouverte.
+Menu 'Kiro'; Press @help; Press @tools; Start-Sleep 1; Shot '17-outils'; $open = Weight
+Check "une page ouverte, il reste léger ($($open.Memory) Mo)" { $open.Memory -le 15 } 1
 Stop-All
 Remove-Item $registry -Recurse -ErrorAction Ignore
 exit $script:failures

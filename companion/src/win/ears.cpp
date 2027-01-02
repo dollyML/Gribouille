@@ -153,6 +153,7 @@ void sessions(IMMDeviceEnumerator& devices, EDataFlow flow, Each&& each, bool qu
 // Le volume de chaque programme, comme dans le mélangeur de Windows, qui s'en souvient d'un jour à l'autre :
 // ce qu'il baisse est donc noté d'abord, pour être remonté même si l'ordinateur s'éteint au milieu.
 constexpr float kHushed = 0.35f;
+constexpr std::size_t kMostMissing = 8000;  // en lettres : une application jamais revenue finit par s'oublier
 
 std::wstring nameOf(IAudioSessionControl& control) {
     Com<IAudioSessionControl2> more;
@@ -164,7 +165,7 @@ std::wstring nameOf(IAudioSessionControl& control) {
 }
 
 void lower(IMMDeviceEnumerator& devices, const std::vector<DWORD>& callers) {
-    std::wstring list;
+    std::wstring list = shared::lowered();  // une application partie pendant l'appel d'avant y attend encore
     std::vector<std::pair<std::wstring, float>> chosen;
     const auto visit = [&](auto&& act) {
         sessions(devices, eRender, [&](IAudioSessionControl& control, DWORD process) {
@@ -177,7 +178,7 @@ void lower(IMMDeviceEnumerator& devices, const std::vector<DWORD>& callers) {
     visit([&](IAudioSessionControl& control, Meter& meter, ISimpleAudioVolume& volume) {
         float peak = 0, level = 0;
         const std::wstring name = nameOf(control);
-        if (name.empty() || FAILED(meter.GetPeakValue(&peak)) || peak < kSilence || FAILED(volume.GetMasterVolume(&level)) || level < 0.05f) return;
+        if (name.empty() || list.find(L"\t" + name + L"\n") != std::wstring::npos || FAILED(meter.GetPeakValue(&peak)) || peak < kSilence || FAILED(volume.GetMasterVolume(&level)) || level < 0.05f) return;
         chosen.push_back({name, level});
         list += std::to_wstring(int(level * 1000 + 0.5f)) + L"\t" + name + L"\n";
     });
@@ -190,22 +191,31 @@ void lower(IMMDeviceEnumerator& devices, const std::vector<DWORD>& callers) {
     });
 }
 
-// Chacun retrouve son volume, sauf si on y a touché entre-temps.
-void raise(IMMDeviceEnumerator& devices) {
+// Chacun retrouve son volume, sauf si on y a touché entre-temps. Une application fermée pendant l'appel le retrouvera
+// à son retour. Vrai s'il en manque encore.
+bool raise(IMMDeviceEnumerator& devices) {
     const std::wstring list = shared::lowered();
-    if (list.empty()) return;
+    if (list.empty()) return false;
+    std::vector<std::wstring> back;
     sessions(devices, eRender, [&](IAudioSessionControl& control, DWORD) {
         const std::wstring name = nameOf(control);
         const std::size_t at = name.empty() ? std::wstring::npos : list.find(L"\t" + name + L"\n");
         if (at == std::wstring::npos) return;
         const std::size_t from = at ? list.rfind(L'\n', at - 1) : std::wstring::npos;
+        back.push_back(name);
         const float before = float(_wtoi(list.c_str() + (from == std::wstring::npos ? 0 : from + 1))) / 1000;
         Com<ISimpleAudioVolume> volume;
         float level = 0;
         if (FAILED(control.QueryInterface(__uuidof(ISimpleAudioVolume), reinterpret_cast<void**>(&volume))) || FAILED(volume->GetMasterVolume(&level)) || std::fabs(level - before * kHushed) > 0.02f) return;
         volume->SetMasterVolume(before, nullptr);
     }, true);
-    shared::setLowered({});
+    std::wstring missing;
+    for (std::size_t from = 0, end; (end = list.find(L'\n', from)) != std::wstring::npos && missing.size() < kMostMissing; from = end + 1) {
+        const std::wstring line = list.substr(from, end - from);
+        if (std::find(back.begin(), back.end(), line.substr(std::min(line.size(), line.find(L'\t') + 1))) == back.end()) missing += line + L"\n";
+    }
+    if (missing != list) shared::setLowered(missing);
+    return !missing.empty();
 }
 
 }  // namespace
@@ -244,9 +254,8 @@ void Ears::run() {
         core::Bell bell;
         std::unique_ptr<Loopback> loopback;
         std::wstring output;  // la sortie écoutée
-        bool hushed = false;
-        if (wantHush_ && devices.p) raise(*devices.p);  // resté d'une fois d'avant
-        ULONGLONG nextCheck = 0, nextCalls = 0, lastSound = 0, soundSince = 0;
+        bool hushed = false, missing = wantHush_ && devices.p && raise(*devices.p);  // resté d'une fois d'avant
+        ULONGLONG nextRaise = 0, nextCheck = 0, nextCalls = 0, lastSound = 0, soundSince = 0;
         while (!quit_ && devices.p) {
             const ULONGLONG time = GetTickCount64();
             if (time >= nextCheck) {
@@ -301,7 +310,13 @@ void Ears::run() {
                 });
                 bell.hear(double(time) / 1000, loud, talking);
                 talking_ = talking, ringing_ = bell.ringing();
-                if (const bool want = talking && wantHush_; want != hushed) hushed = want, want ? lower(*devices.p, callers) : raise(*devices.p);
+                if (const bool want = talking && wantHush_; want != hushed) {
+                    hushed = want;
+                    if (want) lower(*devices.p, callers);
+                    else missing = raise(*devices.p);
+                } else if (missing && !hushed && time >= nextRaise) {
+                    nextRaise = time + 5000, missing = raise(*devices.p);
+                }
             }
             Sleep(loopback ? kListenMs : kCheckMs);
         }

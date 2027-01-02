@@ -148,6 +148,7 @@ private:
     void openKeyboard();
     void followCleaning();
     void countDay(DWORD front, int seconds);
+    void keepDays();
     void openDay(int date);
     void openBattery();
     void openSenses();

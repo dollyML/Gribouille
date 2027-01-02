@@ -28,7 +28,7 @@ sleep 5; menu; shot 3-menu
 press 860 212; shot 4-poche
 drag 860 408 150 380 5-rendre; shot 6-rendu
 check "on le reprend en le glissant ailleurs, et sa poche se vide" 'grep -q "rapport.pdf" "$prefix/drive_c/recu.txt" && [ ! -s "$bag" ] && [ -f "$loads/rapport.pdf" ]'
-files() { sleep "${1:-0.5}"; menu; press 919 232; press 919 395; sleep 0.3; }
+files() { sleep "${1:-0.5}"; menu; press 919 232; press 919 360; sleep 0.3; }
 before=$(list)
 files 3; shot 7-fichiers; press 860 368; shot 8-avant-de-ranger; press 860 409; sleep 3; shot 9-range
 check "ranger met chaque téléchargement dans son dossier, sans toucher à ce qui n'est pas fini" '[ -f "$loads/Documents/rapport.pdf" ] && [ -f "$loads/Images/vacances.jpg" ] && [ -f "$loads/Installateurs/Setup.exe" ] && [ -f "$loads/en cours.crdownload" ] && [ -f "$loads/cours/gros copie.zip" ]'

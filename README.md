@@ -19,6 +19,9 @@ On choisit un personnage, sa propre photo, ou on compose son avatar dans l'ateli
 
 - **Il danse sur la musique de l'ordinateur.** Il demande d'abord la permission, puis trouve le rythme tout seul, quel que soit le lecteur. Son instrument suit aussi.
 - **Il fait comme nous.** On code, il code ; on dessine, il dessine ; on joue, il sort sa manette. Quand un appel arrive, il avertit, puis il se tait.
+- **Il rend service, quand on le demande.** « Ton PC » trouve ce qui ralentit l'ordinateur et ferme poliment l'application choisie, programme la mise en veille, empêche l'ordinateur de s'endormir, coupe le micro, et range les fenêtres côte à côte en les faisant glisser.
+- **Il garde nos fichiers.** On glisse un fichier sur lui, il le met dans sa poche, et on le reprend ailleurs. Il lit le texte d'une image ou en fait une copie plus légère, range les téléchargements (et sait tout remettre), retrouve les plus gros fichiers et les doublons.
+- **Il a des outils.** Une pipette pour les couleurs, un clavier bloqué trente secondes pour le nettoyer, le temps passé par application si on l'allume, la santé de la batterie.
 - **Il étudie avec nous** pendant 15, 25 ou 50 minutes, et félicite à la fin.
 - **Il a des missions.** Trois par jour, une étoile chacune, et un album de 24 surprises à ouvrir : des tenues, des tours, des animaux.
 - **Il adopte un animal.** Il y en a douze, du chat au dragon. Chacun grandit, a son jeu et ses tours, et porte des milliers de looks.
@@ -48,6 +51,8 @@ Il n'y a pas de serveur. Le `.exe` est fabriqué dans le navigateur, et la photo
 
 Le même programme est aussi une application pour le Microsoft Store, qui la signe gratuitement. Dans ce cas, tout se passe dans l'application : elle montre les pages de l'atelier dans sa fenêtre, avec WebView2, et elles lui parlent par messages (`web/src/app.ts`, `companion/src/win/atelier.cpp`). Changer un compagnon déjà assis garde son amitié, ses étoiles et ses animaux. Le site devient alors [une vitrine](https://dollyml.github.io/Gribouille/?apercu), et tout est expliqué dans [`store/`](store/README.md).
 
+Les gros travaux (lire une image, comparer des milliers de fichiers) se font dans un second programme, lancé avec une mémoire limitée et une priorité basse, et qui disparaît dès qu'il a répondu (`companion/src/win/helper.cpp`). Le compagnon, lui, reste sous les 15 Mo.
+
 Le cerveau (`engine/brain.cpp`) ne dépend pas de Windows : l'heure, la souris, les fenêtres, la musique, la batterie et la météo lui sont données de l'extérieur, donc les tests simulent des journées entières instantanément.
 
 ### Ce qu'il remarque, et comment
@@ -57,7 +62,7 @@ Le cerveau (`engine/brain.cpp`) ne dépend pas de Windows : l'heure, la souris, 
 | Les fenêtres | Leur position et leur ordre, pour calculer les bords visibles où s'asseoir (`core/senses.cpp`) | Il ne lit ni leur titre ni leur contenu |
 | La musique | Cent fois par seconde, le son de l'ordinateur devient un seul nombre, « est-ce que ça tape ? ». L'écart qui se répète le plus donne le tempo (`engine/beat.cpp`) | Il n'enregistre rien et n'ouvre jamais le micro |
 | L'application de devant | Le nom du programme, comparé à une liste | Il ne regarde pas ce qu'on y fait |
-| Les appels | Une application d'appels qui fait du bruit, puis le programme qui se sert du micro (`win/ears.cpp`) | Il ne sait ni qui appelle ni ce qui se dit |
+| Les appels | Une application d'appels qui fait du bruit, puis le programme qui se sert du micro (`win/ears.cpp`). Pendant l'appel, il baisse le son des autres | Il ne sait ni qui appelle ni ce qui se dit |
 
 Chacun s'éteint dans « Plus », « Réglages », « Ce qu'il remarque ». Rien n'est gardé ni envoyé.
 
@@ -88,7 +93,7 @@ cmake -S companion -B build/tests && cmake --build build/tests && ctest --test-d
 cd web && npm test && npm run build && npm run e2e
 ```
 
-`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus ; `smoke_app.sh`, `smoke_outfits.sh`, `smoke_duo.sh` et `smoke_gift.sh` font de même avec l’application, ses fichiers, sa garde-robe, deux compagnons qui jouent ensemble et un cadeau à déballer. À chaque pull request, GitHub installe aussi le paquet du Store sur un vrai Windows, avec une carte son virtuelle, et s'en sert : atelier, garde-robe, menus, deux compagnons ensemble, cadeau, fenêtre où grimper, musique, météo, promenade (`store/essai.ps1`).
+`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus ; `smoke_app.sh`, `smoke_outfits.sh`, `smoke_duo.sh`, `smoke_gift.sh`, `smoke_help.sh`, `smoke_files.sh` et `smoke_tools.sh` font de même avec l’application, ses fichiers, sa garde-robe, deux compagnons qui jouent ensemble, un cadeau à déballer, et ses services. À chaque pull request, GitHub installe aussi le paquet du Store sur un vrai Windows, avec une carte son virtuelle, et s'en sert : atelier, garde-robe, menus, deux compagnons ensemble, cadeau, fenêtres à ranger, téléchargements, fenêtre où grimper, musique, météo, promenade (`store/essai.ps1`).
 
 ## Limites connues
 

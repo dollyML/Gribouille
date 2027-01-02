@@ -143,7 +143,12 @@ void Pet::countDay(DWORD front, int seconds) {
     days_.add(today(), path, seconds);
     if (now() < nextDays_) return;
     nextDays_ = now() + 60000;
-    disk::note(L"journee.txt", days_.write());
+    keepDays();
+}
+
+// Effacée depuis la page d'un voisin, elle ne revient pas.
+void Pet::keepDays() {
+    if (first_ && !days_.empty() && shared::day()) disk::note(L"journee.txt", days_.write());
 }
 
 void Pet::openDay(int date) {
