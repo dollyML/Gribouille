@@ -262,7 +262,8 @@ Press @weather
 Check 'décocher oublie la ville et la météo' { -not (Setting 'City') -and -not (Setting 'Latitude') -and -not (Setting 'WeatherAt') }
 [Win]::Escape((Bubble))
 
-# Une vraie fenêtre où grimper.
+# Une vraie fenêtre où grimper. Tout seul, il s'y mettrait au bout de 45 secondes, en plein milieu des essais à la souris : il attend qu'on le lui demande.
+Set-ItemProperty $registry Climbs 0 -Type DWord
 Start-Process notepad; Start-Sleep 5
 $note = [Win]::First('Notepad'); [Win]::Place($note, 900, 420, 800, 560); Start-Sleep 2
 $floor = [Win]::Bottom((Pet 'Kiro'))
@@ -287,7 +288,7 @@ Menu 'Kiro'; Press @help; Press @awake; Press @stop; Check '« Arrêter » le la
 $who = { "(pendant : $open, après : $([Win]::Front()))" }
 Check "son menu refermé, le clavier revient à la fenêtre d'avant" { $open -eq 'GribouilleBubble' -and [Win]::Front() -eq 'Notepad' } 0.7 $who
 Start-Sleep 6
-if ($floor - [Win]::Bottom((Pet 'Kiro')) -lt 100) { Menu 'Kiro'; Press @play; Press @climb } # déjà parti de lui-même ? Le même bouton le ferait redescendre
+Menu 'Kiro'; Set-ItemProperty $registry Climbs 1 -Type DWord; Start-Sleep 5; Press @play; Press @climb # il regarde ses réglages de temps en temps
 Check 'il grimpe sur le Bloc-notes' { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 400 } 40
 Start-Sleep 2; Shot '13-grimpe'
 $before = [Win]::Middle((Pet 'Kiro'))
@@ -342,7 +343,9 @@ Check "quand on s'absente, il part se promener" { [Win]::FromHome((Pet 'Kiro')) 
 Check 'quand on revient, il reprend sa place' { [Win]::Nudge(); [Win]::FromHome((Pet 'Kiro')) -lt 5 } 20
 
 # Une application bien lourde : sa loupe la met en tête de liste, et il la ferme comme avec sa croix.
-Start-Process "$store/panier.exe" "`"$env:TEMP/rien.txt`" `"$env:TEMP/recu.txt`" 600"
+# Il ne parle pas de ce qui est rangé avec lui : elle vit donc dans un autre dossier.
+$heavy = "$env:TEMP/lourde"; New-Item $heavy -ItemType Directory -Force | Out-Null; Copy-Item "$store/panier.exe" $heavy
+Start-Process "$heavy/panier.exe" "`"$env:TEMP/rien.txt`" `"$env:TEMP/recu.txt`" 600"
 Start-Sleep 3; Menu 'Kiro'; Press @help; Press @scan; Start-Sleep 1; Shot '16-scan'
 Press @first; Start-Sleep 1; Shot '16-application'
 Press @closes; Start-Sleep 1; Shot '16-fermee'
