@@ -1273,6 +1273,15 @@ static void duoTests() {
     CHECK(alone.said.count(Say::MateBusy) && !alone.brain.mate());
 
     // Chaque famille, à la demande.
+    // Chaque bouton fait quelque chose dès le premier jour, même sans fenêtre, sans musique et sans concert.
+    for (int family = 0; family < int(Family::Count); ++family)
+        for (int seed = 0; seed < 6; ++seed) {
+            Couple couple({}, {}, 70 + seed);
+            couple.one.world.concerts = couple.two.world.concerts = seed % 2;
+            couple.one.brain.invite(Family(family));
+            for (int i = 0; i < 600 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+            CHECK(couple.one.brain.duo() && pairOf(*couple.one.brain.duo()).family == Family(family));
+        }
     for (int family = 0; family <= int(Family::Count); ++family) {
         Couple couple(friends(2222, 50), friends(1111, 50), 7 + family);
         if (family == int(Family::Count)) couple.one.brain.invite();
