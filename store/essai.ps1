@@ -43,6 +43,11 @@ public static class Win {
     // Le bas d'une fenêtre : plus il est haut dans l'écran, plus il a grimpé.
     public static int Bottom(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Bottom; }
     public static int Middle(IntPtr w) { Rect r; GetWindowRect(w, out r); return (r.Left + r.Right) / 2; }
+    // Ce qu'on voit d'une fenêtre, sans son ombre : gauche, haut, droite, bas.
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int what, out Rect r, int size);
+    public static int[] Seen(IntPtr w) { Rect r; DwmGetWindowAttribute(w, 9, out r, 16); return new[] { r.Left, r.Top, r.Right, r.Bottom }; }
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
+    public static void Enter(IntPtr w) { PostMessageW(w, 0x100, (IntPtr)9, IntPtr.Zero); PostMessageW(w, 0x100, (IntPtr)13, IntPtr.Zero); }
     public static int Width(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Right - r.Left; }
     // La bulle est-elle sur son visage ?
     public static bool Covers(IntPtr bubble, IntPtr pet) { Rect b, p; GetWindowRect(bubble, out b); GetWindowRect(pet, out p); int x = (p.Left + p.Right) / 2, y = p.Bottom - 74; return x > b.Left && x < b.Right && y > b.Top && y < b.Bottom; }
@@ -102,6 +107,7 @@ function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Millis
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
 $outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 437; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$help = 208, 262; $scan = 149, 204; $awake = 208, 144; $tidy = 149, 84; $pair = 54, 122; $undo = 149, 84; $hour = 54, 84; $stop = 149, 84; $closes = 73, 44
 $mate = 120, 284; $together = 147, 262; $stay = 120, 183
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
@@ -261,6 +267,22 @@ Check 'décocher oublie la ville et la météo' { -not (Setting 'City') -and -no
 Start-Process notepad; Start-Sleep 5
 $note = [Win]::First('Notepad'); [Win]::Place($note, 900, 420, 800, 560); Start-Sleep 2
 $floor = [Win]::Bottom((Pet 'Kiro'))
+# Il range les fenêtres : le navigateur, agrandi, et le Bloc-notes. Puis il les remet comme avant.
+$site = [Win]::First('Chrome_WidgetWin_1'); $was = [Win]::Seen($note) -join ' '
+function Spots { "$([Win]::Seen($site) -join ' ') | $([Win]::Seen($note) -join ' '), avant $was" }
+Menu 'Kiro'; Press @help; Shot '12-ton-pc'; Press @tidy; Shot '12-fenetres'; Press @pair; Start-Sleep 2; Shot '12-rangees'
+Check 'deux fenêtres se rangent côte à côte, au pixel près' {
+    $a, $b = @([Win]::Seen($site), [Win]::Seen($note)) | Sort-Object { $_[0] }
+    -not [Win]::IsZoomed($site) -and $a[0] -eq 8 -and $a[2] -eq 956 -and $b[0] -eq 964 -and $b[2] -eq 1912 -and $a[1] -eq 8 -and $b[1] -eq 8 -and $a[3] -eq $b[3] -and $a[3] -lt $floor
+} 5 { Spots }
+Menu 'Kiro'; Press @help; Press @tidy; Press @undo; Start-Sleep 2; Shot '12-comme-avant'
+Check '« Comme avant » les remet, agrandies ou non' { [Win]::IsZoomed($site) -and ([Win]::Seen($note) -join ' ') -eq $was } 5 { Spots }
+# Il empêche l'ordinateur de s'endormir, et le laisse dormir dès qu'on l'arrête.
+function Awake { [bool]((powercfg /requests | Out-String) -match 'Kiro\.exe') }
+Check 'au départ, il laisse dormir l''ordinateur' { -not (Awake) } 1
+Menu 'Kiro'; Press @help; Press @awake; Press @hour; Check '« Rester éveillé » le garde éveillé' { Awake } 5
+Menu 'Kiro'; Press @help; Press @awake; Press @stop; Check '« Arrêter » le laisse dormir de nouveau' { -not (Awake) } 5
+[Win]::Escape((Bubble)); Start-Sleep 1
 # On écrivait : son menu refermé, le clavier revient à notre texte, sans recliquer dedans.
 [Win]::TouchUp($note, 300, 200); Start-Sleep 1; $open = Hug
 $who = { "(pendant : $open, après : $([Win]::Front()))" }
@@ -308,6 +330,13 @@ if (Get-CimInstance Win32_SoundDevice) {
 Check "quand on s'absente, il part se promener" { [Win]::FromHome((Pet 'Kiro')) -gt 150 } 330
 [Win]::Nudge(); Start-Sleep -Milliseconds 700; Shot '15-il-court'
 Check 'quand on revient, il reprend sa place' { [Win]::Nudge(); [Win]::FromHome((Pet 'Kiro')) -lt 5 } 20
+
+# Sa loupe trouve le navigateur, de loin le plus lourd, et le ferme comme avec sa croix.
+Start-Sleep 3; Menu 'Kiro'; Press @help; Press @scan; Start-Sleep 1; Shot '16-scan'
+[Win]::Enter((Bubble)); Start-Sleep 1; Shot '16-application'
+Press @closes; Start-Sleep 1; Shot '16-fermee'
+Check 'fermer une application la ferme vraiment' { -not (Get-Process msedge -ErrorAction Ignore | Where-Object MainWindowHandle) } 10
+Start-Sleep 6
 
 # Il restera ouvert des jours entiers : ouvrir ses pages ne doit rien laisser derrière.
 function Weight { $p = Get-Process Kiro; [pscustomobject]@{ Memory = [int]($p.PrivateMemorySize64 / 1MB); Kept = [Win]::GetGuiResources($p.Handle, 0) + [Win]::GetGuiResources($p.Handle, 1) } }
