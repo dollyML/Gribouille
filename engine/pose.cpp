@@ -1,6 +1,6 @@
 #include "pose.h"
 
-#include <cmath>
+#include <utility>
 
 namespace grib {
 
@@ -16,7 +16,7 @@ template <typename Each>
 void numbers(Pose& a, Pose& b, const Pose& c, Each&& each) {
     for (float Pose::*n : {&Pose::x, &Pose::y, &Pose::squash, &Pose::lean, &Pose::turn, &Pose::hip, &Pose::torso, &Pose::headX, &Pose::headY, &Pose::tilt,
                            &Pose::sway, &Pose::open, &Pose::lookX, &Pose::lookY, &Pose::brow, &Pose::joy, &Pose::puff, &Pose::blush, &Pose::blanket,
-                           &Pose::lie, &Pose::bug, &Pose::bugX, &Pose::bugY, &Pose::grip})
+                           &Pose::lie, &Pose::bug, &Pose::bugX, &Pose::bugY, &Pose::grip, &Pose::prop, &Pose::propX, &Pose::propY})
         each(a.*n, b.*n, c.*n);
     for (int i = 0; i < 2; ++i) {
         each(a.hands[i].x, b.hands[i].x, c.hands[i].x), each(a.hands[i].y, b.hands[i].y, c.hands[i].y);
@@ -50,6 +50,20 @@ Pose sitting() {
     p.hands[0] = {-17, 22}, p.hands[1] = {17, 22};
     p.feet[0] = {-10, 15}, p.feet[1] = {10, 15};
     return p;
+}
+
+Pose mirrored(const Pose& pose) {
+    Pose p = pose;
+    for (int i = 0; i < 2; ++i) p.hands[i] = {-pose.hands[1 - i].x, pose.hands[1 - i].y}, p.feet[i] = {-pose.feet[1 - i].x, pose.feet[1 - i].y};
+    for (float Pose::*n : {&Pose::x, &Pose::lean, &Pose::turn, &Pose::headX, &Pose::tilt, &Pose::sway, &Pose::lookX}) p.*n = -(pose.*n);
+    p.mirror = !pose.mirror;
+    return p;
+}
+
+void spinAround(Pose& p, float angle, float middle) {
+    p.lean = angle;
+    p.x = -middle * std::sin(angle);
+    p.y = -middle + middle * std::cos(angle);
 }
 
 }  // namespace grib

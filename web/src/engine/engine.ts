@@ -2,21 +2,21 @@
 import { type Look, type PhotoHead, engineText } from '../look';
 import wasmUrl from './engine.wasm?url';
 
-// Dans l'ordre de engine/brain.h.
-const ASKS = ['hug', 'compliment', 'console', 'scold', 'ball', 'dance', 'juggle', 'read', 'draw', 'highfive', 'flip', 'nap', 'wake', 'blanket', 'hello', 'music', 'climb', 'praise',
-  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'study', 'petlove', 'petfeed', 'petplay', 'pettrick'] as const;
+// Dans l'ordre de engine/brain.h : les tests comparent les listes.
+export const ASKS = ['hug', 'compliment', 'console', 'scold', 'ball', 'dance', 'juggle', 'read', 'draw', 'highfive', 'flip', 'nap', 'wake', 'blanket', 'hello', 'music', 'climb', 'praise',
+  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'jig', 'unwrap', 'study', 'petlove', 'petfeed', 'petplay', 'pettrick'] as const;
 const SNACKS = ['cookie', 'coffee', 'apple', 'melon', 'icecream', 'candy'] as const;
 export const NATURES = ['shy', 'lively', 'lazy', 'drama'] as const;
 const SKIES = ['unknown', 'clear', 'cloudy', 'rain', 'snow'] as const;
 export const MOODS = ['fine', 'happy', 'sad', 'angry', 'shy'] as const;
 const STILLS = ['sitting', 'standing', 'happy', 'head'] as const;
-const APPS = ['none', 'code', 'film', 'game', 'draw', 'write', 'call'] as const;
+export const APPS = ['none', 'code', 'film', 'game', 'draw', 'write', 'call'] as const;
 /** Dans l'ordre de engine/critter.h. */
 export const SPECIES = ['cat', 'dog', 'rabbit', 'hamster', 'fox', 'panda', 'penguin', 'owl', 'turtle', 'axolotl', 'unicorn', 'dragon'] as const;
-const ACTS = ['sit', 'swing', 'look', 'yawn', 'hum', 'wave', 'annoyed', 'sulk', 'petted', 'hug', 'shy', 'sad', 'scolded', 'happy', 'cheer', 'eat', 'drink', 'refuse', 'read', 'draw', 'juggle',
+export const ACTS = ['sit', 'swing', 'look', 'yawn', 'hum', 'wave', 'annoyed', 'sulk', 'petted', 'hug', 'shy', 'sad', 'scolded', 'happy', 'cheer', 'eat', 'drink', 'refuse', 'read', 'draw', 'juggle',
   'ball', 'battery', 'relief', 'shiver', 'hot', 'startle', 'blanket', 'nap', 'bed', 'wakeup', 'stand', 'stretch', 'dance', 'highfive', 'flip', 'walk', 'run', 'show', 'find',
   'popup', 'faint', 'held', 'air', 'dizzy', 'grumble', 'butterfly', 'gasp', 'bye', 'music', 'groove', 'work', 'climb', 'leap', 'glide', 'cling',
-  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'ring', 'cuddle'] as const;
+  'bubbles', 'moonwalk', 'magic', 'spin', 'float', 'ring', 'cuddle', 'habit', 'habitup', 'jig', 'beckon', 'duo', 'duoup'] as const;
 const GESTURES = ['rest', 'look', 'groom', 'nap', 'eat', 'love', 'play', 'trick', 'bigtrick'] as const;
 export type Ask = (typeof ASKS)[number];
 export type Snack = (typeof SNACKS)[number];

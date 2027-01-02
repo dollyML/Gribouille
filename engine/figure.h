@@ -5,11 +5,12 @@
 
 namespace grib {
 
-// Ce qu'il met pour la saison, l'heure ou la météo, par-dessus sa tenue.
+// Ce qu'il ajoute à sa tenue. Un vêtement du jour (`spare`) ne cache jamais ce qu'on lui a choisi ; un cadeau qu'on lui met, oui.
 struct Wear {
     Item hat, glasses, neck, top, back;
     bool any() const { return hat || glasses || neck || top || back; }
 };
+inline constexpr Item Wear::*kWorn[] = {&Wear::hat, &Wear::glasses, &Wear::neck, &Wear::top, &Wear::back};
 Look dressed(const Look& look, const Wear& wear);
 
 // La case de dessin, en unités : l'origine de la pose est à `kGround` du haut, au milieu.
@@ -46,6 +47,9 @@ void neck(Pen& pen, const Look& look, const Pose& pose, Pt shoulder);
 void arm(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, int side);
 void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front);
 void instrument(Pen& pen, Hold what);
+// Les objets de ses petites habitudes (props.cpp) : ceux qu'il a dans les mains, et ceux qui vivent autour de lui.
+void inHands(Pen& pen, const Pose& pose, Pt right, Pt left, Pt shoulder, bool front);
+void around(Pen& pen, const Pose& pose, float time, Pt head);
 void tail(Pen& pen, const Look& look, const Pose& pose);
 
 }  // namespace parts

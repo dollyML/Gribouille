@@ -2,11 +2,16 @@
 
 #include <windows.h>
 
+#include <objbase.h>
+
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <iterator>
 #include <utility>
 
+#include "../core/gift.h"
 #include "startup.h"
 #include "text.h"
 
@@ -28,9 +33,12 @@ void writeInt(const std::wstring& key, const wchar_t* name, int value) {
 }
 
 std::wstring readText(const std::wstring& key, const wchar_t* name) {
-    wchar_t text[1024]{};
-    DWORD size = sizeof text;
-    return RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_SZ, nullptr, text, &size) == ERROR_SUCCESS ? text : L"";
+    DWORD size = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS) return {};
+    std::wstring text(size / sizeof(wchar_t) + 1, L'\0');
+    size = DWORD(text.size() * sizeof(wchar_t));
+    if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_SZ, nullptr, text.data(), &size) != ERROR_SUCCESS) return {};
+    return text.c_str();
 }
 
 void writeText(const std::wstring& key, const wchar_t* name, const std::wstring& text) {
@@ -102,6 +110,11 @@ bool Settings::setAutostart(bool on) const {
     return true;
 }
 
+void Settings::forget() const {
+    setAutostart(false);
+    RegDeleteTreeW(HKEY_CURRENT_USER, key_.c_str());
+}
+
 void Settings::refreshAutostart() const {
     if (!startup::packaged() && wantsAutostart()) setAutostart(true);
 }
@@ -115,6 +128,8 @@ int size() {
 void setSize(int size) { writeInt(kRoot, L"Size", size); }
 bool seasonal() { return readInt(kRoot, L"Seasonal", 1) != 0; }
 void setSeasonal(bool on) { writeInt(kRoot, L"Seasonal", on); }
+bool mingles() { return readInt(kRoot, L"Mingles", 1) != 0; }
+void setMingles(bool on) { writeInt(kRoot, L"Mingles", on); }
 bool concerts() { return readInt(kRoot, L"Concerts", 1) != 0; }
 void setConcerts(bool on) { writeInt(kRoot, L"Concerts", on); }
 bool sound() { return readInt(kRoot, L"Sound", 0) != 0; }
@@ -133,6 +148,26 @@ bool likeYou() { return readInt(kRoot, L"LikeYou", 1) != 0; }
 void setLikeYou(bool on) { writeInt(kRoot, L"LikeYou", on); }
 bool calls() { return readInt(kRoot, L"Calls", 1) != 0; }
 void setCalls(bool on) { writeInt(kRoot, L"Calls", on); }
+
+int gifts() { return std::max(0, readInt(kRoot, L"Gifts", 0)); }
+bool receiveGift(const std::string& key) {
+    std::string seen = text::narrow(readText(kRoot, L"GiftsSeen"));
+    if (!core::receive(seen, key)) return false;
+    writeText(kRoot, L"GiftsSeen", text::widen(seen));
+    writeInt(kRoot, L"Gifts", gifts() + 1);
+    return true;
+}
+std::string here() {
+    std::string number = text::narrow(readText(kRoot, L"Here"));
+    if (number.empty()) {
+        GUID random{};
+        if (FAILED(CoCreateGuid(&random))) return "0";
+        char hex[17];
+        std::snprintf(hex, sizeof hex, "%08lx%04x%04x", random.Data1, unsigned(random.Data2), unsigned(random.Data3));
+        writeText(kRoot, L"Here", text::widen(number = hex));
+    }
+    return number;
+}
 
 core::City city() {
     return {text::narrow(readText(kRoot, L"City")), {}, text::narrow(readText(kRoot, L"Latitude")), text::narrow(readText(kRoot, L"Longitude"))};

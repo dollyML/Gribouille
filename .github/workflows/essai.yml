@@ -18,6 +18,7 @@ jobs:
           mkdir -p pret && python3 essai/sons.py pret
           LOOK='skin=f3c9a5;eyes=big,7a4dff;brows=thick,3f3566;hair=spiky,3f3566;hat=band,e5243b;top=wrap,3d4a6b,e5243b;bottom=joggers,2f3a56;shoes=sandals,35303d;neck=scarf,e5243b;back=sword'
           python3 essai/kiro.py pret/Kiro.exe Kiro test-kiro lively "$LOOK" build/win/gribouille.exe
+          python3 essai/kiro.py pret/Bambou.exe Bambou test-bambou gentle 'body=panda,35303d,ffffff;skin=35303d;neck=scarf,8fdca6' build/win/gribouille.exe
           python3 essai/kiro.py pret/En.exe Kiro test-en lively "$LOOK" build/win/gribouille.exe en
           G="x86_64-w64-mingw32-g++-posix -O2 -static -s -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00"
           $G -std=c++20 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -o pret/ecoute.exe essai/ecoute.cpp companion/src/win/ears.cpp companion/src/win/senses.cpp companion/src/core/senses.cpp engine/beat.cpp -lole32 -luuid -ldwmapi -lwinmm -luser32
@@ -98,6 +99,26 @@ jobs:
         run: |
           try { essai/escalade.ps1 } catch { Write-Host "::error title=escalade::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; "$_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
           Get-Process Kiro,En,msedge,notepad -ErrorAction Ignore | Stop-Process -Force
+          exit 0
+      - shell: bash
+        run: |
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git switch --orphan temporaire && git add out && git commit -qm captures && git push -f origin temporaire:captures-7
+
+  # Deux compagnons ensemble, longtemps.
+  duo:
+    needs: fabriquer
+    if: contains(github.event.head_commit.message, 'duo')
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: pret, path: build }
+      - shell: pwsh
+        run: |
+          try { essai/duo.ps1 } catch { Write-Host "::error title=duo::$_ ligne $($_.InvocationInfo.ScriptLineNumber)"; "$_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Add-Content out/journal.txt }
+          Get-Process Kiro,Bambou -ErrorAction Ignore | Stop-Process -Force
           exit 0
       - shell: bash
         run: |

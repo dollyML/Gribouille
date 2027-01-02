@@ -5,6 +5,7 @@
 
 #include "../src/core/manifest.h"
 #include "../src/core/outfit.h"
+#include "../src/core/gift.h"
 #include "../src/core/payload.h"
 #include "../src/core/placement.h"
 #include "../src/core/senses.h"
@@ -218,9 +219,55 @@ static void bellTests() {
     CHECK(!bell.ringing());
 }
 
+static void giftTests() {
+    const std::string manifest = "version=2\nid=abc\nname=Kiro\nlang=fr\nlook=skin=f3c9a5;hat=crown,ffd23f;top=suit,3a4a8a";
+    const std::string plain = file(entry("manifest", manifest) + entry("photo", "png"));
+    const auto payload = Payload::parse(bytes(plain));
+    CHECK(payload && !Gift::of(payload));
+    Gift gift{false, "00ff", "Kiro\n\x01 le grand", 3, ""};
+    const auto made = payload->with("gift", gift.write());
+    const auto opened = Payload::parse(made);
+    const auto got = Gift::of(opened);
+    CHECK(got && !got->outfit && got->from == "00ff" && got->giver == "Kiro le grand" && got->words == 3);
+    CHECK(Manifest::of(opened) && Manifest::of(opened)->name == "Kiro" && opened->find("photo"));
+    // Déballé, ce n'est plus un cadeau, et il parle une autre langue.
+    const auto kept = opened->with("gift", "");
+    CHECK(Payload::parse(kept) && !Gift::of(Payload::parse(kept)) && Manifest::of(Payload::parse(kept)));
+    CHECK(!Manifest::parse(Manifest::with(manifest, "lang", "en"))->french && Manifest::parse(Manifest::with(manifest, "lang", "en"))->look == Manifest::parse(manifest)->look);
+
+    // Une tenue n'emporte rien d'autre : ni visage, ni photo.
+    const Gift dress{true, "00ff", "Kiro", 0, "hat=crown,ffd23f;top=suit,3a4a8a"};
+    const auto box = Payload{}.with("gift", dress.write());
+    CHECK(Gift::of(Payload::parse(box)) == dress && !Payload::parse(box)->find("manifest") && !Payload::parse(box)->find("photo"));
+    // Ce qui n'est pas un vrai cadeau est refusé.
+    for (const char* text : {"", "kind=pet", "kind=pet\nfrom=../..", "kind=outfit\nfrom=1", "kind=outfit\nfrom=1\nwear=skin=f3c9a5", "kind=autre\nfrom=1\nwear=hat=crown"}) CHECK(!Gift::of(Payload::parse(Payload{}.with("gift", text))));
+    CHECK(!Gift::of(Payload::parse(Payload{}.with("gift", gift.write()))));  // un compagnon sans compagnon
+    CHECK(Gift::of(Payload::parse(payload->with("gift", "kind=pet\nfrom=1\nwords=99")))->words == 0);
+    CHECK(Gift::of(Payload::parse(payload->with("gift", "kind=pet\nfrom=1\ngiver=" + std::string(59, 'a') + "éé")))->giver == std::string(59, 'a'));
+    for (int i = 0; i < kWords; ++i) CHECK(*wordsOf(i, true) && *wordsOf(i, false));
+
+    // Un cadeau abîmé en route, à n'importe quel octet : refusé, sans rien casser.
+    for (std::size_t i = 0; i < made.size(); ++i) {
+        auto bad = made;
+        bad[i] ^= 0x55;
+        const auto odd = Payload::parse(bad);
+        CHECK(!odd || !Gift::of(odd));
+        const auto cut = Payload::parse({made.data(), i});
+        CHECK(!cut);
+    }
+
+    // Le même cadeau ne compte qu'une fois ; un autre, oui.
+    std::string seen;
+    const std::string key = got->key(Manifest::of(opened)), other = dress.key(std::nullopt);
+    CHECK(receive(seen, key) && !receive(seen, key) && receive(seen, other) && !receive(seen, key) && key != other);
+    for (int i = 0; i < 2000; ++i) CHECK(receive(seen, std::to_string(10000000 + i)));
+    CHECK(seen.size() < 3700 && !receive(seen, "10001999"));
+}
+
 int main() {
     edgeTests(), programTests(), bellTests();
     payloadTests();
+    giftTests();
     manifestTests();
     outfitTests();
     weatherTests();

@@ -31,6 +31,9 @@ public:
     // L'utilisateur a dit oui, même si Windows bloque encore le démarrage.
     bool wantsAutostart() const;
 
+    // On le supprime : plus rien de lui ne reste.
+    void forget() const;
+
 private:
     std::wstring key_, runName_, command_;
 };
@@ -42,6 +45,8 @@ int size();  // 0 petit, 1 moyen, 2 grand
 void setSize(int size);
 bool seasonal();  // « vêtements du jour »
 void setSeasonal(bool on);
+bool mingles();  // il va jouer avec ses voisins de lui-même
+void setMingles(bool on);
 bool concerts();  // il joue de la musique de temps en temps
 void setConcerts(bool on);
 bool sound();  // on l'entend ; non, tant qu'on ne l'a pas demandé
@@ -59,6 +64,13 @@ bool likeYou();  // quel programme est ouvert
 void setLikeYou(bool on);
 bool calls();  // un appel qui arrive
 void setCalls(bool on);
+
+// Les cadeaux d'amis reçus sur cet ordinateur.
+int gifts();
+// Vrai s'il est nouveau ; il compte alors pour un de plus.
+bool receiveGift(const std::string& key);
+// Un numéro tiré au hasard la première fois, pour ne pas compter ses propres cadeaux.
+std::string here();
 
 // La ville écrite par l'utilisateur ; vide : pas de météo, et rien ne part sur Internet.
 core::City city();

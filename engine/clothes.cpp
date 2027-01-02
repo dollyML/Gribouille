@@ -133,6 +133,13 @@ void drawPattern(Pen& pen, const Look& look, const Pose& pose) {
             }
             break;
         }
+        case key("giftwrap"):
+            for (Pt p : Pts{{-14, -23}, {-7, -29}, {8, -28}, {14, -20}, {-10, -14}, {9, -12}, {-14, -4}, {13, -2}, {-8, 3}, {8, 4}}) pen.draw(w(circle(p.x, p.y, 1.7f)), flat(kPaper));
+            pen.draw(w(roundRect(-3, -34, 6, 44, 0.5f)), inked(second, 0, 1.4f));
+            pen.draw(band(-9, -3), inked(second, 0, 1.4f));
+            for (float s : {-1.f, 1.f}) pen.draw(w(blob({{0, -6}, {s * 7, -14}, {s * 12, -9}, {s * 9, -2}})), inked(second, 0.1f, 1.6f));
+            pen.draw(w(circle(0, -6, 2.6f)), inked(shade(second, -0.12f), 0, 1.4f));
+            break;
         case key("cape"):
             pen.draw(w(ellipse(0, -14, 8, 7)), inked(kGold, 0, 1.6f));
             pen.draw(w(star(0, -14, 4.6f)), flat(second));
@@ -518,6 +525,13 @@ void held(Pen& pen, const Look& look, const Pose& pose, Pt shoulder, bool front)
     const Pt r{shoulder.x + pose.hands[1].x, shoulder.y + pose.hands[1].y}, l{shoulder.x + pose.hands[0].x, shoulder.y + pose.hands[0].y};
     const Pt mid{(r.x + l.x) / 2, (r.y + l.y) / 2};
     const float size = std::max(0.05f, pose.grip);
+    if (isProp(pose.hold)) {
+        // Dessinés pour sa droite ; à sa gauche, c'est le même dessin dans un miroir.
+        const float way = pose.mirror ? -1.f : 1.f;
+        const Pose seen = pose.mirror ? mirrored(pose) : pose;
+        const Pt at{shoulder.x * way, shoulder.y};
+        return pen.at(0, 0, 0, way, 1, [&] { inHands(pen, seen, {at.x + seen.hands[1].x, at.y + seen.hands[1].y}, {at.x + seen.hands[0].x, at.y + seen.hands[0].y}, at, front); });
+    }
     const auto hold = [&](Pt p, float rot, auto&& content) { pen.at(p.x, p.y, rot, size, size, content); };
     Item shared;
     if (pose.hold == Hold::Popcorn) shared = {key("popcorn"), kRed, kPaper};

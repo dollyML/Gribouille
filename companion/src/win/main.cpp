@@ -12,6 +12,7 @@
 
 #include "atelier.h"
 #include "file.h"
+#include "parcel.h"
 #include "pet.h"
 #include "settings.h"
 #include "shelf.h"
@@ -63,7 +64,8 @@ int damaged() {
 }
 
 // Une minuterie ordinaire de Windows est irrégulière : celle-ci est précise, et chaque image part avec l'écran.
-void keepAlive(Pet& pet) {
+template <typename Living>
+void keepAlive(Living& one) {
     constexpr DWORD kPrecise = 2;  // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, Windows 10 1803 et plus récent
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, kPrecise, TIMER_ALL_ACCESS);
     if (!timer) timer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
@@ -83,13 +85,13 @@ void keepAlive(Pet& pet) {
                 DispatchMessageW(&message);
             }
         }
-        wait = pet.tick();
+        wait = one.tick();
         if (wait < 20) DwmFlush();
     }
 }
 
 // `file` : son fichier sur l'étagère, qu'il réécrit quand il se change ; vide pour un .exe ou la mascotte.
-int live(HINSTANCE instance, core::Bytes bytes, const std::wstring& file, const std::wstring& command, bool guest) {
+int live(HINSTANCE instance, core::Bytes bytes, const std::wstring& file, const std::wstring& command, bool guest, bool visitor = false) {
     const auto payload = core::Payload::parse(bytes);
     const auto manifest = core::Manifest::of(payload);
     if (!manifest) return damaged();
@@ -104,7 +106,7 @@ int live(HINSTANCE instance, core::Bytes bytes, const std::wstring& file, const 
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     if (!guest) Pet::sendGuestsAway();
     {
-        Pet pet(instance, *manifest, *payload, file, command, guest);
+        Pet pet(instance, *manifest, *payload, file, command, guest, visitor);
         keepAlive(pet);
     }
     CoUninitialize();
@@ -112,8 +114,48 @@ int live(HINSTANCE instance, core::Bytes bytes, const std::wstring& file, const 
     return 0;
 }
 
+// La langue de cet ordinateur : celle du compagnon d'ici, sinon celle de Windows.
+bool frenchHere() {
+    const auto bytes = shelf::read(shelf::pathOf(text::narrow(lastPet())));
+    if (const auto mine = core::Manifest::of(core::Payload::parse(bytes))) return mine->french;
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH;
+}
+
+int settle(HINSTANCE instance, const Paths& me, const std::vector<std::uint8_t>& bytes, const std::wstring& file);
+
+// Le cadeau d'un ami : on l'ouvre d'abord, puis on décide.
+int unwrap(HINSTANCE instance, const Paths& me, const core::Gift& gift, const core::Payload& payload, const std::wstring& file) {
+    const auto manifest = core::Manifest::of(payload);
+    // Il habite déjà ici : il vient, ou il salue.
+    if (const std::wstring home = manifest ? shelf::pathOf(manifest->id) : L""; !home.empty() && readable(home)) return settle(instance, me, shelf::read(home), home);
+    const HANDLE single = CreateMutexW(nullptr, FALSE, (L"Local\\Gribouille-Cadeau-" + text::widen(gift.key(manifest))).c_str());
+    if (single && GetLastError() == ERROR_ALREADY_EXISTS) return 0;  // la boîte est déjà là
+    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
+    const bool french = frenchHere();
+    Parcel::Choice choice;
+    {
+        Parcel parcel(instance, gift, payload, french);
+        keepAlive(parcel);
+        choice = parcel.choice();
+    }
+    if (single) CloseHandle(single);
+    if (!manifest || (choice != Parcel::Choice::Stay && choice != Parcel::Choice::Visit)) return 0;
+    // Déballé, c'est un compagnon comme les autres, qui parle la langue d'ici.
+    const auto opened = payload.with("gift", "");
+    const auto inside = core::Payload::parse(opened);
+    const core::Bytes text = *inside->find("manifest");
+    const auto bytes = inside->with("manifest", core::Manifest::with({reinterpret_cast<const char*>(text.data()), text.size()}, "lang", french ? "fr" : "en"));
+    return choice == Parcel::Choice::Stay ? settle(instance, me, bytes, file) : live(instance, bytes, {}, {}, false, true);
+}
+
 int openFile(HINSTANCE instance, const Paths& me, const std::wstring& file) {
     const std::vector<std::uint8_t> bytes = shelf::read(file);
+    const auto payload = core::Payload::parse(bytes);
+    if (const auto gift = core::Gift::of(payload)) return unwrap(instance, me, *gift, *payload, file);
+    return settle(instance, me, bytes, file);
+}
+
+int settle(HINSTANCE instance, const Paths& me, const std::vector<std::uint8_t>& bytes, const std::wstring& file) {
     const auto payload = core::Payload::parse(bytes);
     const auto manifest = core::Manifest::of(payload);
     if (!manifest) return firstGeneration(payload) ? tooOld() : damaged();
@@ -133,17 +175,6 @@ int welcome(HINSTANCE instance, const Paths& me) {
     const bool french = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH;
     const auto bytes = shelf::read(me.folder + (french ? L"accueil-fr.gribouille" : L"accueil-en.gribouille"));
     return live(instance, bytes, {}, {}, true);
-}
-
-void openInAnotherProcess(const Paths& me, const std::wstring& file) {
-    std::wstring command = quoted(me.exe) + L" " + quoted(file);
-    STARTUPINFOW start{};
-    start.cb = sizeof start;
-    PROCESS_INFORMATION process{};
-    if (!CreateProcessW(me.exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &process))
-        return;
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
 }
 
 }  // namespace
@@ -170,6 +201,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (pets.empty()) return atStartup ? 0 : welcome(instance, me);
     // Il est déjà là et on rouvre Gribouille : c'est pour le changer.
     if (const std::string last = text::narrow(lastPet()); !atStartup && Pet::seated(last) && atelier::open(last)) return 0;
-    for (std::size_t i = 1; i < pets.size(); ++i) openInAnotherProcess(me, pets[i]);
+    for (std::size_t i = 1; i < pets.size(); ++i) shelf::bring(pets[i]);
     return openFile(instance, me, pets[0]);
 }

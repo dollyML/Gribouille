@@ -32,6 +32,8 @@ public static class Win {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetPropW(IntPtr w, string name);
     // Un vrai petit mouvement de souris : quelqu'un est devant l'ordinateur.
     public static void Nudge() { mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); }
+    // Avec qui il joue en ce moment ; zéro s'il est seul.
+    public static int With(IntPtr w) { return (int)GetPropW(w, "With"); }
     // À combien de pixels de sa place il se trouve.
     public static int FromHome(IntPtr w) { Rect r; GetWindowRect(w, out r); return Math.Abs((r.Left + r.Right) / 2 - ((int)GetPropW(w, "HomeLeft") - 1 + (int)GetPropW(w, "HomeWidth") / 2)); }
     // Les bulles sont posées sur sa tête : leurs boutons se comptent depuis le bas.
@@ -99,21 +101,23 @@ function Menu($name) { [Win]::Nudge(); [Win]::RightClick((Pet $name)); Start-Sle
 function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Milliseconds 700 }
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
-$outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 396; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 437; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
+$mate = 120, 284; $together = 147, 262; $stay = 120, 183
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
 function Hug { [Win]::TouchRight((Pet 'Kiro')); Start-Sleep 1; [Win]::Front(); [Win]::TouchUp((Bubble), $hug[0], $hug[1]); Start-Sleep -Milliseconds 400 }
 # L'atelier : on lit sa page et on s'en sert comme le ferait un navigateur piloté.
-$policy = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-New-Item $policy -Force | Out-Null; Set-ItemProperty $policy 'Gribouille.exe' '--remote-debugging-port=9333'
+# Ici tout tourne en administrateur, et WebView2 n'écoute alors que les réglages de la machine.
+$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+New-Item $policy -Force | Out-Null; Set-ItemProperty $policy '*' '--remote-debugging-port=9333'
 function Page($script) {
     try {
-        $target = @(Invoke-RestMethod 'http://127.0.0.1:9333/json' -TimeoutSec 3 | Where-Object type -eq 'page')[0]
+        $target = @((Invoke-RestMethod 'http://127.0.0.1:9333/json' -TimeoutSec 3) | Where-Object type -eq 'page')[0]
         $socket = [System.Net.WebSockets.ClientWebSocket]::new(); $none = [Threading.CancellationToken]::None
         $socket.ConnectAsync($target.webSocketDebuggerUrl, $none).Wait()
         $ask = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $script; returnByValue = $true } } | ConvertTo-Json -Compress
-        $socket.SendAsync([Text.Encoding]::UTF8.GetBytes($ask), 'Text', $true, $none).Wait()
-        $buffer = [byte[]]::new(65536); $read = $socket.ReceiveAsync($buffer, $none).Result
+        $socket.SendAsync([ArraySegment[byte]]::new([Text.Encoding]::UTF8.GetBytes($ask)), 'Text', $true, $none).Wait()
+        $buffer = [byte[]]::new(65536); $read = $socket.ReceiveAsync([ArraySegment[byte]]::new($buffer), $none).Result
         $socket.Dispose()
         ([Text.Encoding]::UTF8.GetString($buffer, 0, $read.Count) | ConvertFrom-Json).result.result.value
     } catch { "pas de page : $($_.Exception.Message)" }
@@ -137,7 +141,7 @@ function TaskState { (Get-ItemProperty $task -ErrorAction Ignore).State } # 2 : 
 try {
     Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
     Check 'le menu Démarrer ouvre la mascotte' { (Seated 'Gribouille') -eq 1 }
-    Check "et son atelier s'ouvre dans l'application" { (Ateliers) -eq 1 -and (Title) } 40 $said
+    Check "et son atelier s'ouvre dans l'application" { (Ateliers) -eq 1 -and (Title) -and (Title) -notlike 'pas de page*' } 40 $said
     Page "document.documentElement.lang === 'fr' || document.querySelector('.lang').click()" | Out-Null
     Check 'où l''on choisit qui va venir' { (Title) -like 'Qui va vivre*' } 10 $said
     Start-Sleep 3; Shot '1-atelier'
@@ -176,7 +180,7 @@ try {
     PageClick 'Le changer'; PageClick 'Tenues'; PageClick 'Astronaute'; PageClick "C’est bon !"
     Check "il met sa nouvelle tenue sur la barre, sans fichier à télécharger" { (Dressed 'top=space') -and (Page "document.querySelector('.done').textContent") -like '*regarde-le*' } 10 { Get-ChildItem $shelf | ForEach-Object Name }
     Start-Sleep 1; Shot '8-tenue'
-    Check 'sa garde-robe garde aussi celle qu''il quitte' { @(Get-Content "$shelf/garde-robe.txt").Count -eq 2 } 5
+    Check 'sa garde-robe garde aussi celle qu''il quitte' { @(Get-Content "$shelf/garde-robe.txt" -ErrorAction Ignore).Count -eq 2 } 5
     Page "location.hash = '#/'" | Out-Null; Start-Sleep 1
     Page "location.hash = '#/nom/animals-ruse/Ruse'" | Out-Null; Start-Sleep 1; PageClick "C’est parti !"
     Start-Sleep 1; Shot '8-deux'; Page "document.querySelectorAll('.choice')[1].click()" | Out-Null
@@ -201,6 +205,22 @@ try {
     Start-Process explorer.exe "shell:AppsFolder\$family!Gribouille"
     Check "ouverts au même instant, les deux s'assoient côte à côte" { (Seated 'Kiro') -eq 1 -and (Seated 'Bambou') -eq 1 -and [Math]::Abs([Win]::Middle((Pet 'Kiro')) - [Win]::Middle((Pet 'Bambou'))) -gt 50 }
     Start-Sleep 2; Shot '9-deux'
+    # Ils se connaissent à peine : l'un invite l'autre, ils font un concert, et chacun rentre à sa place.
+    Start-Sleep 6; Menu 'Kiro'; Shot '9-menu-deux'
+    Press @mate; Shot '9-copain'
+    Press @together
+    Check "l'un invite l'autre, et ils jouent ensemble" { [Win]::With((Pet 'Kiro')) -and [Win]::With((Pet 'Bambou')) } 25
+    Start-Sleep 5; Shot '9-ensemble'
+    Check 'le concert fini, chacun rentre à sa place' { -not [Win]::With((Pet 'Kiro')) -and -not [Win]::With((Pet 'Bambou')) -and [Win]::FromHome((Pet 'Kiro')) -lt 5 -and [Win]::FromHome((Pet 'Bambou')) -lt 5 } 60
+
+    # Le cadeau d'un ami : une boîte tombe, on l'ouvre, et celui qui en sort reste.
+    Invoke-Item "$store/Cadeau.gribouille"
+    Check 'le cadeau d''un ami tombe du ciel' { [Win]::First('GribouilleCadeau') -ne [IntPtr]::Zero }
+    Start-Sleep 4; Shot '9-cadeau'
+    [Win]::Click([Win]::First('GribouilleCadeau'), 118, 240); Start-Sleep 4; Shot '9-ouvert'
+    Press @stay
+    Check 'celui qui en sort vient vivre avec les deux autres' { (Seated 'Clochette') -eq 1 -and (Seated 'Kiro') -eq 1 -and (Seated 'Bambou') -eq 1 -and [Win]::First('GribouilleCadeau') -eq [IntPtr]::Zero } 20
+    Start-Sleep 3; Shot '9-trois'
 } catch {
     Write-Host "::error title=RATÉ::$_ (ligne $($_.InvocationInfo.ScriptLineNumber))"; $script:failures++
     Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } -MaxEvents 3 -ErrorAction Ignore | ForEach-Object Message

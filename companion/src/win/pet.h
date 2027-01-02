@@ -17,13 +17,16 @@
 
 inline constexpr wchar_t kPetClass[] = L"GribouillePet";
 
+// Ses trois tailles, en pixels par unité de dessin.
+inline constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
+
 // La fenêtre du compagnon : elle relie Windows (souris, écran, heure, batterie) à son cerveau.
 class Pet {
 public:
     // `file` : où il est rangé, pour se changer ; vide s'il ne le peut pas.
     // `command` : ce que Windows lancera pour le faire revenir. `guest` : la mascotte, qui laisse sa place
-    // au premier vrai compagnon.
-    Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest);
+    // au premier vrai compagnon. `visitor` : reçu en cadeau, il ne reste que jusqu'à son au revoir.
+    Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest, bool visitor);
     ~Pet();
     Pet(const Pet&) = delete;
     Pet& operator=(const Pet&) = delete;
@@ -35,6 +38,8 @@ public:
     static void greet(const std::string& id);
     static void sendGuestsAway();
     static bool seated(const std::string& id);
+    // Le milieu d'une place libre, à côté de ceux qui sont là.
+    static int freeSpot(const Desktop& desktop, float scale);
 
 private:
     // Ce que les autres processus et les recherches en ligne lui envoient.
@@ -50,6 +55,8 @@ private:
     void findSeat();
     void followWeather();
     void lookAround();
+    void lookAtMates();
+    void tellMates();
     void listen();
     void askDance();
     void render();
@@ -57,6 +64,7 @@ private:
     void remember(bool force = false);
     grib::World world() const;
     grib::Pt toUnits(LPARAM position) const;  // depuis le bord gauche de l'écran et celui de la barre
+    HWND windowOf(int who) const;
     core::Him him() const;
     core::Box area() const;
     int sway() const;  // la moitié de la place qu'il prend, en pixels
@@ -73,10 +81,16 @@ private:
     void openSnacks();
     void openGames();
     void openMusic();
+    void openMate();
+    void openFriends(int page, bool removing = false);
+    void openOffer();
+    void offer(bool outfit);
+    void openGifts();
     void openFriendship();
     void openMissions();
     void openAlbum(int page);
     Entry surprise(const grib::Reward& one, int page);
+    Entry seasons(std::function<void()> again);
     void doMission(grib::Goal goal);
     void openOutfits(int page);
     void openAtelier();
@@ -108,14 +122,16 @@ private:
 
     std::wstring file_;
     std::wstring badge_;  // écrit sur la fenêtre pour que les autres processus la reconnaissent
-    bool guest_ = false;
+    bool guest_ = false, visitor_ = false;
+    int gifts_ = 0;  // reçus sur cet ordinateur
+    int offerWords_ = 0;  // le petit mot du cadeau qu'on prépare
     float scale_ = 1;  // pixels par unité de dessin
     int home_ = 0;     // le milieu de sa place, en pixels
     int x_ = 0, y_ = 0;
     bool hidden_ = false, searching_ = false, held_ = false, settingsOpen_ = false;
     shared::Report report_;
     int size_ = 1;
-    bool seasonal_ = true, concerts_ = true, sound_ = false;
+    bool seasonal_ = true, concerts_ = true, mingles_ = true, sound_ = false;
     Speaker speaker_;
     Ears ears_;
     senses::Load load_;
@@ -124,6 +140,10 @@ private:
     int questions_ = 0;  // combien de fois on a déjà demandé à danser, quand il est arrivé
     std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
     std::vector<grib::Neighbour> neighbours_;
+    std::vector<HWND> around_;       // les fenêtres des compagnons, la sienne comprise
+    HWND mate_ = nullptr;            // la fenêtre de celui avec qui il fait quelque chose
+    grib::Note told_;
+    std::int64_t nextMates_ = 0;
     core::Box seat_;                 // la fenêtre où il est
     grib::App app_ = grib::App::None;
     std::int64_t nextScan_ = 0, nextApp_ = 0, ridingUntil_ = 0, studyEnd_ = 0;

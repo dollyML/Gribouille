@@ -3,8 +3,9 @@ import '@fontsource-variable/shantell-sans/full.css';
 import { MASCOT } from '../src/data/mascot';
 import { findCharacter } from '../src/data/characters';
 import { startEngine } from '../src/engine/engine';
-import { buildFile, toPng } from '../src/exe/build';
+import { buildFile, entriesOf, toPng } from '../src/exe/build';
 import { ICON_SIZES, clearChecksum, writeIcon } from '../src/exe/icon';
+import { appendPayload } from '../src/exe/payload';
 import type { Lang } from '../src/i18n';
 import { compose } from '../src/ui/tune';
 
@@ -68,6 +69,10 @@ const made = (id: string) => ({ ...findCharacter(id)!, nature: 'lively', lang: '
 const kiro = made('anime-kiro');
 files['essai/Kiro.gribouille'] = await buildFile(null, kiro);
 files['essai/Bambou.gribouille'] = await buildFile(null, made('animals-bambou'));
+// Le cadeau d'un ami : le même fichier que fait l'application avec « L'offrir ». Voir companion/src/core/gift.h.
+const present = await entriesOf(made('cinema-clochette'));
+present.set('gift', new TextEncoder().encode('version=1\nkind=pet\nfrom=0123abcd\ngiver=Léa\nwords=1'));
+files['essai/Cadeau.gribouille'] = appendPayload(new Uint8Array(0), present);
 files['essai/Kiro.exe'] = await buildFile(new Uint8Array(await (await fetch('/gribouille-base.bin')).arrayBuffer()), kiro);
 
 // … et l'air du site, pour qu'il danse.

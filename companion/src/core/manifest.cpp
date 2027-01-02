@@ -39,14 +39,14 @@ std::optional<Manifest> Manifest::of(const std::optional<Payload>& payload) {
     return parse({reinterpret_cast<const char*>(text->data()), text->size()});
 }
 
-std::string Manifest::dressed(std::string_view text, std::string_view look) {
+std::string Manifest::with(std::string_view text, std::string_view key, std::string_view value) {
     std::string next;
     while (!text.empty()) {
         const std::string_view line = text.substr(0, text.find('\n'));
         text.remove_prefix(std::min(text.size(), line.size() + 1));
-        if (!line.starts_with("look=")) next.append(line) += '\n';
+        if (line.substr(0, line.find('=')) != key) next.append(line) += '\n';
     }
-    return next.append("look=").append(look);
+    return next.append(key).append("=").append(value);
 }
 
 bool Manifest::firstGeneration(std::string_view text) {

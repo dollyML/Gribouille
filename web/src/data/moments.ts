@@ -30,7 +30,7 @@ export const MOMENTS: readonly Moment[] = [
   { who: 'music-kaya-flow', seed: 14, world: (now) => ({ music: { beat: now / TEMPO, tempo: TEMPO } }), until: doing('groove'), after: 2.1 },
   { who: 'animals-ruse', seed: 4, world: (now) => ({ app: APPS[Math.floor(now / 24) % APPS.length] }), until: doing('work'), after: 2 },
   { who: 'cinema-clochette', seed: 32, world: (now) => ({ ringing: (now - START) % 50 > 6 }), until: doing('ring'), after: 0.9 },
-  { who: 'animals-bambou', seed: 20, world: () => ({ studying: true }), until: doing('read'), after: 3 },
+  { who: 'animals-bambou', seed: 28, world: () => ({ studying: true }), until: doing('read'), after: 3 },
   { who: 'life-tuque', seed: 46, ask: 'magic', until: doing('magic'), after: 2.4, memory: 'r=100;w=3;', again: ['bubbles', 'moonwalk', 'float', 'spin', 'magic'] },
 ];
 

@@ -114,6 +114,13 @@ void drawIcon(Pen& pen, const Entry& item) {
         case Icon::Dots:
             for (const float x : {-7.5f, 0.f, 7.5f}) pen.draw(circle(x, 0, 3.1f), inked(blue, 0, 1.8f));
             break;
+        case Icon::Pair:
+            for (const float side : {-1.f, 1.f}) {
+                pen.draw(circle(side * 5.4f, side * 1.2f, 6.2f), inked(side < 0 ? blue : gold, 0.1f, 1.9f));
+                for (const float eye : {-2.f, 2.f}) pen.draw(circle(side * 5.4f + eye, side * 1.2f - 1, 0.9f), flat(kInk));
+                pen.line({{side * 5.4f - 2, side * 1.2f + 2}, {side * 5.4f, side * 1.2f + 3.2f}, {side * 5.4f + 2, side * 1.2f + 2}}, kInk, 1.4f);
+            }
+            break;
         case Icon::Window:
             pen.draw(roundRect(-10, -6, 20, 15, 2.5f), inked(kPaper, 0.08f, 2));
             pen.line({{-9, -2}, {9, -2}}, kInk, 1.8f);
