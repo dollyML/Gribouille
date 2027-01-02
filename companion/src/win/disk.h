@@ -29,6 +29,10 @@ struct Bin {
 Bin bin();
 bool emptyBin();
 
+// Ses petits carnets, dans son dossier à lui.
+std::string note(const wchar_t* name);
+void note(const wchar_t* name, const std::string& text);  // vide : on l'efface
+
 bool exists(const std::wstring& path);
 unsigned long long sizeOf(const std::wstring& path);
 // À la corbeille. Windows prévient si ce disque n'en a pas.

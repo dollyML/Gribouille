@@ -149,6 +149,15 @@ void setLikeYou(bool on) { writeInt(kRoot, L"LikeYou", on); }
 bool calls() { return readInt(kRoot, L"Calls", 1) != 0; }
 void setCalls(bool on) { writeInt(kRoot, L"Calls", on); }
 
+bool hushes() { return readInt(kRoot, L"Hushes", 1) != 0; }
+void setHushes(bool on) { writeInt(kRoot, L"Hushes", on); }
+bool day() { return readInt(kRoot, L"Day", 0) != 0; }
+void setDay(bool on) { writeInt(kRoot, L"Day", on); }
+std::wstring mutedMics() { return readText(kRoot, L"Mics"); }
+void setMutedMics(const std::wstring& list) { writeText(kRoot, L"Mics", list); }
+std::wstring lowered() { return readText(kRoot, L"Lowered"); }
+void setLowered(const std::wstring& list) { writeText(kRoot, L"Lowered", list); }
+
 int gifts() { return std::max(0, readInt(kRoot, L"Gifts", 0)); }
 bool receiveGift(const std::string& key) {
     std::string seen = text::narrow(readText(kRoot, L"GiftsSeen"));

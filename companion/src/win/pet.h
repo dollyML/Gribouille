@@ -9,6 +9,7 @@
 #include "../../../engine/brain.h"
 #include "../core/manifest.h"
 #include "../core/chores.h"
+#include "../core/days.h"
 #include "../core/files.h"
 #include "bubble.h"
 #include "desktop.h"
@@ -20,6 +21,7 @@
 #include "settings.h"
 #include "speaker.h"
 #include "text.h"
+#include "tools.h"
 #include "tidy.h"
 
 inline constexpr wchar_t kPetClass[] = L"GribouillePet";
@@ -138,6 +140,16 @@ private:
     Entry showing(const std::wstring& path);
     std::wstring nameIn(const std::wstring& path, std::size_t most = 24) const;
     std::wstring weigh(unsigned long long bytes) const;
+    // Ses outils (pages_tools.cpp).
+    void openTools();
+    void toggleMic();
+    void pickColor();
+    void openColor(COLORREF color);
+    void openKeyboard();
+    void followCleaning();
+    void countDay(DWORD front, int seconds);
+    void openDay(int date);
+    void openBattery();
     void openSenses();
     void openSettings();
     void openCity(const std::wstring& note);
@@ -187,6 +199,12 @@ private:
     std::size_t twinsAt_ = 0;
     pocket::Basket basket_;
     bool dragging_ = false;          // on sort un fichier de sa poche
+    bool first_ = false;             // le premier arrivé : lui seul s'occupe de ce qui ne se fait qu'une fois
+    bool muted_ = false, dayOn_ = false, hushes_ = true;
+    Dropper dropper_;
+    std::int64_t cleanBy_ = 0, nextMic_ = 0, nextDays_ = 0, nextCount_ = 0;  // le clavier se débloque à cette heure-là
+    int cleanShown_ = 0;
+    core::Days days_;
     int questions_ = 0;  // combien de fois on a déjà demandé à danser, quand il est arrivé
     std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
     std::vector<grib::Neighbour> neighbours_;

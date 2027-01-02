@@ -14,23 +14,11 @@
 namespace pocket {
 namespace {
 
-std::wstring home() {
-    PWSTR path = nullptr;
-    std::wstring found;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &path))) found = std::wstring(path) + L"\\Gribouille";
-    CoTaskMemFree(path);
-    if (!found.empty()) CreateDirectoryW(found.c_str(), nullptr);
-    return found.empty() ? found : found + L"\\poche.txt";
-}
-
+constexpr wchar_t kNote[] = L"poche.txt";
 void store(const std::vector<std::wstring>& paths) {
     std::string text;
     for (const std::wstring& path : paths) text += text::narrow(path) + "\n";
-    const HANDLE file = CreateFileW(home().c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return;
-    DWORD written = 0;
-    WriteFile(file, text.data(), DWORD(text.size()), &written, nullptr);
-    CloseHandle(file);
+    disk::note(kNote, text);
 }
 
 bool same(const std::wstring& a, const std::wstring& b) { return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL; }
@@ -82,13 +70,7 @@ public:
 
 std::vector<std::wstring> list() {
     std::vector<std::wstring> paths;
-    const HANDLE file = CreateFileW(home().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return paths;
-    std::string text(std::min<DWORD>(GetFileSize(file, nullptr), 1 << 20), '\0');
-    DWORD read = 0;
-    if (!ReadFile(file, text.data(), DWORD(text.size()), &read, nullptr)) read = 0;
-    CloseHandle(file);
-    text.resize(read);
+    const std::string text = disk::note(kNote);
     for (std::size_t from = 0, end; (end = text.find('\n', from)) != std::string::npos && paths.size() < kRoom; from = end + 1)
         if (end > from) paths.push_back(text::widen(std::string_view(text).substr(from, end - from)));
     return paths;
@@ -113,7 +95,7 @@ void take(const std::wstring& path) {
     store(all);
 }
 
-void empty() { DeleteFileW(home().c_str()); }
+void empty() { store({}); }
 
 bool copyFiles(HWND window, const std::vector<std::wstring>& paths) {
     std::wstring names;

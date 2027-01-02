@@ -65,6 +65,15 @@ void setLikeYou(bool on);
 bool calls();  // un appel qui arrive
 void setCalls(bool on);
 
+bool hushes();  // il baisse la musique pendant un appel
+void setHushes(bool on);
+bool day();  // il compte le temps passé sur chaque application ; non, tant qu'on ne l'a pas demandé
+void setDay(bool on);
+std::wstring mutedMics();  // les micros qu'il a coupés, et qu'il doit rouvrir
+void setMutedMics(const std::wstring& list);
+std::wstring lowered();    // les volumes qu'il a baissés, et qu'il doit remonter
+void setLowered(const std::wstring& list);
+
 // Les cadeaux d'amis reçus sur cet ordinateur.
 int gifts();
 // Vrai s'il est nouveau ; il compte alors pour un de plus.

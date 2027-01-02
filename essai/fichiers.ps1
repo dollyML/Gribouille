@@ -63,7 +63,7 @@ foreach ($f in 'devoir', 'cours') {
 }
 $bag = "$env:LOCALAPPDATA\Gribouille\poche.txt"
 Check 'deux fichiers dans sa poche' { (Get-Content $bag).Count -eq 2 }; Shot '2-poche'
-Start-Sleep 5; [M]::Right($kx, $ky); Shot '3-menu'; $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 149, $b.T + 138); Start-Sleep 1; Shot '4-poche'
+Start-Sleep 5; [M]::Right($kx, $ky); Shot '3-menu'; $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 149, $b.T + 94); Start-Sleep 1; Shot '4-poche'
 $b = [M]::Of('GribouilleBubble', 'Gribouille'); Drag ($b.L + 149) ($b.B - 84) 150 380 '5-tout'; Shot '6-rendu'
 Check 'les deux sortent ensemble' { (Test-Path out\recu-cours.txt) -and (Get-Content out\recu-cours.txt).Count -eq 2 }
 Check 'sa poche est vide' { -not (Get-Content $bag -ErrorAction Ignore) }
@@ -73,3 +73,37 @@ $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 77, $b.B - 150
 $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 149, $b.B - 84); Check 'le texte est copié' { (Get-Clipboard -Raw) -match 'vendredi 15 janvier' }
 $p = Get-Process Kiro; Say "mémoire : $([int]($p.PrivateMemorySize64 / 1MB)) Mo privés, $([int]($p.WorkingSet64 / 1MB)) Mo en tout"
 Check 'aucune aide ne traîne' { @(Get-Process Kiro).Count -eq 1 }
+
+# ————— Ses outils —————
+Get-Process panier -ErrorAction Ignore | Stop-Process; Start-Sleep 3
+function Volumes { & build\volumes.exe "$pwd\out\volumes.txt"; Start-Sleep -Milliseconds 300; Get-Content out\volumes.txt }
+function Page { [M]::Of('GribouilleBubble', 'Gribouille') }
+function Help { [M]::Right($kx, $ky); $b = Page; [M]::Click($b.L + 208, $b.B - 262) }  # « Ton PC », sans poche
+Say "avant : $((Volumes) -join ' | ')"
+Help; Shot '20-ton-pc'; $b = Page; [M]::Click($b.L + 77, $b.B - 84); Start-Sleep 1; Shot '21-chut'
+Say "coupé : $((Volumes) -join ' | ')"; Check 'tous les micros sont muets' { $m = @(Volumes | Select-String '^micro'); $m.Count -gt 0 -and -not ($m -match 'muet=0') }
+Start-Sleep 4; Shot '22-pancarte'; Help; Shot '23-rouvrir'; $b = Page; [M]::Click($b.L + 77, $b.B - 84); Check 'et se rouvrent' { -not (@(Volumes | Select-String '^micro') -match 'muet=1') }
+# La musique, puis un appel.
+$song = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-c', "`$p = [System.Media.SoundPlayer]::new('$pwd\build\musique.wav'); `$p.PlayLooping(); Start-Sleep 60"
+Start-Sleep 6; $mine = { @(Volumes | Select-String "pid=$($song.Id) ") -join ' ' }; Say "musique : $(& $mine)"
+Start-Process build\Discord.exe -ArgumentList "$pwd\build\sonnerie.wav", 0.1, 12 -WindowStyle Hidden; Start-Sleep 6; Say "appel : $(& $mine)"
+Check 'la musique baisse pendant un appel' { (& $mine) -match 'volume=35' } 3
+Start-Sleep 8; Say "après : $(& $mine)"; Check 'et remonte après' { (& $mine) -match 'volume=100' } 6
+Stop-Process $song.Id -ErrorAction Ignore
+# Sa pipette, son clavier, sa journée.
+function Tools { Help; $b = Page; [M]::Click($b.L + 208, $b.B - 84) }
+Start-Process notepad; Start-Sleep 4
+Tools; Shot '24-outils'; $b = Page; [M]::Click($b.L + 54, $b.B - 122); [M]::At(700, 300); Start-Sleep 1; Shot '25-pipette'; [M]::Down(); [M]::Up(); Start-Sleep 1; Shot '26-couleur'; Say "couleur : $(Get-Clipboard)"
+Check 'la pipette copie une couleur' { (Get-Clipboard) -match '^#[0-9A-F]{6}$' }
+Tools; $b = Page; [M]::Click($b.L + 149, $b.B - 122); Shot '27-clavier'; $b = Page; [M]::Click($b.L + 149, $b.B - 84); Start-Sleep 1; Shot '28-bloque'
+Set-Clipboard 'rien'; [M]::Click(700, 300); [System.Windows.Forms.SendKeys]::SendWait('abc'); Start-Sleep 1; Shot '29-rien'
+$b = Page; [M]::Click($b.L + 149, $b.B - 44); Start-Sleep 1; [M]::Click(700, 300); [System.Windows.Forms.SendKeys]::SendWait('oui'); Start-Sleep 1; Shot '30-oui'
+Tools; $b = Page; [M]::Click($b.L + 242, $b.B - 122); $b = Page; [M]::Click($b.L + 149, $b.B - 84); [M]::Click(700, 300); Start-Sleep 13; Tools; $b = Page; [M]::Click($b.L + 242, $b.B - 122); Shot '31-journee'
+# Dans un vrai dossier de l'Explorateur.
+New-Item -ItemType Directory -Force C:\dest | Out-Null; explorer C:\dest; Start-Sleep 5
+Start-Process build\panier.exe "`"$loads\devoir.txt`" `"$pwd\out\x.txt`""; Start-Sleep 2; Drag 150 380 $kx $ky '40-donne'; Get-Process panier | Stop-Process
+Start-Sleep 6; Shot '41-explorateur'; [M]::Right($kx, $ky); $b = Page; [M]::Click($b.L + 149, $b.T + 94); $b = Page; Drag ($b.L + 149) ($b.B - 84) 900 420 '42-vers-explorateur'; Start-Sleep 2; Shot '43-depose'
+Say "dest : $((Get-ChildItem C:\dest).Name -join ' ') ; encore là : $(Test-Path "$loads\devoir.txt")"
+Help; $b = Page; [M]::Click($b.L + 149, $b.B - 283); Start-Sleep 1; Shot '44-scan'
+$p = Get-Process Kiro; Say "mémoire à la fin : $([int]($p.PrivateMemorySize64 / 1MB)) Mo privés, $([int]($p.WorkingSet64 / 1MB)) Mo en tout"
+powercfg /a | ForEach-Object { Say $_ }

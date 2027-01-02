@@ -4,11 +4,12 @@
 #include <shellapi.h>
 
 #include <string>
+#include <vector>
 
 #include "../src/win/pocket.h"
 #include "../src/win/text.h"
 
-// Pour les essais : panier.exe <fichier à donner> <fichier où noter ce qu'on reçoit>.
+// Pour les essais : panier.exe <fichier à donner> <fichier où noter ce qu'on reçoit> [mégaoctets de mémoire à remplir].
 // On prend le fichier en tirant sa fenêtre, et on peut lui en déposer.
 namespace {
 
@@ -27,6 +28,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     PWSTR* const arguments = CommandLineToArgvW(GetCommandLineW(), &count);
     if (count < 3 || FAILED(OleInitialize(nullptr))) return 1;
     given = arguments[1], notes = arguments[2];
+    const std::vector<char> heavy(count > 3 ? std::size_t(_wtoi(arguments[3])) << 20 : 0, 1);
     WNDCLASSW kind{};
     kind.lpfnWndProc = proc, kind.hInstance = instance, kind.lpszClassName = L"Panier", kind.hbrBackground = HBRUSH(COLOR_WINDOW + 1), kind.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&kind);

@@ -17,6 +17,7 @@
 #include "../core/senses.h"
 #include "com.h"
 #include "senses.h"
+#include "settings.h"
 
 // Le niveau du son, de 0 à 1. Absent des en-têtes de MinGW, et hors de l'espace anonyme, comme dans startup.cpp :
 // sans cela, le compilateur croit que personne ne le fournit et remplace l'appel par une erreur.
@@ -117,7 +118,7 @@ float peakOf(IMMDevice& device) {
 }
 
 template <typename Each>
-void sessionsOf(IMMDevice& device, Each&& each) {
+void sessionsOf(IMMDevice& device, bool quietToo, Each&& each) {
     Com<IAudioSessionManager2> manager;
     Com<IAudioSessionEnumerator> list;
     int count = 0;
@@ -129,7 +130,7 @@ void sessionsOf(IMMDevice& device, Each&& each) {
         Com<IAudioSessionControl2> more;
         AudioSessionState state = AudioSessionStateInactive;
         DWORD process = 0;
-        if (FAILED(list->GetSession(i, &control)) || FAILED(control->GetState(&state)) || state != AudioSessionStateActive ||
+        if (FAILED(list->GetSession(i, &control)) || FAILED(control->GetState(&state)) || (!quietToo && state != AudioSessionStateActive) ||
             FAILED(control->QueryInterface(__uuidof(IAudioSessionControl2), reinterpret_cast<void**>(&more))) || more->IsSystemSoundsSession() == S_OK || FAILED(more->GetProcessId(&process)) ||
             process == GetCurrentProcessId())
             continue;
@@ -139,14 +140,72 @@ void sessionsOf(IMMDevice& device, Each&& each) {
 
 // Passe en revue les programmes qui se servent d'un micro, ou d'une sortie, en ce moment.
 template <typename Each>
-void sessions(IMMDeviceEnumerator& devices, EDataFlow flow, Each&& each) {
+void sessions(IMMDeviceEnumerator& devices, EDataFlow flow, Each&& each, bool quietToo = false) {
     Com<IMMDeviceCollection> all;
     UINT count = 0;
     if (FAILED(devices.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &all)) || FAILED(all->GetCount(&count))) return;
     for (UINT i = 0; i < count; ++i) {
         Com<IMMDevice> device;
-        if (SUCCEEDED(all->Item(i, &device))) sessionsOf(*device.p, each);
+        if (SUCCEEDED(all->Item(i, &device))) sessionsOf(*device.p, quietToo, each);
     }
+}
+
+// Le volume de chaque programme, comme dans le mélangeur de Windows, qui s'en souvient d'un jour à l'autre :
+// ce qu'il baisse est donc noté d'abord, pour être remonté même si l'ordinateur s'éteint au milieu.
+constexpr float kHushed = 0.35f;
+
+std::wstring nameOf(IAudioSessionControl& control) {
+    Com<IAudioSessionControl2> more;
+    LPWSTR id = nullptr;
+    if (FAILED(control.QueryInterface(__uuidof(IAudioSessionControl2), reinterpret_cast<void**>(&more))) || FAILED(more->GetSessionIdentifier(&id)) || !id) return {};
+    const std::wstring name = id;
+    CoTaskMemFree(id);
+    return name;
+}
+
+void lower(IMMDeviceEnumerator& devices, const std::vector<DWORD>& callers) {
+    std::wstring list;
+    std::vector<std::pair<std::wstring, float>> chosen;
+    const auto visit = [&](auto&& act) {
+        sessions(devices, eRender, [&](IAudioSessionControl& control, DWORD process) {
+            if (std::any_of(callers.begin(), callers.end(), [&](DWORD caller) { return senses::sameFamily(process, caller); }) || senses::callsFrom(process)) return;
+            Com<Meter> meter;
+            Com<ISimpleAudioVolume> volume;
+            if (SUCCEEDED(control.QueryInterface(kMeter, reinterpret_cast<void**>(&meter))) && SUCCEEDED(control.QueryInterface(__uuidof(ISimpleAudioVolume), reinterpret_cast<void**>(&volume)))) act(control, *meter.p, *volume.p);
+        });
+    };
+    visit([&](IAudioSessionControl& control, Meter& meter, ISimpleAudioVolume& volume) {
+        float peak = 0, level = 0;
+        const std::wstring name = nameOf(control);
+        if (name.empty() || FAILED(meter.GetPeakValue(&peak)) || peak < kSilence || FAILED(volume.GetMasterVolume(&level)) || level < 0.05f) return;
+        chosen.push_back({name, level});
+        list += std::to_wstring(int(level * 1000 + 0.5f)) + L"\t" + name + L"\n";
+    });
+    if (chosen.empty()) return;
+    shared::setLowered(list);
+    visit([&](IAudioSessionControl& control, Meter&, ISimpleAudioVolume& volume) {
+        const std::wstring name = nameOf(control);
+        for (const auto& [wanted, level] : chosen)
+            if (wanted == name) volume.SetMasterVolume(level * kHushed, nullptr);
+    });
+}
+
+// Chacun retrouve son volume, sauf si on y a touché entre-temps.
+void raise(IMMDeviceEnumerator& devices) {
+    const std::wstring list = shared::lowered();
+    if (list.empty()) return;
+    sessions(devices, eRender, [&](IAudioSessionControl& control, DWORD) {
+        const std::wstring name = nameOf(control);
+        const std::size_t at = name.empty() ? std::wstring::npos : list.find(L"\t" + name + L"\n");
+        if (at == std::wstring::npos) return;
+        const std::size_t from = at ? list.rfind(L'\n', at - 1) : std::wstring::npos;
+        const float before = float(_wtoi(list.c_str() + (from == std::wstring::npos ? 0 : from + 1))) / 1000;
+        Com<ISimpleAudioVolume> volume;
+        float level = 0;
+        if (FAILED(control.QueryInterface(__uuidof(ISimpleAudioVolume), reinterpret_cast<void**>(&volume))) || FAILED(volume->GetMasterVolume(&level)) || std::fabs(level - before * kHushed) > 0.02f) return;
+        volume->SetMasterVolume(before, nullptr);
+    }, true);
+    shared::setLowered({});
 }
 
 }  // namespace
@@ -160,8 +219,8 @@ void Ears::stop() {
     sound_ = music_ = ringing_ = talking_ = false;
 }
 
-void Ears::allow(bool sound, bool music, bool calls) {
-    wantMusic_ = music, wantCalls_ = calls;
+void Ears::allow(bool sound, bool music, bool calls, bool hush) {
+    wantMusic_ = music, wantCalls_ = calls, wantHush_ = hush && calls;
     if (!music) music_ = false;
     if (!calls) ringing_ = talking_ = false;
     if (!sound && !music && !calls) return stop();
@@ -185,6 +244,8 @@ void Ears::run() {
         core::Bell bell;
         std::unique_ptr<Loopback> loopback;
         std::wstring output;  // la sortie écoutée
+        bool hushed = false;
+        if (wantHush_ && devices.p) raise(*devices.p);  // resté d'une fois d'avant
         ULONGLONG nextCheck = 0, nextCalls = 0, lastSound = 0, soundSince = 0;
         while (!quit_ && devices.p) {
             const ULONGLONG time = GetTickCount64();
@@ -223,9 +284,12 @@ void Ears::run() {
                 nextCalls = time + (bell.ringing() ? kCheckMs : kCallsMs);
                 // Quelqu'un parle déjà ? On regarde seulement quel programme tient le micro, jamais ce qu'il entend.
                 bool talking = false, loud = false;
+                std::vector<DWORD> callers;
                 sessions(*devices.p, eCapture, [&](IAudioSessionControl&, DWORD process) {
                     const core::Program kind = core::programOf(senses::pathOf(process));
-                    talking = talking || kind == core::Program::Call || kind == core::Program::Browser || senses::callsFrom(process);
+                    if (kind != core::Program::Call && kind != core::Program::Browser && !senses::callsFrom(process)) return;
+                    talking = true;
+                    callers.push_back(process);
                 });
                 const DWORD front = senses::frontProcess();
                 sessions(*devices.p, eRender, [&](IAudioSessionControl& control, DWORD process) {
@@ -237,9 +301,11 @@ void Ears::run() {
                 });
                 bell.hear(double(time) / 1000, loud, talking);
                 talking_ = talking, ringing_ = bell.ringing();
+                if (const bool want = talking && wantHush_; want != hushed) hushed = want, want ? lower(*devices.p, callers) : raise(*devices.p);
             }
             Sleep(loopback ? kListenMs : kCheckMs);
         }
+        if (hushed && devices.p) raise(*devices.p);
     }
     CoUninitialize();
 }

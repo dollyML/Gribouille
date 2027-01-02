@@ -45,6 +45,8 @@ constexpr Custom kCustoms[] = {
     {7, 7, false, {6, 6, 6, 6}, Say::Surprise, 3},        // Surprise
     {9, 9, false, {0, 0, 0, 0}, Say::None, 0},            // Inspect
     {3.4f, 3.4f, false, {0, 0, 0, 0}, Say::None, 0},      // Conduct
+    {3.2f, 3.2f, false, {0, 0, 0, 0}, Say::None, 0},      // Hush
+    {9, 9, false, {0, 0, 0, 0}, Say::None, 0},            // Wipe
 };
 static_assert(std::size(kCustoms) == kHabits);
 
@@ -393,6 +395,23 @@ void habitPose(Pose& p, Habit habit, float t, float life) {
             p.hands[1] = {28 - 46 * sweep * (1 - proud) - 4 * proud, -8 - 26 * std::sin(sweep * kPi) - 14 * proud}, p.hands[0] = {-22, 14 - 20 * std::sin(sweep * kPi)};
             p.lean = 0.07f * (1 - 2 * sweep) * (1 - proud), p.turn = (0.5f - sweep) * (1 - proud), p.lookX = (0.8f - 1.6f * sweep) * (1 - proud), p.lookY = -0.5f * (1 - proud);
             p.mouth = proud > 0.4f ? Mouth::Happy : Mouth::Oh, p.joy = proud, p.fx[FxSparkle] = pulse(t, 0.2f, 0.5f, 2, 2.6f) * on;
+            dangle(p, t, 0.5f);
+            break;
+        }
+        case Habit::Hush: {
+            // Un doigt sur la bouche, un clin d'œil complice.
+            const float up = pulse(t, 0.1f, 0.5f, 2.5f, 2.9f);
+            p.hands[1] = between({17, 21}, {3, -17}, up), p.hands[0] = {-17, 21};
+            p.turn = 0.12f * up, p.tilt = 0.08f * up, p.lean = 0.05f * up, p.lookX = 0.3f * up, p.mouth = up > 0.5f ? Mouth::Oh : Mouth::Happy, p.brow = -0.2f * up;
+            p.open = 1 - 0.5f * pulse(t, 1.2f, 1.3f, 1.7f, 1.8f);
+            break;
+        }
+        case Habit::Wipe: {
+            // De grands gestes de chiffon devant lui, puis tout brille.
+            const float rub = pulse(t, 0.3f, 0.7f, 7, 7.4f), done = ease(t, 7.3f, 7.7f);
+            take(Hold::Cloth);
+            p.hands[1] = {8 + wave(t, 7) * 15 * rub, 14 + std::cos(t * 14) * 3 * rub}, p.hands[0] = {-5 + wave(t, 7) * 15 * rub, 15 + std::cos(t * 14) * 3 * rub};
+            p.lean = 0.07f * wave(t, 7) * rub, p.lookX = 0.7f * wave(t, 7) * rub, p.lookY = 0.7f * (1 - done), p.headY = 2 * (1 - done), p.mouth = done > 0.5f ? Mouth::Happy : Mouth::Flat, p.joy = done, p.fx[FxSparkle] = done * on;
             dangle(p, t, 0.5f);
             break;
         }
