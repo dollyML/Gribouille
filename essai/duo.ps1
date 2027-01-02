@@ -76,7 +76,7 @@ foreach ($family in $families.Keys) {
     [void](Wait { -not (Busy) } 60); Start-Sleep 2
     [W]::Right((Pet 'Kiro')); Start-Sleep 1; if ($family -eq 'jouer') { Grab 'menu' 1300 400 620 680 }
     Press 120 284; if ($family -eq 'jouer') { Grab 'copain' 1300 400 620 680 }
-    Press @($families[$family])
+    $at = $families[$family]; Press $at[0] $at[1]
     $both = Wait { [W]::With((Pet 'Kiro')) -ne 0 -and [W]::With((Pet 'Bambou')) -ne 0 } 25
     Say "$family : ensemble $both"
     Start-Sleep 1; foreach ($i in 1..3) { Strip "$family-$i" 18 220 }
