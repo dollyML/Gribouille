@@ -262,7 +262,8 @@ Press @weather
 Check 'décocher oublie la ville et la météo' { -not (Setting 'City') -and -not (Setting 'Latitude') -and -not (Setting 'WeatherAt') }
 [Win]::Escape((Bubble))
 
-# Une vraie fenêtre où grimper.
+# Une vraie fenêtre où grimper. Tout seul, il s'y mettrait au bout de 45 secondes, en plein milieu des essais à la souris : il attend qu'on le lui demande.
+Set-ItemProperty $registry Climbs 0 -Type DWord
 Start-Process notepad; Start-Sleep 5
 $note = [Win]::First('Notepad'); [Win]::Place($note, 900, 420, 800, 560); Start-Sleep 2
 $floor = [Win]::Bottom((Pet 'Kiro'))
@@ -287,7 +288,7 @@ Menu 'Kiro'; Press @help; Press @awake; Press @stop; Check '« Arrêter » le la
 $who = { "(pendant : $open, après : $([Win]::Front()))" }
 Check "son menu refermé, le clavier revient à la fenêtre d'avant" { $open -eq 'GribouilleBubble' -and [Win]::Front() -eq 'Notepad' } 0.7 $who
 Start-Sleep 6
-if ($floor - [Win]::Bottom((Pet 'Kiro')) -lt 100) { Menu 'Kiro'; Press @play; Press @climb } # déjà parti de lui-même ? Le même bouton le ferait redescendre
+Menu 'Kiro'; Set-ItemProperty $registry Climbs 1 -Type DWord; Start-Sleep 5; Press @play; Press @climb # il regarde ses réglages de temps en temps
 Check 'il grimpe sur le Bloc-notes' { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 400 } 40
 Start-Sleep 2; Shot '13-grimpe'
 $before = [Win]::Middle((Pet 'Kiro'))
