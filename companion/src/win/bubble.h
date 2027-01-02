@@ -25,6 +25,7 @@ public:
     bool moving() const { return shown_ ? rise_ < 1 : rise_ > 0; }
     void animate();
     bool visible() const { return shown_; }
+    bool pressed() const { return pressed_ >= 0; }
     bool speaking() const { return shown_ && layout_.sheet().isSpeech; }
     const std::wstring& typed() const { return typed_; }
     void type(std::wstring text) { typed_ = std::move(text); }  // avant d'ouvrir une page avec un champ

@@ -123,7 +123,7 @@ void Pet::followCleaning() {
         speak(say(L"Tout propre ! Ton clavier remarche.", L"All clean! Your keyboard works again."), kTalkMs, true);
     };
     if (left <= 0) return finish();
-    if (left == cleanShown_) return;
+    if (left == cleanShown_ || bubble_.pressed()) return;  // un clic commencé va jusqu'au bout
     cleanShown_ = left;
     Entry stop = button(say(L"C’est propre !", L"It’s clean!"), Icon::None, finish);
     stop.fill = kYellow;

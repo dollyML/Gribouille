@@ -310,11 +310,12 @@ void Ears::run() {
                 });
                 bell.hear(double(time) / 1000, loud, talking);
                 talking_ = talking, ringing_ = bell.ringing();
-                if (const bool want = talking && wantHush_; want != hushed) {
-                    hushed = want;
-                    if (want) lower(*devices.p, callers);
-                    else missing = raise(*devices.p);
-                } else if (missing && !hushed && time >= nextRaise) {
+                // À chaque fois : une musique a des silences, et une autre peut commencer au milieu de l'appel.
+                if (talking && wantHush_) {
+                    hushed = true, lower(*devices.p, callers);
+                } else if (hushed) {
+                    hushed = false, missing = raise(*devices.p);
+                } else if (missing && time >= nextRaise) {
                     nextRaise = time + 5000, missing = raise(*devices.p);
                 }
             }
