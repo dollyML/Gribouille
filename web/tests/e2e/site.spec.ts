@@ -261,8 +261,8 @@ test.describe('sur l’accueil', () => {
 
   test('il grimpe sur la fenêtre, et part avec elle', async ({ page }) => {
     await chip(page, 'Grimper').click();
-    await expect(page.locator(desk)).toHaveAttribute('data-doing', /sit|swing/, { timeout: 30_000 });
-    await expect(page.locator(desk)).toHaveAttribute('data-perched', 'true');
+    await expect(page.locator(desk)).toHaveAttribute('data-perched', 'true', { timeout: 30_000 });
+    await expect(page.locator(desk)).not.toHaveAttribute('data-doing', /climb|leap/); // installé, il fait ce qu'il veut
     const pane = page.locator('.desk .pane');
     const before = (await pane.boundingBox())!;
     await page.mouse.move(before.x + 12, before.y + before.height - 8);

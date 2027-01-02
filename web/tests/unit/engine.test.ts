@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { MOMENTS, Story } from '../../src/data/moments';
 import { COATS, OUTFITS, TABS, fits, outfitIn } from '../../src/data/wardrobe';
-import { Beast, type Life, Puppet, SPECIES, type Still, type World, phrase, speciesName, startEngine } from '../../src/engine/engine';
+import { ACTS, APPS, ASKS, Beast, type Life, MOODS, Puppet, SPECIES, type Still, type World, phrase, speciesName, startEngine } from '../../src/engine/engine';
 import { type Part, readParts, writeParts } from '../../src/look';
 
 // Le seul morceau du navigateur dont le moteur se sert.
@@ -20,6 +20,14 @@ const picture = (text: string, kind: Still = 'sitting'): string => Buffer.from(n
 const HUMAN = 'skin=f3c9a5;eyes=big,3f7fbf;hair=short,5b3a29;top=tee,e5243b,ffffff;bottom=jeans,4a63a8;shoes=sneakers,ffffff';
 
 describe('moteur', () => {
+  it('parle la même langue que le site : mêmes gestes, mêmes demandes, dans le même ordre', () => {
+    const source = readFileSync(resolve(import.meta.dirname, '../../../engine/brain.h'), 'utf8').replace(/\/\/.*/g, '');
+    const names = (list: string): string[] => source.match(new RegExp(`enum class ${list} : std::uint8_t \\{([^}]*)\\}`))![1]!.split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
+    expect([...ASKS]).toEqual(names('Ask'));
+    expect([...ACTS]).toEqual(names('Act'));
+    expect([...MOODS]).toEqual(names('Mood'));
+    expect([...APPS]).toEqual(names('App'));
+  });
   it('sait dessiner chaque choix de l’atelier', () => {
     const twins: string[] = [];
     for (const group of TABS.flatMap((tab) => tab.groups)) {

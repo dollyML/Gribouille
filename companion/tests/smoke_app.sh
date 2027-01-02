@@ -24,7 +24,7 @@ open(sys.argv[1], "wb").write(entry + struct.pack("<II", len(entry), zlib.crc32(
 PY
 w reg add 'HKCU\Software\Gribouille' /v Last /d ancien /f >/dev/null
 start "$app" "$home/Gribouille/ancien.gribouille"
-sleep 4; shot 0-ancien-fichier
+for i in $(seq 15); do xdotool search --onlyvisible --name "^Gribouille$" >/dev/null && break; sleep 1; done; sleep 1; shot 0-ancien-fichier
 check "un compagnon de la première génération donne un message" 'xdotool search --onlyvisible --name "^Gribouille$" >/dev/null && [ "$(seated Gribouille)" = 0 ]'
 env -i WINEPREFIX="$prefix" /usr/bin/wineserver -k; sleep 1
 start "$app"

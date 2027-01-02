@@ -88,7 +88,7 @@ cmake -S companion -B build/tests && cmake --build build/tests && ctest --test-d
 cd web && npm test && npm run build && npm run e2e
 ```
 
-`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus ; `smoke_app.sh`, `smoke_outfits.sh` et `smoke_duo.sh` font de même avec l’application, ses fichiers, sa garde-robe et deux compagnons qui jouent ensemble. À chaque pull request, GitHub installe aussi le paquet du Store sur un vrai Windows, avec une carte son virtuelle, et s'en sert : atelier, garde-robe, menus, fenêtre où grimper, musique, météo, promenade (`store/essai.ps1`).
+`companion/tests/smoke.sh compagnon.exe` lance un vrai compagnon dans Wine et clique dessus ; `smoke_app.sh`, `smoke_outfits.sh`, `smoke_duo.sh` et `smoke_gift.sh` font de même avec l’application, ses fichiers, sa garde-robe, deux compagnons qui jouent ensemble et un cadeau à déballer. À chaque pull request, GitHub installe aussi le paquet du Store sur un vrai Windows, avec une carte son virtuelle, et s'en sert : atelier, garde-robe, menus, deux compagnons ensemble, cadeau, fenêtre où grimper, musique, météo, promenade (`store/essai.ps1`).
 
 ## Limites connues
 
