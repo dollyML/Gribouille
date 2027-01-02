@@ -1,0 +1,35 @@
+00:54:35 au début : Bambou 3 Mo, 19 dessins, 8 fenêtres, 0.3 s de processeur
+00:54:35 au début : Kiro 3 Mo, 19 dessins, 8 fenêtres, 0.4 s de processeur
+00:54:40 jouer : ensemble True
+00:54:53 jouer : fini True, Kiro en 1808, Bambou en 1734
+00:54:58 musique : ensemble True
+00:55:14 musique : fini True, Kiro en 1803, Bambou en 1739
+00:55:19 complices : ensemble True
+00:55:37 complices : fini True, Kiro en 1386, Bambou en 1347
+00:55:42 gentils : ensemble True
+00:55:59 gentils : fini True, Kiro en 1429, Bambou en 1466
+00:56:29 betises : ensemble False
+00:56:44 attrapé : seuls à nouveau True
+00:56:47 betises : fini True, Kiro en 689, Bambou en 747
+00:56:59 surprise : ensemble True
+00:57:12 surprise : fini True, Kiro en 1444, Bambou en 1392
+00:57:12 après les jeux : Bambou 3 Mo, 19 dessins, 8 fenêtres, 3.5 s de processeur
+00:57:12 après les jeux : Kiro 3 Mo, 29 dessins, 15 fenêtres, 4.5 s de processeur
+00:57:57 après quarante menus : Bambou 3 Mo, 19 dessins, 8 fenêtres, 4.4 s de processeur
+00:57:57 après quarante menus : Kiro 4 Mo, 29 dessins, 16 fenêtres, 6.4 s de processeur
+00:57:58 minute 0 : Bambou 3 Mo, 19 dessins, 8 fenêtres, 4.4 s de processeur
+00:57:58 minute 0 : Kiro 4 Mo, 29 dessins, 16 fenêtres, 6.5 s de processeur
+00:59:58 minute 2 : Bambou 3 Mo, 19 dessins, 8 fenêtres, 7.3 s de processeur
+00:59:58 minute 2 : Kiro 3 Mo, 29 dessins, 15 fenêtres, 9.7 s de processeur
+01:01:58 minute 4 : Bambou 3 Mo, 19 dessins, 8 fenêtres, 9.9 s de processeur
+01:01:58 minute 4 : Kiro 3 Mo, 29 dessins, 15 fenêtres, 12.7 s de processeur
+01:03:58 minute 6 : Bambou 3 Mo, 19 dessins, 8 fenêtres, 12.6 s de processeur
+01:03:58 minute 6 : Kiro 3 Mo, 29 dessins, 15 fenêtres, 15.8 s de processeur
+01:05:58 minute 8 : Bambou 3 Mo, 19 dessins, 8 fenêtres, 15.3 s de processeur
+01:05:58 minute 8 : Kiro 3 Mo, 29 dessins, 15 fenêtres, 19.0 s de processeur
+01:07:58 minute 10 : Bambou 3 Mo, 19 dessins, 8 fenêtres, 18.0 s de processeur
+01:07:58 minute 10 : Kiro 3 Mo, 29 dessins, 15 fenêtres, 22.2 s de processeur
+01:08:58 d'eux-mêmes, ils ont joué 3 fois en 11 minutes
+01:08:58 libres (Kiro, Bambou) : 00 = 809, 01 = 466, 10 = 192, 11 = 570
+01:08:58 à la fin : Bambou 3 Mo, 19 dessins, 8 fenêtres, 19.4 s de processeur
+01:08:58 à la fin : Kiro 3 Mo, 29 dessins, 15 fenêtres, 23.8 s de processeur
