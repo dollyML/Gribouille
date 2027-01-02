@@ -55,6 +55,7 @@ struct Note {
     Stage stage = Quiet;
     bool free = false;   // on peut lui proposer quelque chose
     bool sad = false;
+    bool calls = false;  // c'est nous qui l'avons demandé : l'autre pose ce qu'il fait
     int at = 0;          // l'heure du début, en millisecondes
     int place = 0;       // leur lieu de rendez-vous, en dixièmes d'unité
     bool operator==(const Note&) const = default;

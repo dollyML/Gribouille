@@ -27,6 +27,9 @@ public static class W {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetPropW(IntPtr w, string name);
     public static int With(IntPtr w) { return (int)GetPropW(w, "With"); }
     [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint kind);
+    public static void Escape(IntPtr w) { PostMessageW(w, 0x100, (IntPtr)0x1B, IntPtr.Zero); }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetPropW")] static extern IntPtr Prop(IntPtr w, string name);
+    public static int Word(IntPtr w) { return (int)Prop(w, "Word"); }
     public static void Nudge() { mouse_event(1, 1, 0, 0, IntPtr.Zero); mouse_event(1, -1, 0, 0, IntPtr.Zero); }
     static void Send(IntPtr w, uint m, int x, int y) { PostMessageW(w, m, IntPtr.Zero, (IntPtr)(y << 16 | x)); }
     public static void ClickUp(IntPtr w, int x, int up) { Rect r = Box(w); int y = r.Bottom - r.Top - up; Send(w, 0x201, x, y); System.Threading.Thread.Sleep(100); Send(w, 0x202, x, y); }
@@ -93,15 +96,17 @@ Weigh 'après les jeux'
 # Le menu et la page des copains, quarante fois.
 foreach ($i in 1..40) { [W]::Right((Pet 'Kiro')); Start-Sleep -Milliseconds 250; [W]::ClickUp((Bubble), 120, 284); Start-Sleep -Milliseconds 250; [W]::ClickUp((Bubble), 77, 44); Start-Sleep -Milliseconds 150; [W]::Right((Pet 'Kiro')); Start-Sleep -Milliseconds 250 }
 Weigh 'après quarante menus'
+foreach ($b in [W]::All('GribouilleBubble')) { [W]::Escape($b) }; Start-Sleep 1; Grab 'avant-seuls' 1300 400 620 680
 # Puis on les laisse vivre, quelqu'un devant l'ordinateur.
-$clock = [Diagnostics.Stopwatch]::StartNew(); $was = $false; $times = 0; $next = 0
+$clock = [Diagnostics.Stopwatch]::StartNew(); $was = $false; $times = 0; $next = 0; $frees = @{}
 while ($clock.Elapsed.TotalMinutes -lt 11) {
     [W]::Nudge(); $now = Busy
     if ($now -and -not $was) { $times++; if ($times -le 4) { Start-Sleep 3; Strip "seuls-$times" 18 250 } }
-    $was = $now
-    if ($clock.Elapsed.TotalMinutes -ge $next) { Weigh "minute $next"; $next += 2 }
+    $was = $now; $free = '{0}{1}' -f ([W]::Word((Pet 'Kiro')) -shr 16 -band 1), ([W]::Word((Pet 'Bambou')) -shr 16 -band 1); $frees[$free] = 1 + $frees[$free]
+    if ($clock.Elapsed.TotalMinutes -ge $next) { Weigh "minute $next"; Grab "minute-$next" 1300 400 620 680; $next += 2 }
     Start-Sleep -Milliseconds 300
 }
 Say "d'eux-mêmes, ils ont joué $times fois en 11 minutes"
+Say ('libres (Kiro, Bambou) : ' + (($frees.Keys | Sort-Object | ForEach-Object { "$_ = $($frees[$_])" }) -join ', '))
 Weigh 'à la fin'
 Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; StartTime=(Get-Date).AddHours(-1)} -ErrorAction Ignore | ForEach-Object { Say "PLANTAGE $($_.Message)" }

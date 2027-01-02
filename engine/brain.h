@@ -255,7 +255,9 @@ private:
     float roomLeft() const { return x_ - (aloft_ ? ledge_.left : world_.left); }
     float roomRight() const { return (aloft_ ? ledge_.right : world_.right) - x_; }
     void together();
+    bool willing() const;
     bool sociable() const;
+    void answer(const Neighbour& caller);
     const Neighbour* neighbour(int who) const;
     std::optional<grib::Duo> idea(const Neighbour& with, std::optional<Family> family);
     bool propose(const Neighbour& with, std::optional<Family> family);
