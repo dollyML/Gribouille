@@ -19,6 +19,7 @@ struct Entry {
     Kind kind = Kind::Text;
     std::wstring text;
     std::function<void()> action;  // vide : on ne peut pas cliquer
+    std::function<void()> drag;    // la souris l'emporte ailleurs
     int share = 1;                 // 2 : la moitié de la largeur, 3 : le tiers
     bool on = false;               // case cochée, choix en cours
     bool locked = false;           // on le voit, mais il reste à gagner

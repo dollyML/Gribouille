@@ -6,6 +6,7 @@
 #include "../src/core/manifest.h"
 #include "../src/core/outfit.h"
 #include "../src/core/chores.h"
+#include "../src/core/files.h"
 #include "../src/core/gift.h"
 #include "../src/core/payload.h"
 #include "../src/core/placement.h"
@@ -284,7 +285,7 @@ static void choreTests() {
     CHECK(hogs({}, {}, {}).empty() && hogs({{7, 7, web, 1, 1, 1}}, {}, {}).size() == 1);
 
     const std::uint64_t mega = 1024 * 1024;
-    CHECK(weight(450 * mega, true) == "450 Mo" && weight(450 * mega, false) == "450 MB" && weight(1843 * mega, true) == "1,8 Go" && weight(2048 * mega, false) == "2.0 GB" && weight(1010 * mega, true) == "1,0 Go" && weight(10, true) == "1 Mo");
+    CHECK(weight(450 * mega, true) == "450 Mo" && weight(450 * mega, false) == "450 MB" && weight(1843 * mega, true) == "1,8 Go" && weight(2048 * mega, false) == "2.0 GB" && weight(1010 * mega, true) == "1,0 Go" && weight(10, true) == "1 Ko");
 
     using Step = Bedtime::Step;
     Bedtime bed;
@@ -346,8 +347,31 @@ static void tileTests() {
     CHECK(inside.left == 400 && inside.top == 400 && inside.right == 1000 && huge.left == 0 && huge.top == 0 && huge.right == 1450);
 }
 
+static void fileTests() {
+    CHECK(weight(900 * 1024, true) == "900 Ko" && weight(10, false) == "1 KB" && weight(252ull << 30, true) == "252 Go" && weight(3ull << 29, true) == "1,5 Go");
+    CHECK(heapOf("Photo.JPG") == Heap::Images && heapOf("tp1.final.pdf") == Heap::Documents && heapOf("film.mkv") == Heap::Videos && heapOf("air.flac") == Heap::Music && heapOf("Setup.exe") == Heap::Installers && heapOf("a.tar.gz") == Heap::Archives);
+    // On ne touche pas à ce qui n'est pas fini, à un raccourci, à un compagnon, ni à l'inconnu.
+    for (const char* name : {"film.mp4.crdownload", "a.part", "b.tmp", "Jeu.lnk", "desktop.ini", "Kiro.gribouille", "sansfin", ".pdf", "bizarre.xyz", "fin.", "a.pdf doc", ""}) CHECK(heapOf(name) == Heap::None);
+    CHECK(isPicture("a.PNG") && isPicture("IMG_1.heic") && !isPicture("a.svg") && !isPicture("png"));
+    CHECK(heapName(Heap::Videos, true) == "Vidéos" && heapName(Heap::Videos, false) == "Videos" && heapName(Heap::None, true).empty());
+    for (int i = 1; i < int(Heap::Count); ++i) CHECK(!heapName(Heap(i), true).empty() && !heapName(Heap(i), false).empty());
+    CHECK(numbered("photo.jpg", 2) == "photo (2).jpg" && numbered("notes", 3) == "notes (3)" && numbered(".env", 2) == ".env (2)");
+
+    const auto moves = readMoves(write(Move{"C:\\é.pdf", "C:\\Documents\\é.pdf"}) + "ligne coupée au mil\n\tb\na\t\n" + write(Move{"a", "b"}) + "x\ty\r\n");
+    CHECK(moves.size() == 3 && moves[0].from == "C:\\é.pdf" && moves[0].to == "C:\\Documents\\é.pdf" && moves[1].to == "b" && moves[2].to == "y");
+    const auto found = readFound(write(Found{5'000'000'000, "C:\\gros.iso"}) + "abc\tx\n12\n12\t\n-3\tz\n");
+    CHECK(found.size() == 1 && found[0].size == 5'000'000'000 && found[0].path == "C:\\gros.iso");
+    const auto twins = readTwins(write(std::vector<Twins>{{10, {"a", "b", "c"}}, {7, {"d", "e"}}}) + "3\tseul\n\n");
+    CHECK(twins.size() == 2 && twins[0].paths.size() == 3 && twins[0].waste() == 20 && twins[1].size == 7 && twins[1].paths[1] == "e" && Twins{}.waste() == 0);
+    CHECK(readTwins("").empty() && readFound("").empty() && readMoves("").empty());
+
+    CHECK(fitted({4000, 3000}, 2560).width == 2560 && fitted({4000, 3000}, 2560).height == 1920 && fitted({800, 600}, 2560).width == 800 && fitted({10000, 1}, 2560).height == 1);
+    CHECK(shortName("court.pdf", 20) == "court.pdf" && shortName("Rapport de laboratoire numéro trois.docx", 20).size() < 30 && shortName("Rapport de laboratoire numéro trois.docx", 20).ends_with(".docx"));
+    CHECK(shortName("ééééééééééééééé", 9) == "ééééé…ééé");
+}
+
 int main() {
-    choreTests(), tileTests();
+    choreTests(), tileTests(), fileTests();
     edgeTests(), programTests(), bellTests();
     payloadTests();
     giftTests();

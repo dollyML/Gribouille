@@ -14,69 +14,24 @@
 #include "../core/outfit.h"
 #include "atelier.h"
 #include "chores.h"
+#include "disk.h"
 #include "pet.h"
+#include "sheets.h"
 #include "shelf.h"
 #include "text.h"
 #include "weather.h"
 
 // Les pages de son menu. Chacune est une feuille : une liste d'éléments, de haut en bas.
-using grib::Ask;
-using grib::Hold;
-using Kind = Entry::Kind;
-using Icon = Entry::Icon;
 
 namespace {
 
 constexpr int kQuestionMs = 45000;    // sans réponse, la question du démarrage vaut « non »
-constexpr int kTipMs = 9000;
 constexpr int kWelcomeMs = 120000;    // la mascotte laisse le temps de lire
-constexpr int kTalkMs = 2800;
-constexpr int kPageWidth = 290;
 #ifndef GRIBOUILLE_MINUTE
 #define GRIBOUILLE_MINUTE 60000  // les essais comptent plus vite
 #endif
 constexpr std::int64_t kMinute = GRIBOUILLE_MINUTE;
-constexpr grib::Color kRose = grib::rgb(0xffb3c0), kYellow = grib::rgb(0xffe27a);
 
-std::int64_t now() { return std::int64_t(GetTickCount64()); }
-
-Entry title(std::wstring text) {
-    Entry item;
-    item.kind = Kind::Title;
-    item.text = std::move(text);
-    return item;
-}
-Entry words(std::wstring text, bool soft = false) {
-    Entry item;
-    item.text = std::move(text);
-    item.on = soft;
-    return item;
-}
-Entry button(std::wstring text, Icon icon, std::function<void()> action, int share = 1) {
-    Entry item;
-    item.kind = Kind::Button;
-    item.text = std::move(text);
-    item.icon = icon;
-    item.action = std::move(action);
-    item.share = share;
-    return item;
-}
-Entry tile(std::wstring text, Icon icon, std::function<void()> action, int share = 3) {
-    Entry item = button(std::move(text), icon, std::move(action), share);
-    item.kind = Kind::Tile;
-    return item;
-}
-Entry tile(std::wstring text, Hold what, std::function<void()> action, int share = 3) {
-    Entry item = tile(std::move(text), Icon::Thing, std::move(action), share);
-    item.thing = what;
-    return item;
-}
-Entry drawn(std::wstring text, std::function<void(grib::Pen&)> art, std::function<void()> action, int share = 3) {
-    Entry item = tile(std::move(text), Icon::None, std::move(action), share);
-    item.art = std::move(art);
-    return item;
-}
-using Art = std::function<void(grib::Pen&)>;
 // Son animal dans un carré de 24 sur 24 : en entier, ou de près, à tant d'unités de ses yeux.
 Art portrait(grib::Species species, const grib::Dress& dress, int stage) {
     const int shown = std::max(stage, 1);
@@ -125,6 +80,10 @@ void loupe(grib::Pen& pen) {
     pen.draw(grib::circle(-2.5f, -2.5f, 7), {grib::rgb(0xd6f1ff), grib::kInk, 2.2f});
     pen.line({{-6, -3.5f}, {-3.5f, -6}}, grib::kPaper, 2);
 }
+void twoWindows(grib::Pen& pen) {
+    pen.draw(grib::roundRect(-10.5f, -8, 10, 16, 2), grib::inked(grib::rgb(0xa9d8ff), 0.1f, 2)), pen.draw(grib::roundRect(1, -8, 10, 16, 2), grib::inked(grib::rgb(0xffb3c0), 0.1f, 2));
+    pen.line({{-9.5f, -4}, {-1.5f, -4}}, grib::kInk, 1.6f), pen.line({{2, -4}, {10, -4}}, grib::kInk, 1.6f);
+}
 void screen(grib::Pen& pen) {
     pen.line({{0, 5}, {0, 9}}, grib::kInk, 3), pen.line({{-5, 9.5f}, {5, 9.5f}}, grib::kInk, 2.4f);
     pen.draw(grib::roundRect(-10.5f, -9, 21, 14.5f, 2.5f), grib::inked(grib::rgb(0xa9d8ff), 0.1f, 2));
@@ -137,14 +96,6 @@ Entry cell(Art art, std::function<void()> action, bool on, bool locked) {
     item.action = std::move(action);
     item.share = 4;
     item.on = on, item.locked = locked;
-    return item;
-}
-Entry check(std::wstring text, bool on, std::function<void()> action) {
-    Entry item;
-    item.kind = Kind::Check;
-    item.text = std::move(text);
-    item.on = on;
-    item.action = std::move(action);
     return item;
 }
 Entry hearts(const grib::Memory& memory) {
@@ -249,6 +200,8 @@ void Pet::openMenu() {
         both.fill = kYellow;
         items.push_back(both);
     }
+    // Ce qu'il garde se reprend d'ici, sans chercher.
+    if (const std::size_t kept = pocket::list().size()) items.push_back(button(say(L"Sa poche : ", L"Pocket: ") + std::to_wstring(kept) + (kept > 1 ? say(L" fichiers", L" files") : say(L" fichier", L" file")), Icon::None, [this] { openPocket(); })), items.back().art = drawPocket;
     items.push_back(missions);
     items.push_back(help);
     items.push_back(tile(say(L"Câlin", L"Hug"), Icon::Heart, asking(Ask::Hug), 2));
@@ -442,7 +395,7 @@ void Pet::offer(bool outfit) {
     if (path.empty()) return open({{title(say(L"Oups !", L"Oops!")), words(say(L"Je n’ai pas réussi à faire le fichier. Il reste peut-être trop peu de place.", L"I couldn’t make the file. There may not be enough space left.")), backTo(&Pet::openMore)}, kPageWidth});
     Entry where = button(say(L"Voir le fichier", L"Show the file"), Icon::Window, [this, path] {
         bubble_.hide(false);
-        if (const PIDLIST_ABSOLUTE item = ILCreateFromPathW(path.c_str())) SHOpenFolderAndSelectItems(item, 0, nullptr, 0), ILFree(item);
+        disk::show(path);
     });
     where.fill = kYellow;
     open({{title(say(L"Ton cadeau est prêt !", L"Your gift is ready!")),
@@ -887,13 +840,12 @@ std::wstring Pet::lasting(std::int64_t left) const {
 
 void Pet::openHelp() {
     before_ = chores::running(), beforeAt_ = now();  // un premier relevé, pour voir ensuite qui travaille
-    Entry sleepy = tile(say(L"Mettre en veille", L"Put to sleep"), Icon::Moon, [this] { openSleep(); }, 2), awake = tile(say(L"Rester éveillé", L"Stay awake"), Hold::Mug, [this] { openAwake(); }, 2);
+    Entry sleepy = tile(say(L"Veille", L"Sleep"), Icon::Moon, [this] { openSleep(); }, 2), awake = tile(say(L"Éveillé", L"Awake"), Hold::Mug, [this] { openAwake(); }, 2);
     sleepy.on = bedtime_.on(), awake.on = awakeUntil_ != 0;
     Entry look = button(say(L"Qu’est-ce qui le ralentit ?", L"What slows it down?"), Icon::None, [this] { openScan(); });
     look.art = loupe;
     look.fill = kYellow;
-    Entry tidy = button(say(L"Ranger mes fenêtres", L"Tidy my windows"), Icon::Window, [this] { openWindows(); });
-    open({{title(say(L"Ton PC", L"Your PC")), look, sleepy, awake, tidy, backTo(&Pet::openMenu)}, kPageWidth});
+    open({{title(say(L"Ton PC", L"Your PC")), look, sleepy, awake, drawn(say(L"Fenêtres", L"Windows"), twoWindows, [this] { openWindows(); }, 2), drawn(say(L"Fichiers", L"Files"), drawFolder, [this] { openFiles(); }, 2), backTo(&Pet::openMenu)}, kPageWidth});
 }
 
 void Pet::openWindows() {

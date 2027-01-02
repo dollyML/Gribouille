@@ -2,19 +2,24 @@
 #include <windows.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "../../../engine/brain.h"
 #include "../core/manifest.h"
 #include "../core/chores.h"
+#include "../core/files.h"
 #include "bubble.h"
 #include "desktop.h"
 #include "ears.h"
+#include "helper.h"
 #include "photo.h"
+#include "pocket.h"
 #include "senses.h"
 #include "settings.h"
 #include "speaker.h"
+#include "text.h"
 #include "tidy.h"
 
 inline constexpr wchar_t kPetClass[] = L"GribouillePet";
@@ -115,6 +120,24 @@ private:
     void stopAwake();
     void watchOver();
     std::wstring lasting(std::int64_t left) const;
+    // Ses pages de fichiers (pages_files.cpp).
+    void given(std::vector<std::wstring> paths);
+    void openPicture(const std::wstring& path);
+    void openFiles();
+    void openPocket();
+    void openSort();
+    void openSpace();
+    void openBin();
+    void openBusy();
+    void carry(const std::vector<std::wstring>& paths);
+    bool hand(Helper::Work work, const std::vector<std::wstring>& arguments, const wchar_t* french, const wchar_t* english);
+    void hear(const Helper::Answer& answer);
+    void openText(const std::wstring& text);
+    void openBiggest(const std::vector<core::Found>& all, std::size_t from);
+    void openTwins(std::size_t at);
+    Entry showing(const std::wstring& path);
+    std::wstring nameIn(const std::wstring& path, std::size_t most = 24) const;
+    std::wstring weigh(unsigned long long bytes) const;
     void openSenses();
     void openSettings();
     void openCity(const std::wstring& note);
@@ -158,6 +181,12 @@ private:
     Tidy tidy_;
     core::Hog closing_;              // l'application qu'on vient de lui faire fermer
     std::int64_t closeBy_ = 0, nextClose_ = 0;
+    Helper helper_;                  // celui qui fait les gros travaux, à part
+    std::optional<Helper::Answer> answer_;  // sa réponse, en attendant que la bulle soit libre
+    std::vector<core::Twins> twins_;  // les doublons qui restent à regarder, et où on en est
+    std::size_t twinsAt_ = 0;
+    pocket::Basket basket_;
+    bool dragging_ = false;          // on sort un fichier de sa poche
     int questions_ = 0;  // combien de fois on a déjà demandé à danser, quand il est arrivé
     std::vector<core::Edge> edges_;  // où il peut s'asseoir, en pixels
     std::vector<grib::Neighbour> neighbours_;

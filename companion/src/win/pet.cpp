@@ -106,7 +106,8 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
       file_(file),
       badge_(badgeOf(manifest.id)),
       guest_(guest),
-      visitor_(visitor) {
+      visitor_(visitor),
+      basket_([this] { if (!dragging_) speak(say(L"Donne, je le garde !", L"Give it to me, I’ll keep it!"), kTalkMs, true); }, [this](std::vector<std::wstring> paths) { if (!dragging_) given(std::move(paths)); }) {
     settings_.refreshAutostart();
     questions_ = shared::danceQuestions();
     askedDance_ = questions_ >= kDanceQuestions;
@@ -128,6 +129,7 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
     brain_.update(world());
     render();
     ShowWindow(window_, hidden_ ? SW_HIDE : SW_SHOWNOACTIVATE);
+    if (!guest_) RegisterDragDrop(window_, &basket_);
     tick();
 
     if (guest_) welcome();
@@ -139,7 +141,7 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
 
 Pet::~Pet() {
     remember(true);
-    if (window_) DestroyWindow(window_);
+    if (window_) RevokeDragDrop(window_), DestroyWindow(window_);
 }
 
 void Pet::greet(const std::string& id) {
@@ -405,6 +407,9 @@ int Pet::tick() {
     if (time >= nextLook_) lookAtDesktop();
     if (time >= nextSave_) remember();
     watchOver();
+    if (auto answer = helper_.poll()) answer_ = std::move(answer);
+    // Il ne remplace pas une page qu'on est en train de lire, et attend la fin d'un film.
+    if (answer_ && !hidden_ && !held_ && (!bubble_.visible() || bubble_.speaking())) hear(*std::exchange(answer_, std::nullopt));
     if (bubbleUntil_ && time >= bubbleUntil_) {
         bubbleUntil_ = 0;
         bubble_.hide();
@@ -552,6 +557,9 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
                 brain_.release();
                 ReleaseCapture();
             }
+            return 0;
+        case WM_TIMER:
+            if (dragging_) tick();  // pendant qu'on emporte un fichier, Windows garde la main : il continue de vivre
             return 0;
         case WM_RBUTTONUP:
             now() < offerUntil_ ? openScan() : openMenu();

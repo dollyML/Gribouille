@@ -59,10 +59,12 @@ std::string weight(std::uint64_t bytes, bool french) {
     constexpr double kMega = 1024 * 1024;
     const double mega = double(bytes) / kMega;
     char text[32];
-    if (mega < 1000) std::snprintf(text, sizeof text, "%d %s", std::max(1, int(std::lround(mega))), french ? "Mo" : "MB");
+    if (mega < 0.95) std::snprintf(text, sizeof text, "%d %s", std::max(1, int(std::lround(mega * 1024))), french ? "Ko" : "KB");
+    else if (mega < 1000) std::snprintf(text, sizeof text, "%d %s", int(std::lround(mega)), french ? "Mo" : "MB");
     else {
         const int tenths = int(std::lround(mega / 1024 * 10));
-        std::snprintf(text, sizeof text, "%d%c%d %s", tenths / 10, french ? ',' : '.', tenths % 10, french ? "Go" : "GB");
+        if (tenths >= 1000) std::snprintf(text, sizeof text, "%d %s", (tenths + 5) / 10, french ? "Go" : "GB");
+        else std::snprintf(text, sizeof text, "%d%c%d %s", tenths / 10, french ? ',' : '.', tenths % 10, french ? "Go" : "GB");
     }
     return text;
 }
