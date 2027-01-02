@@ -1,0 +1,333 @@
+application	Set up job	﻿2027-01-02T07:16:29.4942847Z Current runner version: '2.338.2'
+application	Set up job	2027-01-02T07:16:29.4984459Z ##[group]Runner Image Provisioner
+application	Set up job	2027-01-02T07:16:29.4985048Z Hosted Compute Agent
+application	Set up job	2027-01-02T07:16:29.4985406Z Version: 20261207.648
+application	Set up job	2027-01-02T07:16:29.4985747Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+application	Set up job	2027-01-02T07:16:29.4986186Z Build Date: 2026-12-07T12:11:09Z
+application	Set up job	2027-01-02T07:16:29.4986561Z Worker ID: {66ba1ef9-a2a5-49a5-a21d-7935ee0ced74}
+application	Set up job	2027-01-02T07:16:29.4986957Z Region: centralus
+application	Set up job	2027-01-02T07:16:29.4987322Z Cloud: Azure
+application	Set up job	2027-01-02T07:16:29.4987641Z ##[endgroup]
+application	Set up job	2027-01-02T07:16:29.4988372Z ##[group]Operating System
+application	Set up job	2027-01-02T07:16:29.4988730Z Microsoft Windows Server 2025
+application	Set up job	2027-01-02T07:16:29.4989072Z 10.0.26100
+application	Set up job	2027-01-02T07:16:29.4989398Z Datacenter
+application	Set up job	2027-01-02T07:16:29.4989716Z ##[endgroup]
+application	Set up job	2027-01-02T07:16:29.4990038Z ##[group]Runner Image
+application	Set up job	2027-01-02T07:16:29.4990386Z Image: windows-2025-vs2026
+application	Set up job	2027-01-02T07:16:29.4990735Z Version: 20261213.340.1
+application	Set up job	2027-01-02T07:16:29.4991367Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+application	Set up job	2027-01-02T07:16:29.4992581Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+application	Set up job	2027-01-02T07:16:29.4993138Z ##[endgroup]
+application	Set up job	2027-01-02T07:16:29.4993774Z ##[group]GITHUB_TOKEN Permissions
+application	Set up job	2027-01-02T07:16:29.4994889Z Contents: read
+application	Set up job	2027-01-02T07:16:29.4995224Z Metadata: read
+application	Set up job	2027-01-02T07:16:29.4995583Z ##[endgroup]
+application	Set up job	2027-01-02T07:16:29.4996849Z Secret source: Actions
+application	Set up job	2027-01-02T07:16:29.4997324Z Cache mode: write
+application	Set up job	2027-01-02T07:16:29.4997735Z Prepare workflow directory
+application	Set up job	2027-01-02T07:16:29.5225611Z Prepare all required actions
+application	Set up job	2027-01-02T07:16:29.5272206Z Getting action download info
+application	Set up job	2027-01-02T07:16:29.8712724Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+application	Set up job	2027-01-02T07:16:29.9437830Z Download action repository 'actions/download-artifact@v8' (SHA:9000827ccba6bdab643e8b6fd33ac0654aef8333)
+application	Set up job	2027-01-02T07:16:30.1137629Z Download action repository 'LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759' (SHA:55846af113d30a2e6aa99be178b41a59ea92c759)
+application	Set up job	2027-01-02T07:16:30.2268190Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+application	Set up job	2027-01-02T07:16:30.3934963Z Complete job name: application
+application	Run actions/checkout@v7	﻿2027-01-02T07:16:30.5079210Z ##[group]Run actions/checkout@v7
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5080017Z with:
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5080296Z   repository: dollyML/Gribouille
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5083892Z   token: ***
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5084155Z   ssh-strict: true
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5084701Z   ssh-user: git
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5085104Z   persist-credentials: true
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5085428Z   clean: true
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5085716Z   sparse-checkout-cone-mode: true
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5086069Z   fetch-depth: 1
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5086356Z   fetch-tags: false
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5086641Z   show-progress: true
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5086926Z   lfs: false
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5087197Z   submodules: false
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5087490Z   set-safe-directory: true
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5087823Z   allow-unsafe-pr-checkout: false
+application	Run actions/checkout@v7	2027-01-02T07:16:30.5088305Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:30.6172845Z Syncing repository: dollyML/Gribouille
+application	Run actions/checkout@v7	2027-01-02T07:16:30.6174056Z ##[group]Getting Git version info
+application	Run actions/checkout@v7	2027-01-02T07:16:30.6174482Z Working directory is 'D:\a\Gribouille\Gribouille'
+application	Run actions/checkout@v7	2027-01-02T07:16:30.6728427Z [command]"C:\Program Files\Git\bin\git.exe" version
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0181315Z git version 2.56.1.windows.2
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0212617Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0223421Z Temporarily overriding HOME='D:\a\_temp\9c391957-5340-4608-8731-cf4397be93cb' before making global git config changes
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0224762Z Adding repository directory to the temporary git global config as a safe directory
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0230506Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Gribouille\Gribouille
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0800533Z Deleting the contents of 'D:\a\Gribouille\Gribouille'
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0803993Z ##[group]Determining repository object format
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0805537Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0806441Z ##[group]Initializing the repository
+application	Run actions/checkout@v7	2027-01-02T07:16:31.0811472Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\Gribouille\Gribouille
+application	Run actions/checkout@v7	2027-01-02T07:16:31.1468260Z Initialized empty Git repository in D:/a/Gribouille/Gribouille/.git/
+application	Run actions/checkout@v7	2027-01-02T07:16:31.1495839Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/dollyML/Gribouille
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2091156Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2092200Z ##[group]Disabling automatic garbage collection
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2097384Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2340013Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2341439Z ##[group]Setting up auth
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2342817Z Removing SSH command configuration
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2349725Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+application	Run actions/checkout@v7	2027-01-02T07:16:31.2598972Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+application	Run actions/checkout@v7	2027-01-02T07:16:32.5281597Z Removing HTTP extra header
+application	Run actions/checkout@v7	2027-01-02T07:16:32.5291427Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+application	Run actions/checkout@v7	2027-01-02T07:16:32.5591224Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+application	Run actions/checkout@v7	2027-01-02T07:16:32.9374608Z Removing includeIf entries pointing to credentials config files
+application	Run actions/checkout@v7	2027-01-02T07:16:32.9383727Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+application	Run actions/checkout@v7	2027-01-02T07:16:32.9621056Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+application	Run actions/checkout@v7	2027-01-02T07:16:33.3195624Z [command]"C:\Program Files\Git\bin\git.exe" config --file D:\a\_temp\git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+application	Run actions/checkout@v7	2027-01-02T07:16:33.3479155Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/Gribouille/Gribouille/.git.path D:\a\_temp\git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Run actions/checkout@v7	2027-01-02T07:16:33.3727507Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:D:/a/Gribouille/Gribouille/.git/worktrees/*.path D:\a\_temp\git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Run actions/checkout@v7	2027-01-02T07:16:33.4014362Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Run actions/checkout@v7	2027-01-02T07:16:33.4257404Z [command]"C:\Program Files\Git\bin\git.exe" config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Run actions/checkout@v7	2027-01-02T07:16:33.4514296Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:33.4574833Z ##[group]Fetching the repository
+application	Run actions/checkout@v7	2027-01-02T07:16:33.4577045Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +703680459579afca7993aa1481b76adb76f122d5:refs/remotes/pull/6/merge
+application	Run actions/checkout@v7	2027-01-02T07:16:34.7702796Z From https://github.com/dollyML/Gribouille
+application	Run actions/checkout@v7	2027-01-02T07:16:34.7703352Z  * [new ref]         703680459579afca7993aa1481b76adb76f122d5 -> pull/6/merge
+application	Run actions/checkout@v7	2027-01-02T07:16:34.7731024Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:34.7731446Z ##[group]Determining the checkout info
+application	Run actions/checkout@v7	2027-01-02T07:16:34.7732166Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:34.7739274Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+application	Run actions/checkout@v7	2027-01-02T07:16:34.8135198Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+application	Run actions/checkout@v7	2027-01-02T07:16:34.8370827Z ##[group]Checking out the ref
+application	Run actions/checkout@v7	2027-01-02T07:16:34.8376173Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/remotes/pull/6/merge
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9655105Z Note: switching to 'refs/remotes/pull/6/merge'.
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9655535Z 
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9655679Z You are in 'detached HEAD' state. You can look around, make experimental
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9655960Z changes and commit them, and you can discard any commits you make in this
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9656238Z state without impacting any branches by switching back to a branch.
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9656397Z 
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9656537Z If you want to create a new branch to retain commits you create, you may
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9656806Z do so (now or later) by using -c with the switch command. Example:
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9656951Z 
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657039Z   git switch -c <new-branch-name>
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657199Z 
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657269Z Or undo this operation with:
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657364Z 
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657418Z   git switch -
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657490Z 
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657612Z Turn off this advice by setting config variable advice.detachedHead to false
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9657782Z 
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9659624Z HEAD is now at 7036804 Merge 1e4335c47413927819d9a631a908ab800e3cd6f3 into 8b4dd2d272780eff46be8d831a432a62aba5e27e
+application	Run actions/checkout@v7	2027-01-02T07:16:34.9751559Z ##[endgroup]
+application	Run actions/checkout@v7	2027-01-02T07:16:35.0102262Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+application	Run actions/checkout@v7	2027-01-02T07:16:35.0317298Z 703680459579afca7993aa1481b76adb76f122d5
+application	Run actions/download-artifact@v8	﻿2027-01-02T07:16:35.0667051Z ##[group]Run actions/download-artifact@v8
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0667297Z with:
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0667425Z   name: contenu-application
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0667571Z   path: build/store
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0667709Z   merge-multiple: false
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0667868Z   repository: dollyML/Gribouille
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0668005Z   run-id: 53264602074
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0668131Z   skip-decompress: false
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0668261Z   digest-mismatch: error
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.0668391Z ##[endgroup]
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.1790272Z Downloading single artifact
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.3720670Z Preparing to download the following artifacts:
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.3721335Z - contenu-application (ID: 18452706644, Size: 44732357, Expected Digest: sha256:916902e27d087975e0d5296f263f3973fff463daf276ae0068eef863ed34d7e7)
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.6844664Z Redirecting to blob download url: https://productionresultssa5.blob.core.windows.net/actions-results/5878a0ab-1fd4-819f-aac4-cda6c8f83988/workflow-job-run-cca9d81c-c56e-581f-bf41-cdf0b830ffcc/artifacts/c77bc08141d8a54e764bb0526b97bba94618ca2fc9155959b7535a6399776501.zip
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.6845477Z Starting download of artifact to: D:\a\Gribouille\Gribouille\build\store
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.9110968Z (node:6904) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+application	Run actions/download-artifact@v8	2027-01-02T07:16:35.9111529Z (Use `node --trace-deprecation ...` to show where the warning was created)
+application	Run actions/download-artifact@v8	2027-01-02T07:16:36.8511669Z SHA256 digest of downloaded artifact is 916902e27d087975e0d5296f263f3973fff463daf276ae0068eef863ed34d7e7
+application	Run actions/download-artifact@v8	2027-01-02T07:16:36.8512700Z Artifact download completed successfully.
+application	Run actions/download-artifact@v8	2027-01-02T07:16:36.8512949Z Total of 1 artifact(s) downloaded
+application	Run actions/download-artifact@v8	2027-01-02T07:16:36.8522696Z Download artifact has finished successfully
+application	Empaqueter	﻿2027-01-02T07:16:36.8805805Z ##[group]Run store/empaqueter.ps1
+application	Empaqueter	2027-01-02T07:16:36.8806090Z ^[[36;1mstore/empaqueter.ps1^[[0m
+application	Empaqueter	2027-01-02T07:16:36.9381411Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+application	Empaqueter	2027-01-02T07:16:36.9381647Z ##[endgroup]
+application	Empaqueter	2027-01-02T07:16:39.2990084Z 
+application	Empaqueter	2027-01-02T07:16:39.3013777Z ^[[32;1mName           ^[[0m^[[32;1m   Length^[[0m
+application	Empaqueter	2027-01-02T07:16:39.3014194Z ^[[32;1m----           ^[[0m ^[[32;1m  ------^[[0m
+application	Empaqueter	2027-01-02T07:16:39.3014768Z Gribouille.msix 22238954
+application	Empaqueter	2027-01-02T07:16:39.3014911Z 
+application	Brancher une carte son	﻿2027-01-02T07:16:39.3526417Z ##[group]Run LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+application	Brancher une carte son	2027-01-02T07:16:39.3526711Z ##[endgroup]
+application	Brancher une carte son	2027-01-02T07:16:39.3569080Z ##[start-action display=Linux;id=__LABSN_sound-ci-helpers.__run]
+application	Brancher une carte son	2027-01-02T07:16:39.3580450Z ##[end-action id=__LABSN_sound-ci-helpers.__run;outcome=skipped;conclusion=skipped;duration_ms=0]
+application	Brancher une carte son	2027-01-02T07:16:39.3581704Z ##[start-action display=macOS;id=__LABSN_sound-ci-helpers.__run_2]
+application	Brancher une carte son	2027-01-02T07:16:39.3583965Z ##[end-action id=__LABSN_sound-ci-helpers.__run_2;outcome=skipped;conclusion=skipped;duration_ms=0]
+application	Brancher une carte son	2027-01-02T07:16:39.3584955Z ##[start-action display=Windows;id=__LABSN_sound-ci-helpers.__run_3]
+application	Brancher une carte son	2027-01-02T07:16:39.3684279Z ##[group]Run D:\a\_actions\LABSN\sound-ci-helpers\55846af113d30a2e6aa99be178b41a59ea92c759/windows/setup_sound.ps1
+application	Brancher une carte son	2027-01-02T07:16:39.3684736Z ^[[36;1mD:\a\_actions\LABSN\sound-ci-helpers\55846af113d30a2e6aa99be178b41a59ea92c759/windows/setup_sound.ps1^[[0m
+application	Brancher une carte son	2027-01-02T07:16:39.3730170Z shell: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.EXE -Command {0}
+application	Brancher une carte son	2027-01-02T07:16:39.3730440Z ##[endgroup]
+application	Brancher une carte son	2027-01-02T07:16:42.0515949Z Downloading https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip
+application	Brancher une carte son	2027-01-02T07:16:42.5141226Z File saved at D:\a\_actions\LABSN\sound-ci-helpers\55846af113d30a2e6aa99be178b41a59ea92c759\windows\vbcable.zip
+application	Brancher une carte son	2027-01-02T07:16:43.7380040Z The operation completed successfully.
+application	Brancher une carte son	2027-01-02T07:16:43.7380345Z 
+application	Brancher une carte son	2027-01-02T07:16:43.7399846Z Installing vbcable\vbMmeCable64_win10.inf
+application	Brancher une carte son	2027-01-02T07:16:44.2605155Z Device node created. Install is complete when drivers are installed...
+application	Brancher une carte son	2027-01-02T07:16:44.2607135Z Updating drivers for VBAudioVACWDM from D:\a\_actions\LABSN\sound-ci-helpers\55846af113d30a2e6aa99be178b41a59ea92c759\windows\vbcable\vbMmeCable64_win10.inf.
+application	Brancher une carte son	2027-01-02T07:16:44.2608611Z Drivers installed successfully.
+application	Brancher une carte son	2027-01-02T07:16:44.9312256Z 
+application	Brancher une carte son	2027-01-02T07:16:44.9312870Z Status FriendlyName           InstanceId     
+application	Brancher une carte son	2027-01-02T07:16:44.9313609Z ------ ------------           ----------     
+application	Brancher une carte son	2027-01-02T07:16:44.9314051Z OK     VB-Audio Virtual Cable ROOT\MEDIA\0000
+application	Brancher une carte son	2027-01-02T07:16:44.9314223Z 
+application	Brancher une carte son	2027-01-02T07:16:44.9314230Z 
+application	Brancher une carte son	2027-01-02T07:16:44.9314233Z 
+application	Brancher une carte son	2027-01-02T07:16:46.8468249Z The operation completed successfully.
+application	Brancher une carte son	2027-01-02T07:16:46.8468694Z 
+application	Brancher une carte son	2027-01-02T07:16:46.8946498Z ##[end-action id=__LABSN_sound-ci-helpers.__run_3;outcome=success;conclusion=success;duration_ms=7536]
+application	Installer et essayer	﻿2027-01-02T07:16:46.9067368Z ##[group]Run store/essai.ps1
+application	Installer et essayer	2027-01-02T07:16:46.9067600Z ^[[36;1mstore/essai.ps1^[[0m
+application	Installer et essayer	2027-01-02T07:16:46.9117023Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+application	Installer et essayer	2027-01-02T07:16:46.9117245Z ##[endgroup]
+application	Installer et essayer	2027-01-02T07:16:52.1567070Z s^@e^@t^@r^@e^@s^@ ^@w^@i^@l^@l^@ ^@n^@o^@w^@ ^@a^@t^@t^@e^@m^@p^@t^@ ^@t^@o^@ ^@a^@p^@p^@l^@y^@ ^@t^@h^@e^@ ^@f^@o^@l^@l^@o^@w^@i^@n^@g^@ ^@d^@i^@s^@p^@l^@a^@y^@ ^@s^@e^@t^@t^@i^@n^@g^@s^@:^@ ^@
+application	Installer et essayer	2027-01-02T07:16:52.1567615Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1567917Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1568810Z ^@ ^@ ^@W^@i^@d^@t^@h^@:^@ ^@ ^@ ^@ ^@ ^@ ^@ ^@ ^@ ^@ ^@1^@9^@2^@0^@
+application	Installer et essayer	2027-01-02T07:16:52.1569675Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1570435Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1571272Z ^@ ^@ ^@H^@e^@i^@g^@h^@t^@:^@ ^@ ^@ ^@ ^@ ^@ ^@ ^@ ^@ ^@1^@0^@8^@0^@
+application	Installer et essayer	2027-01-02T07:16:52.1571953Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1572728Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1573632Z ^@T^@h^@e^@ ^@n^@e^@w^@ ^@d^@i^@s^@p^@l^@a^@y^@ ^@s^@e^@t^@t^@i^@n^@g^@s^@ ^@h^@a^@v^@e^@ ^@b^@e^@e^@n^@ ^@s^@a^@v^@e^@d^@.^@
+application	Installer et essayer	2027-01-02T07:16:52.1574329Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1575123Z ^@
+application	Installer et essayer	2027-01-02T07:16:52.1575869Z ^@
+application	Installer et essayer	2027-01-02T07:17:02.6448476Z ok    le menu Démarrer ouvre la mascotte
+application	Installer et essayer	2027-01-02T07:17:07.2495538Z ok    et son atelier s'ouvre dans l'application
+application	Installer et essayer	2027-01-02T07:17:07.2663825Z ok    où l'on choisit qui va venir
+application	Installer et essayer	2027-01-02T07:17:10.8247361Z ok    fermer l'atelier laisse la mascotte
+application	Installer et essayer	2027-01-02T07:17:14.7600659Z ok    ouvrir le fichier fait venir Kiro à la place de la mascotte
+application	Installer et essayer	2027-01-02T07:17:17.8299632Z ok    le démarrage avec Windows est éteint au départ
+application	Installer et essayer	2027-01-02T07:17:18.6655033Z ok    « Oui » allume le démarrage avec Windows
+application	Installer et essayer	2027-01-02T07:17:45.1817796Z ok    la case du menu éteint le démarrage
+application	Installer et essayer	2027-01-02T07:17:46.0014454Z ok    la même case le rallume
+application	Installer et essayer	2027-01-02T07:17:47.4578440Z ok    au démarrage de Windows, Kiro revient sans son fichier
+application	Installer et essayer	2027-01-02T07:17:48.2839374Z ok    rouvrir l'application ouvre l'atelier pour le changer
+application	Installer et essayer	2027-01-02T07:17:48.2854199Z ok    sans créer de double
+application	Installer et essayer	2027-01-02T07:17:54.6508410Z ok    il met sa nouvelle tenue sur la barre, sans fichier à télécharger
+application	Installer et essayer	2027-01-02T07:17:55.7189923Z ok    sa garde-robe garde aussi celle qu'il quitte
+application	Installer et essayer	2027-01-02T07:17:59.7796242Z ok    un autre vient vivre avec lui
+application	Installer et essayer	2027-01-02T07:18:01.3592953Z ok    l'atelier l'annonce
+application	Installer et essayer	2027-01-02T07:18:05.0499704Z ok    le bouton ferme l'atelier
+application	Installer et essayer	2027-01-02T07:18:08.7568064Z ok    le deuxième repart
+application	Installer et essayer	2027-01-02T07:18:13.2684102Z ok    sa garde-robe est aussi dans son menu : une tenue s'y remet d'un clic
+application	Installer et essayer	2027-01-02T07:18:20.2210477Z ok    « Au revoir » le fait partir
+application	Installer et essayer	2027-01-02T07:18:20.5827512Z ok    un autre fichier fait venir un autre compagnon
+application	Installer et essayer	2027-01-02T07:18:23.9261174Z ok    ouverts au même instant, les deux s'assoient côte à côte
+application	Installer et essayer	2027-01-02T07:18:34.7703238Z ok    l'un invite l'autre, et ils jouent ensemble
+application	Installer et essayer	2027-01-02T07:18:51.1284198Z ok    le concert finit
+application	Installer et essayer	2027-01-02T07:18:53.3207198Z ok    et Kiro reprend sa place
+application	Installer et essayer	2027-01-02T07:18:53.3213425Z ok    et Bambou reprend sa place
+application	Installer et essayer	2027-01-02T07:18:53.6643291Z ok    le cadeau d'un ami tombe du ciel
+application	Installer et essayer	2027-01-02T07:19:02.7389914Z ok    celui qui en sort vient vivre avec les deux autres
+application	Installer et essayer	2027-01-02T07:19:08.1408596Z ok    désinstaller efface la copie du compagnon
+application	Installer et essayer	2027-01-02T07:19:08.4641768Z ok    le .exe tout seul marche aussi
+application	Installer et essayer	2027-01-02T07:19:12.2942785Z ok    sans ville, aucune météo
+application	Installer et essayer	2027-01-02T07:19:24.9900417Z ok    sa musique est silencieuse au départ
+application	Installer et essayer	2027-01-02T07:19:25.8108858Z ok    on peut lui demander le son
+application	Installer et essayer	2027-01-02T07:19:29.6779503Z ok    il garde le violon qu'on lui donne
+application	Installer et essayer	2027-01-02T07:19:41.8818151Z ok    la ville écrite est trouvée
+application	Installer et essayer	2027-01-02T07:19:41.8851686Z ok    la météo arrive (4294967288 °C)
+application	Installer et essayer	2027-01-02T07:19:43.7632769Z ok    décocher oublie la ville et la météo
+application	Installer et essayer	2027-01-02T07:19:56.4382118Z ok    deux fenêtres se rangent côte à côte, au pixel près
+application	Installer et essayer	2027-01-02T07:20:01.9444077Z ok    « Comme avant » les remet, agrandies ou non
+application	Installer et essayer	2027-01-02T07:20:01.9881982Z ok    au départ, il laisse dormir l'ordinateur
+application	Installer et essayer	2027-01-02T07:20:05.4658513Z ok    « Rester éveillé » le garde éveillé
+application	Installer et essayer	2027-01-02T07:20:08.9081786Z ok    « Arrêter » le laisse dormir de nouveau
+application	Installer et essayer	2027-01-02T07:20:14.2792027Z ok    il range les téléchargements par genre
+application	Installer et essayer	2027-01-02T07:20:16.1438099Z ok    « Comme avant » remet tout, et enlève ses dossiers
+application	Installer et essayer	2027-01-02T07:20:16.1458812Z ok    son aide s'en va dès qu'elle a fini
+application	Installer et essayer	2027-01-02T07:20:26.3269341Z ##[error]son menu refermé, le clavier revient à la fenêtre d'avant (pendant : Chrome_WidgetWin_1, après : Chrome_WidgetWin_2)
+application	Installer et essayer	2027-01-02T07:20:39.0370370Z ok    il grimpe sur le Bloc-notes
+application	Installer et essayer	2027-01-02T07:20:47.0857380Z ##[error]il part avec la fenêtre qu'on déplace 
+application	Installer et essayer	2027-01-02T07:20:50.7973502Z ok    perché tout en haut, son menu se range à côté de lui
+application	Installer et essayer	2027-01-02T07:20:51.8044436Z ok    il retombe quand on la ferme
+application	Installer et essayer	2027-01-02T07:21:36.9133983Z ##[error]et il rentre à sa place 
+application	Installer et essayer	2027-01-02T07:21:41.8680842Z ok    sans fenêtre ouverte, il rend le clavier au bureau, pas au bouton Démarrer
+application	Installer et essayer	2027-01-02T07:21:53.9621073Z ok    sans fenêtre où s'asseoir, il escalade le bord de l'écran
+application	Installer et essayer	2027-01-02T07:22:04.8091117Z ok    et il redescend en parapluie
+application	Installer et essayer	2027-01-02T07:22:20.1557888Z ok    il entend la musique, et demande s'il peut danser
+application	Installer et essayer	2027-01-02T07:22:21.0224380Z ok    « Oui » le laisse danser
+application	Installer et essayer	2027-01-02T07:22:33.0744803Z ok    la musique ne le fait pas tomber
+application	Installer et essayer	2027-01-02T07:25:42.6259322Z ok    quand on s'absente, il part se promener
+application	Installer et essayer	2027-01-02T07:25:44.0309103Z ok    quand on revient, il reprend sa place
+application	Installer et essayer	2027-01-02T07:26:04.5852105Z ##[error]fermer une application la ferme vraiment 
+application	Installer et essayer	2027-01-02T07:26:57.4393288Z ##[notice]9 puis 9 Mo, 57 puis 56 objets
+application	Installer et essayer	2027-01-02T07:26:57.4404707Z ok    quarante menus plus tard, il est toujours aussi léger (9 puis 9 Mo, 57 puis 56 objets)
+application	Installer et essayer	2027-01-02T07:27:01.1707940Z ok    une page ouverte, il reste léger (9 Mo)
+application	Installer et essayer	2027-01-02T07:27:02.2220117Z ##[error]Process completed with exit code 1.
+application	Joindre les images de la fiche du Store	﻿2027-01-02T07:27:02.2359239Z ##[group]Run Rename-Item build/store/captures essais
+application	Joindre les images de la fiche du Store	2027-01-02T07:27:02.2359603Z ^[[36;1mRename-Item build/store/captures essais^[[0m
+application	Joindre les images de la fiche du Store	2027-01-02T07:27:02.2359900Z ^[[36;1mCopy-Item store/captures build/store/captures -Recurse^[[0m
+application	Joindre les images de la fiche du Store	2027-01-02T07:27:02.2413467Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+application	Joindre les images de la fiche du Store	2027-01-02T07:27:02.2413742Z ##[endgroup]
+application	Run actions/upload-artifact@v7	﻿2027-01-02T07:27:02.5292181Z ##[group]Run actions/upload-artifact@v7
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5292499Z with:
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5292681Z   name: gribouille-microsoft-store
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5293021Z   path: build/store/Gribouille.msix
+application	Run actions/upload-artifact@v7	build/store/logo-300.png
+application	Run actions/upload-artifact@v7	build/store/captures
+application	Run actions/upload-artifact@v7	build/store/essais
+application	Run actions/upload-artifact@v7	
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5293373Z   if-no-files-found: warn
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5293586Z   compression-level: 6
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5293761Z   overwrite: false
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5293938Z   include-hidden-files: false
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5294135Z   archive: true
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.5294303Z ##[endgroup]
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.6826095Z Multiple search paths detected. Calculating the least common ancestor of all paths
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.6827594Z The least common ancestor is D:\a\Gribouille\Gribouille\build\store. This will be the root directory of the artifact
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.6828118Z With the provided path, there will be 61 files uploaded
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.6828603Z Artifact name is valid!
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.6828821Z Root directory input is valid!
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.9153965Z Uploading artifact: gribouille-microsoft-store.zip
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:02.9179678Z Beginning upload of artifact content to blob storage
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:03.7152208Z Uploaded bytes 8388608
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:03.9315966Z Uploaded bytes 16777216
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:03.9454768Z Uploaded bytes 25165824
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.1620963Z Uploaded bytes 33554432
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.3136039Z Uploaded bytes 38863242
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.3574092Z Finished uploading artifact content to blob storage!
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.3576599Z SHA256 digest of uploaded artifact is 7d972ef741b629594335057430a50e3fe0a3096d852d9afa3322ec5a43a384bd
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.3578350Z Finalizing artifact upload
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.7657979Z Artifact gribouille-microsoft-store successfully finalized. Artifact ID 18453191129
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.7658524Z Artifact gribouille-microsoft-store has been successfully uploaded! Final size is 38863242 bytes. Artifact ID is 18453191129
+application	Run actions/upload-artifact@v7	2027-01-02T07:27:04.7666499Z Artifact download URL: https://github.com/dollyML/Gribouille/actions/runs/53264602074/artifacts/18453191129
+application	Post Run actions/checkout@v7	﻿2027-01-02T07:27:04.8019096Z Post job cleanup.
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9105857Z [command]"C:\Program Files\Git\bin\git.exe" version
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9351992Z git version 2.56.1.windows.2
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9398394Z Temporarily overriding HOME='D:\a\_temp\e2aaf3fa-8925-48e4-8258-5c904ab8e15b' before making global git config changes
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9398882Z Adding repository directory to the temporary git global config as a safe directory
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9405404Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Gribouille\Gribouille
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9681022Z Removing SSH command configuration
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9689498Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+application	Post Run actions/checkout@v7	2027-01-02T07:27:04.9962856Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.4095781Z Removing HTTP extra header
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.4104277Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.4393790Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.8684727Z Removing includeIf entries pointing to credentials config files
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.8693489Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.8930027Z includeif.gitdir:D:/a/Gribouille/Gribouille/.git.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.8930444Z includeif.gitdir:D:/a/Gribouille/Gribouille/.git/worktrees/*.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.8930742Z includeif.gitdir:/github/workspace/.git.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.8930999Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.8965740Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/Gribouille/Gribouille/.git.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.9196171Z D:\a\_temp\git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.9238775Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/Gribouille/Gribouille/.git.path D\:\\a\\_temp\\git\-credentials\-6a6edf6c\-fa88\-4b86\-8770\-c882e6015281\.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.9509133Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:D:/a/Gribouille/Gribouille/.git/worktrees/*.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.9740240Z D:\a\_temp\git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:05.9775279Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:D:/a/Gribouille/Gribouille/.git/worktrees/*.path D\:\\a\\_temp\\git\-credentials\-6a6edf6c\-fa88\-4b86\-8770\-c882e6015281\.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.0043028Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.0267729Z /github/runner_temp/git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.0301576Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-6a6edf6c\-fa88\-4b86\-8770\-c882e6015281\.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.0564823Z [command]"C:\Program Files\Git\bin\git.exe" config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.0788899Z /github/runner_temp/git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.0824263Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-6a6edf6c\-fa88\-4b86\-8770\-c882e6015281\.config
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.1087088Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+application	Post Run actions/checkout@v7	2027-01-02T07:27:06.5125868Z Removing credentials config 'D:\a\_temp\git-credentials-6a6edf6c-fa88-4b86-8770-c882e6015281.config'
+application	Complete job	﻿2027-01-02T07:27:06.5291965Z Cleaning up orphan processes
+application	Complete job	2027-01-02T07:27:06.5478007Z Terminate orphan process: pid (6256) (python)
+application	Complete job	2027-01-02T07:27:06.5529970Z Terminate orphan process: pid (7244) (conhost)
+application	Complete job	2027-01-02T07:27:06.5662993Z Terminate orphan process: pid (4660) (panier)
