@@ -50,12 +50,12 @@ int prop(HWND window, const wchar_t* name) { return int(HandleToLong(GetPropW(wi
 // Ce que les compagnons se disent, écrit sur leurs fenêtres. Le dernier mot tient tout ce qui change d'un coup :
 // écrit après les autres et lu avant eux, il ne peut pas parler d'un vieux rendez-vous.
 constexpr const wchar_t *kWho = L"Who", *kWith = L"With", *kAt = L"At", *kPlace = L"Place", *kWord = L"Word";
-int wordOf(const grib::Note& n) { return n.duo | int(n.stage) << 8 | int(n.free) << 16 | int(n.sad) << 17; }
+int wordOf(const grib::Note& n) { return n.duo | int(n.stage) << 8 | int(n.free) << 16 | int(n.sad) << 17 | int(n.calls) << 18; }
 grib::Note noteOn(HWND pet) {
     grib::Note n;
     const int word = prop(pet, kWord);
     n.who = prop(pet, kWho), n.with = prop(pet, kWith), n.at = prop(pet, kAt), n.place = prop(pet, kPlace);
-    n.duo = word & 0xFF, n.stage = grib::Note::Stage(std::min(word >> 8 & 0xFF, int(grib::Note::Playing))), n.free = word >> 16 & 1, n.sad = word >> 17 & 1;
+    n.duo = word & 0xFF, n.stage = grib::Note::Stage(std::min(word >> 8 & 0xFF, int(grib::Note::Playing))), n.free = word >> 16 & 1, n.sad = word >> 17 & 1, n.calls = word >> 18 & 1;
     return n;
 }
 // Son numéro pour ses voisins : le même d'un jour à l'autre, puisqu'ils se souviennent de leur amitié.

@@ -9,7 +9,7 @@ namespace grib {
 namespace {
 
 constexpr double kAnswer = 2.6;    // le temps de dire oui
-constexpr float kPatience = 12;    // quand c'est nous qui l'avons demandé
+constexpr float kPatience = 20;    // quand c'est nous qui l'avons demandé : l'autre est peut-être en haut d'une fenêtre
 constexpr double kMeeting = 16;    // … et celui de se rejoindre
 constexpr float kFar = 1500;
 constexpr int kClock = 1 << 30;    // l'heure partagée tourne sur douze jours
@@ -72,10 +72,24 @@ const Neighbour* Brain::company(bool free) const {
     return best;
 }
 
+// Rien ne l'empêche de jouer, même s'il faut d'abord poser ce qu'il fait.
+bool Brain::willing() const {
+    return started_ && stage_ == Note::Quiet && !memory_.sulking && !world_.studying && app_ != App::Call && !world_.talking && !world_.ringing && !pressed_ && now_ - born_ > 6 && mood() != Mood::Angry;
+}
+
 bool Brain::sociable() const {
     const Act a = act_.act;
-    const bool calm = a == Act::Sit || a == Act::Swing || a == Act::Look || a == Act::Hum || a == Act::Stand || a == Act::Read || a == Act::Draw || a == Act::Yawn || a == Act::Juggle || a == Act::Groove || habit();
-    return calm && started_ && stage_ == Note::Quiet && !aloft_ && height_ == 0 && !memory_.sulking && !world_.studying && app_ != App::Call && !world_.talking && !world_.ringing && !pressed_ && now_ - born_ > 6 && mood() != Mood::Angry;
+    const bool calm = a == Act::Sit || a == Act::Swing || a == Act::Look || a == Act::Hum || a == Act::Stand || a == Act::Read || a == Act::Draw || a == Act::Yawn || a == Act::Juggle || a == Act::Groove || a == Act::Work || habit();
+    return calm && willing() && !aloft_ && height_ == 0;
+}
+
+// On l'appelle pour jouer. Il pose ce qu'il fait ; en haut d'une fenêtre, il descend d'abord.
+void Brain::answer(const Neighbour& caller) {
+    if (act_.act == Act::Bye || busy() || asleep() || sociable() || !willing()) return;
+    lastTouch_ = now_, roaming_ = false;
+    const Step ready{Act::Look, 6, caller.x > x_ ? 1.f : -1.f};
+    if (aloft_) now({{Act::Glide, 1e9f}, ready});
+    else now({ready});
 }
 
 std::optional<Duo> Brain::duo() const {
@@ -169,17 +183,21 @@ bool Brain::propose(const Neighbour& with, Duo duo) {
 }
 
 void Brain::invite(std::optional<Family> family) {
-    if (act_.act == Act::Bye || busy() || !started_ || aloft_) return;
+    if (act_.act == Act::Bye || busy() || !started_) return;
     asked_ = true;
     roaming_ = false, memory_.sulking = false;
     lastTouch_ = now_;
     partMate();
     wish_ = family ? *family : Family::Count;
-    if (const Neighbour* mate = company(); mate && propose(*mate, wish_)) return next();
-    // L'autre finit ce qu'il fait : on l'appelle, et on l'attend un peu.
-    if (const Neighbour* mate = company(false)) return now({{Act::Beckon, kPatience, mate->x > x_ ? 1.f : -1.f, Say::Invite}, {Act::Look, 3.2f, 0, Say::MateBusy}});
-    asked_ = false;
-    now({{Act::Look, 3.2f, 0, Say::MateBusy}});
+    if (const Neighbour* mate = company(); mate && !aloft_ && propose(*mate, wish_)) return next();
+    // L'autre est occupé : on l'appelle, et on l'attend un peu.
+    if (const Neighbour* mate = company(false)) {
+        const Step call{Act::Beckon, kPatience, mate->x > x_ ? 1.f : -1.f, Say::Invite}, sorry{Act::Look, 3.2f, 0, Say::MateBusy};
+        if (aloft_) return now({{Act::Glide, 1e9f}, call, sorry});
+        return now({call, sorry});
+    }
+    // Personne en vue ; il regarde à deux fois avant de le dire.
+    now({{Act::Beckon, 0.5f, 1}, {Act::Look, 3.2f, 0, Say::MateBusy}});
 }
 
 float Brain::spot() const { return middle_ + (onLeft_ ? -1.f : 1.f) * pairOf(duo_).gap / 2; }
@@ -260,14 +278,13 @@ void Brain::together() {
             join();
             break;
         }
-    if (stage_ == Note::Quiet && asked_) {
-        if (act_.act != Act::Beckon) asked_ = false;
-        else if (const Neighbour* ready = company(); ready && propose(*ready, wish_)) next();
-    }
+    if (stage_ == Note::Quiet)
+        for (const Neighbour& n : world_.neighbours)
+            if (n.note.calls && n.note.with == world_.me) answer(n);
     switch (stage_) {
         case Note::Asking:
             if (mate && heard && lead_ && mate->note.stage >= Note::Coming) join();
-            else if (since > kAnswer) {
+            else if (since > (asked_ ? double(kPatience) : kAnswer)) {
                 const bool wanted = asked_;
                 partMate(), asked_ = false;
                 nextDuo_ = now_ + between(40, 90);
@@ -306,13 +323,19 @@ void Brain::together() {
         }
         default: break;
     }
+    if (stage_ == Note::Quiet && asked_ && act_.act != Act::Glide) {
+        if (act_.act != Act::Beckon) asked_ = false;
+        else if (const Neighbour* ready = company(); ready && propose(*ready, wish_)) next();
+        else if (company(false)) act_.seconds = kPatience;
+    }
     if (const auto mine = duo()) {
         const float t = float(now_ - actStart_);
         x_ = spot() + way_ * duoShift(*mine, t, lasting_, part());
         facing_ = onLeft_ ? 1.f : -1.f;
         if (!told_ && t >= pairOf(*mine).at) told_ = true, say(pairOf(*mine).say, now_ - lastTalk_ > 8 ? 1.f : 0.f);
     }
-    note_ = {world_.me, mate_, int(duo_), stage_, sociable(), mood() == Mood::Sad, at_, (int(std::lround(middle_ * 10)) << 1) | int(onLeft_)};
+    const Neighbour* called = asked_ && stage_ == Note::Quiet ? company(false) : asked_ && stage_ == Note::Asking ? neighbour(mate_) : nullptr;
+    note_ = {world_.me, called ? called->note.who : mate_, int(duo_), stage_, sociable(), mood() == Mood::Sad, called != nullptr, at_, (int(std::lround(middle_ * 10)) << 1) | int(onLeft_)};
 }
 
 Part Brain::part() const {

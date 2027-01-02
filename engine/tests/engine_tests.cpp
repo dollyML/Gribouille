@@ -1336,6 +1336,36 @@ static void duoTests() {
         CHECK(couple.played.count(Duo::Boost));
         CHECK(couple.one.brain.height() == 420 || couple.one.did(Act::Leap));
     }
+    // L'un des deux est en haut d'une fenêtre : il descend d'abord.
+    for (const bool caller : {true, false}) {
+        Couple couple;
+        for (Life* life : {&couple.one, &couple.two}) life->world.ledges = {{1, 1100, 1500, 420, 1100, 1500, true, true, 0}};
+        Life& up = caller ? couple.one : couple.two;
+        up.brain.ask(Ask::Climb);
+        for (int i = 0; i < 1500 && up.brain.height() < 400; ++i) couple.step(0.04f);
+        CHECK(up.brain.height() > 400);
+        couple.pass(4);
+        couple.one.brain.invite();
+        for (int i = 0; i < 700 && !couple.one.brain.duo(); ++i) couple.step(0.04f);
+        CHECK(couple.one.brain.duo() && couple.two.brain.duo());
+    }
+    // On travaille, et ils font comme nous : ils jouent quand même ensemble, et viennent quand on les appelle.
+    for (const App app : {App::None, App::Code, App::Write, App::Draw}) {
+        Couple couple;
+        for (Life* life : {&couple.one, &couple.two}) life->world.app = app, life->world.minute = 27, life->world.celsius = -8;
+        couple.pass(7200, true, 0.05f);
+        int times = 0, came = 0;
+        for (const auto& [duo, many] : couple.played) times += many;
+        for (int i = 0; i < 20; ++i) {
+            couple.pass(37 + 3.3f * float(i % 7), true, 0.05f);
+            couple.one.brain.invite(Family::Play);
+            for (int k = 0; k < 400 && !couple.one.brain.duo(); ++k) couple.step(0.05f);
+            came += couple.one.brain.duo().has_value();
+            couple.pass(25, true, 0.05f);
+        }
+        std::printf("à deux, application %d : %.1f fois par heure, %d invitations sur 20\n", int(app), times / 2.0, came);
+        CHECK(times >= 14 && came >= 19);
+    }
     // Deux jours de huit heures : ils deviennent meilleurs amis, et tout finit par se voir.
     Couple couple;
     for (Life* life : {&couple.one, &couple.two}) life->world.ledges = {{1, 300, 900, 420, 300, 900, true, true, 0}};
