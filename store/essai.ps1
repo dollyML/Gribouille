@@ -47,7 +47,6 @@ public static class Win {
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int what, out Rect r, int size);
     public static int[] Seen(IntPtr w) { Rect r; DwmGetWindowAttribute(w, 9, out r, 16); return new[] { r.Left, r.Top, r.Right, r.Bottom }; }
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr w);
-    public static void Enter(IntPtr w) { PostMessageW(w, 0x100, (IntPtr)9, IntPtr.Zero); PostMessageW(w, 0x100, (IntPtr)13, IntPtr.Zero); }
     public static int Width(IntPtr w) { Rect r; GetWindowRect(w, out r); return r.Right - r.Left; }
     // La bulle est-elle sur son visage ?
     public static bool Covers(IntPtr bubble, IntPtr pet) { Rect b, p; GetWindowRect(bubble, out b); GetWindowRect(pet, out p); int x = (p.Left + p.Right) / 2, y = p.Bottom - 74; return x > b.Left && x < b.Right && y > b.Top && y < b.Bottom; }
@@ -107,8 +106,8 @@ function Press($x, $up) { [Win]::ClickUp((Bubble), $x, $up); Start-Sleep -Millis
 $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
 $outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 437; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
-$help = 208, 262; $scan = 149, 280; $awake = 208, 220; $tidy = 77, 138; $files = 208, 138; $tools = 208, 78; $sort = 149, 125; $go = 149, 84; $back = 73, 44; $pair = 54, 122; $undo = 149, 84; $hour = 54, 84; $stop = 149, 84; $closes = 73, 44
-$mate = 120, 284; $together = 147, 262; $stay = 120, 183
+$help = 208, 262; $scan = 149, 280; $awake = 208, 220; $tidy = 77, 138; $files = 208, 138; $tools = 208, 78; $sort = 149, 125; $go = 149, 84; $back = 73, 44; $pair = 54, 122; $undo = 149, 84; $hour = 54, 84; $stop = 149, 84; $first = 149, 302; $closes = 73, 44
+$mate = 120, 300; $together = 147, 262; $stay = 120, 183
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
 function Hug { [Win]::TouchRight((Pet 'Kiro')); Start-Sleep 1; [Win]::Front(); [Win]::TouchUp((Bubble), $hug[0], $hug[1]); Start-Sleep -Milliseconds 400 }
@@ -283,20 +282,12 @@ Check 'au départ, il laisse dormir l''ordinateur' { -not (Awake) } 1
 Menu 'Kiro'; Press @help; Press @awake; Press @hour; Check '« Rester éveillé » le garde éveillé' { Awake } 5
 Menu 'Kiro'; Press @help; Press @awake; Press @stop; Check '« Arrêter » le laisse dormir de nouveau' { -not (Awake) } 5
 [Win]::Escape((Bubble)); Start-Sleep 1
-# Il range les téléchargements, avec son aide, puis remet tout.
-$loads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
-Set-Content "$loads/devoir été.pdf" 'un devoir'; Set-Content "$loads/chanson.mp3" 'une chanson'
-Menu 'Kiro'; Press @help; Press @files; Shot '12-fichiers'; Press @sort; Shot '12-avant-de-ranger'; Press @go
-Check 'il range les téléchargements par genre' { (Test-Path "$loads/Documents/devoir été.pdf") -and (Test-Path "$loads/Musique/chanson.mp3") -and -not (Test-Path "$loads/chanson.mp3") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
-Start-Sleep 1; Shot '12-range'; Press @back
-Check '« Comme avant » remet tout, et enlève ses dossiers' { (Test-Path "$loads/devoir été.pdf") -and (Test-Path "$loads/chanson.mp3") -and -not (Test-Path "$loads/Musique") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
-Check 'son aide s''en va dès qu''elle a fini' { @(Get-Process Kiro).Count -eq 1 } 5
-Remove-Item "$loads/devoir été.pdf", "$loads/chanson.mp3" -ErrorAction Ignore; Start-Sleep 6
 # On écrivait : son menu refermé, le clavier revient à notre texte, sans recliquer dedans.
 [Win]::TouchUp($note, 300, 200); Start-Sleep 1; $open = Hug
 $who = { "(pendant : $open, après : $([Win]::Front()))" }
 Check "son menu refermé, le clavier revient à la fenêtre d'avant" { $open -eq 'GribouilleBubble' -and [Win]::Front() -eq 'Notepad' } 0.7 $who
-Start-Sleep 6; Menu 'Kiro'; Press @play; Press @climb
+Start-Sleep 6
+if ($floor - [Win]::Bottom((Pet 'Kiro')) -lt 100) { Menu 'Kiro'; Press @play; Press @climb } # déjà parti de lui-même ? Le même bouton le ferait redescendre
 Check 'il grimpe sur le Bloc-notes' { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 400 } 40
 Start-Sleep 2; Shot '13-grimpe'
 $before = [Win]::Middle((Pet 'Kiro'))
@@ -322,6 +313,16 @@ Check "sans fenêtre où s'asseoir, il escalade le bord de l'écran" { $floor - 
 Start-Sleep 2; Shot '13-bord'
 Check 'et il redescend en parapluie' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 25
 
+# Il range les téléchargements, avec son aide, puis remet tout.
+$loads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+Set-Content "$loads/devoir été.pdf" 'un devoir'; Set-Content "$loads/chanson.mp3" 'une chanson'
+Menu 'Kiro'; Press @help; Press @files; Shot '12-fichiers'; Press @sort; Shot '12-avant-de-ranger'; Press @go
+Check 'il range les téléchargements par genre' { (Test-Path "$loads/Documents/devoir été.pdf") -and (Test-Path "$loads/Musique/chanson.mp3") -and -not (Test-Path "$loads/chanson.mp3") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
+Start-Sleep 1; Shot '12-range'; Press @back
+Check '« Comme avant » remet tout, et enlève ses dossiers' { (Test-Path "$loads/devoir été.pdf") -and (Test-Path "$loads/chanson.mp3") -and -not (Test-Path "$loads/Musique") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
+Check 'son aide s''en va dès qu''elle a fini' { @(Get-Process Kiro).Count -eq 1 } 5
+Remove-Item "$loads/devoir été.pdf", "$loads/chanson.mp3" -ErrorAction Ignore; Start-Sleep 6
+
 # De la musique, si la machine a de quoi l'entendre.
 if (Get-CimInstance Win32_SoundDevice) {
     $song = [System.Media.SoundPlayer]::new("$store/musique.wav"); $song.PlayLooping()
@@ -340,11 +341,12 @@ Check "quand on s'absente, il part se promener" { [Win]::FromHome((Pet 'Kiro')) 
 [Win]::Nudge(); Start-Sleep -Milliseconds 700; Shot '15-il-court'
 Check 'quand on revient, il reprend sa place' { [Win]::Nudge(); [Win]::FromHome((Pet 'Kiro')) -lt 5 } 20
 
-# Sa loupe trouve le navigateur, de loin le plus lourd, et le ferme comme avec sa croix.
+# Une application bien lourde : sa loupe la met en tête de liste, et il la ferme comme avec sa croix.
+Start-Process "$store/panier.exe" "`"$env:TEMP/rien.txt`" `"$env:TEMP/recu.txt`" 600"
 Start-Sleep 3; Menu 'Kiro'; Press @help; Press @scan; Start-Sleep 1; Shot '16-scan'
-[Win]::Enter((Bubble)); Start-Sleep 1; Shot '16-application'
+Press @first; Start-Sleep 1; Shot '16-application'
 Press @closes; Start-Sleep 1; Shot '16-fermee'
-Check 'fermer une application la ferme vraiment' { -not (Get-Process msedge -ErrorAction Ignore | Where-Object MainWindowHandle) } 10
+Check 'fermer une application la ferme vraiment' { -not (Get-Process panier -ErrorAction Ignore) } 10
 Start-Sleep 6
 
 # Il restera ouvert des jours entiers : ouvrir ses pages ne doit rien laisser derrière.

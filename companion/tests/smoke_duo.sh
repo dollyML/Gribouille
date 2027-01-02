@@ -18,7 +18,7 @@ xdotool key Escape; sleep 1
 start "$app" "$second"
 sleep 6; press 800 450 # « Non »
 sleep 1; shot 3-repondu; menu; shot 4-menu-deux
-press 860 213; sleep 1; shot 5-page-copain
+press 860 194; sleep 1; shot 5-page-copain
 press 860 235 # « Musique »
 for i in 1 2 3 4 5 6 7 8; do sleep 1; shot "6-ensemble-$i"; done
 sleep 18; menu; press 940 450 # « Au revoir »

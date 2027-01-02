@@ -64,7 +64,7 @@ Le cerveau (`engine/brain.cpp`) ne dépend pas de Windows : l'heure, la souris, 
 | L'application de devant | Le nom du programme, comparé à une liste | Il ne regarde pas ce qu'on y fait |
 | Les appels | Une application d'appels qui fait du bruit, puis le programme qui se sert du micro (`win/ears.cpp`). Pendant l'appel, il baisse le son des autres | Il ne sait ni qui appelle ni ce qui se dit |
 
-Chacun s'éteint dans « Plus », « Réglages », « Ce qu'il remarque ». Rien n'est gardé ni envoyé.
+Chacun s'éteint dans « Plus », « Réglages », « Ce qu'il remarque ». Rien n'est envoyé, et il ne garde que le temps par application, sept jours, si on l'active.
 
 | Dossier | Contenu |
 | --- | --- |
