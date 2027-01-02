@@ -108,7 +108,7 @@ $yes = 180, 44; $no = 70, 44; $more = 77, 44; $bye = 206, 44; $left = 80, 44
 $returns = 100, 286; $weather = 100, 140; $snacks = 206, 183; $cookie = 56, 183
 $outfits = 232, 125; $hug = 77, 183; $play = 77, 104; $climb = 75, 437; $music = 140, 84; $violin = 140, 176; $sound = 120, 83
 $help = 208, 262; $scan = 149, 280; $awake = 208, 220; $tidy = 77, 138; $files = 208, 138; $tools = 208, 78; $sort = 149, 125; $go = 149, 84; $back = 73, 44; $pair = 54, 122; $undo = 149, 84; $hour = 54, 84; $stop = 149, 84; $closes = 73, 44
-$mate = 120, 284; $together = 147, 262; $stay = 120, 183
+$mate = 120, 300; $together = 147, 262; $stay = 120, 183
 $settings = 155, 125 # avec ou sans la ligne « Retirer sa couverture »
 # Un câlin, avec la vraie souris. Rend la fenêtre qui avait le clavier pendant que le menu était ouvert.
 function Hug { [Win]::TouchRight((Pet 'Kiro')); Start-Sleep 1; [Win]::Front(); [Win]::TouchUp((Bubble), $hug[0], $hug[1]); Start-Sleep -Milliseconds 400 }
