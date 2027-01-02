@@ -19,6 +19,8 @@ jobs:
           mkdir -p pret && python3 essai/sons.py pret && cp build/win/gribouille.exe build/win/panier.exe pret/
           LOOK='skin=f3c9a5;eyes=big,7a4dff;brows=thick,3f3566;hair=spiky,3f3566;hat=band,e5243b;top=wrap,3d4a6b,e5243b;bottom=joggers,2f3a56;shoes=sandals,35303d;neck=scarf,e5243b;back=sword'
           python3 essai/kiro.py pret/Kiro.exe Kiro test-kiro lively "$LOOK" build/win/gribouille.exe
+          cmake -S companion -B build/vite -DCMAKE_TOOLCHAIN_FILE=mingw.cmake -DCMAKE_CXX_FLAGS=-DGRIBOUILLE_MINUTE=2000 && cmake --build build/vite -j4 --target gribouille
+          python3 essai/kiro.py pret/Vite.exe Vite test-vite lively "$LOOK" build/vite/gribouille.exe
           python3 essai/kiro.py pret/Bambou.exe Bambou test-bambou gentle 'body=panda,35303d,ffffff;skin=35303d;neck=scarf,8fdca6' build/win/gribouille.exe
           python3 essai/kiro.py pret/En.exe Kiro test-en lively "$LOOK" build/win/gribouille.exe en
           G="x86_64-w64-mingw32-g++-posix -O2 -static -s -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00"

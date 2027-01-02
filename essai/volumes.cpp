@@ -16,13 +16,13 @@ int main(int c, char** v) {
         e->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &all); all->GetCount(&n);
         for (UINT i = 0; i < n; ++i) {
             IMMDevice* d = nullptr; all->Item(i, &d);
-            if (flow == eCapture) { IAudioEndpointVolume* ev = nullptr; BOOL m = 0; d->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, (void**)&ev); ev->GetMute(&m); fprintf(f, "micro %u muet=%d\n", i, m); continue; }
+            if (flow == eCapture) { IAudioEndpointVolume* ev = nullptr; BOOL m = 0; d->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, (void**)&ev); ev->GetMute(&m); fprintf(f, "micro %u muet=%d\n", i, m); }
             IAudioSessionManager2* m = nullptr; IAudioSessionEnumerator* l = nullptr; int k = 0;
             d->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, (void**)&m); m->GetSessionEnumerator(&l); l->GetCount(&k);
             for (int j = 0; j < k; ++j) {
                 IAudioSessionControl* s = nullptr; l->GetSession(j, &s); IAudioSessionControl2* s2 = nullptr; s->QueryInterface(__uuidof(IAudioSessionControl2), (void**)&s2); ISimpleAudioVolume* sv = nullptr; s->QueryInterface(__uuidof(ISimpleAudioVolume), (void**)&sv);
                 DWORD p = 0; s2->GetProcessId(&p); float vol = 0; sv->GetMasterVolume(&vol); AudioSessionState st; s->GetState(&st);
-                fprintf(f, "son pid=%lu etat=%d volume=%d\n", p, int(st), int(vol * 100 + .5f));
+                fprintf(f, "%s pid=%lu etat=%d volume=%d\n", flow == eCapture ? "ecoute" : "son", p, int(st), int(vol * 100 + .5f));
             }
         }
     }

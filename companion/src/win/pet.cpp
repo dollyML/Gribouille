@@ -146,7 +146,7 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
 Pet::~Pet() {
     remember(true);
     keyboard::unlock();
-    if (first_ && !days_.empty()) disk::note(L"journee.txt", days_.write());
+    keepDays();
     if (pets().size() < 2) mic::restore();
     if (window_) RevokeDragDrop(window_), DestroyWindow(window_);
 }
@@ -232,6 +232,7 @@ void Pet::lookAtDesktop() {
     dayOn_ = shared::day(), hushes_ = shared::hushes();
     first_ = !guest_;
     for (const HWND other : pets()) first_ = first_ && (other == window_ || !cameBefore(other, window_));
+    if (!dayOn_ || !first_) days_ = {};  // on a tout effacé, ou c'est un voisin qui compte
     if ((muted_ = mic::off()) && first_ && now() >= nextMic_) nextMic_ = now() + 1500, mic::watch(), muted_ = mic::off();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
     if (canvas_.width() == 0 || scale != scale_) {
@@ -250,9 +251,9 @@ void Pet::lookAtDesktop() {
         if (hide) bubble_.hide(), speaker_.stop(), heard_ = {};
         ShowWindow(window_, hide ? SW_HIDE : SW_SHOWNOACTIVATE);
     }
-    // Derrière un film ou un jeu en plein écran, il n'écoute plus rien.
+    // Derrière un film ou un jeu en plein écran, il n'écoute plus rien. Seul un appel déjà commencé est suivi jusqu'au bout.
     const bool curious = dance_ == shared::Dance::Unasked && !askedDance_ && !guest_;
-    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, !hidden_ && calls_, first_ && hushes_);
+    ears_.allow(!hidden_ && curious, !hidden_ && dance_ == shared::Dance::Yes, (!hidden_ || ears_.talking()) && calls_, first_ && hushes_);
     // La barre des tâches se remet parfois devant : on reprend sa place, sans voler le clavier.
     // À deux, celui qui suit reste derrière celui qui mène : sinon ils se passeraient devant sans arrêt.
     if (!hidden_) SetWindowPos(window_, mate_ && !brain_.leads() ? mate_ : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -602,6 +603,7 @@ LRESULT Pet::handle(UINT message, WPARAM w, LPARAM l) {
             return 0;
         case WM_ENDSESSION:
             remember(true);
+            if (w) keepDays();
             if (w && first_) mic::restore();  // l'ordinateur s'éteint : demain, le micro marche
             return 0;
         case WM_CLOSE:

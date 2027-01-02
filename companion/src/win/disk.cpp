@@ -228,12 +228,16 @@ std::optional<std::string> sort(bool french) {
     int moved = 0, kept = 0;
     for (const auto& [name, heap] : files) {
         const std::wstring from = home + L"\\" + name, place = home + L"\\" + text::widen(core::heapName(heap, french));
+        if (inUse(from)) {
+            ++kept;
+            continue;
+        }
         CreateDirectoryW(longer(place).c_str(), nullptr);
         std::wstring to = place + L"\\" + name;
         for (int i = 2; exists(to) && i < 1000; ++i) to = place + L"\\" + text::widen(core::numbered(text::narrow(name), i));
         const std::string line = core::write(core::Move{text::narrow(from), text::narrow(to)});
         DWORD written = 0;
-        const bool ok = !inUse(from) && WriteFile(notes, line.data(), DWORD(line.size()), &written, nullptr) && written == line.size() && MoveFileExW(longer(from).c_str(), longer(to).c_str(), 0);
+        const bool ok = WriteFile(notes, line.data(), DWORD(line.size()), &written, nullptr) && written == line.size() && MoveFileExW(longer(from).c_str(), longer(to).c_str(), 0);
         ++(ok ? moved : kept);
     }
     CloseHandle(notes);
