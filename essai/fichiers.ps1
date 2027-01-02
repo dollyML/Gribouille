@@ -56,23 +56,23 @@ Ask ranger fr | Out-Null; Get-ChildItem $loads -Recurse -File | ForEach-Object {
 Set-Content "$loads\devoir.txt" 'bonjour'; Set-Content "$loads\cours.txt" 'salut'
 New-Item 'HKCU:\Software\Gribouille' -Force | Out-Null; Set-ItemProperty 'HKCU:\Software\Gribouille' Climbs 0 -Type DWord  # il reste en bas : la souris doit le trouver
 Start-Process build\Kiro.exe; Start-Sleep 6
-function Where { $k = [M]::Of('GribouillePet', 'Kiro'); $script:kx = [int](($k.L + $k.Ri) / 2); $script:ky = $k.T + 93 }
+function Seek { $k = [M]::Of('GribouillePet', 'Kiro'); $script:kx = [int](($k.L + $k.Ri) / 2); $script:ky = $k.T + 93 }
 $k = [M]::Of('GribouillePet', 'Kiro'); $kx = [int](($k.L + $k.Ri) / 2); $ky = $k.T + 93
 Shot '0-debut'
 $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 70, $b.B - 44)
 function Drag($x, $y, $to, $tx, $name) { [M]::At($x, $y); Start-Sleep -Milliseconds 300; [M]::Down(); foreach ($i in 1..20) { [M]::At([int]($x + ($to - $x) * $i / 20), [int]($y + ($tx - $y) * $i / 20)) }; Start-Sleep -Milliseconds 500; Shot $name; [M]::Up(); Start-Sleep 1 }
 foreach ($f in 'devoir', 'cours') {
-  Start-Process build\panier.exe "`"$loads\$f.txt`" `"$pwd\out\recu-$f.txt`""; Start-Sleep 2; Where; Drag 150 380 $kx $ky "1-$f"
+  Start-Process build\panier.exe "`"$loads\$f.txt`" `"$pwd\out\recu-$f.txt`""; Start-Sleep 2; Seek; Drag 150 380 $kx $ky "1-$f"
   if ($f -eq 'devoir') { Get-Process panier | Stop-Process }
 }
 $bag = "$env:LOCALAPPDATA\Gribouille\poche.txt"
 Check 'deux fichiers dans sa poche' { (Get-Content $bag).Count -eq 2 }; Shot '2-poche'
-Start-Sleep 5; Where; [M]::Right($kx, $ky); Shot '3-menu'; $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 149, $b.T + 94); Start-Sleep 1; Shot '4-poche'
+Start-Sleep 5; Seek; [M]::Right($kx, $ky); Shot '3-menu'; $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 149, $b.T + 94); Start-Sleep 1; Shot '4-poche'
 $b = [M]::Of('GribouilleBubble', 'Gribouille'); Drag ($b.L + 149) ($b.B - 84) 150 380 '5-tout'; Shot '6-rendu'
 Check 'les deux sortent ensemble' { (Test-Path out\recu-cours.txt) -and (Get-Content out\recu-cours.txt).Count -eq 2 }
 Check 'sa poche est vide' { -not (Get-Content $bag -ErrorAction Ignore) }
 # Une image donnée : il la lit.
-Get-Process panier | Stop-Process; Start-Process build\panier.exe "`"$loads\note.png`" `"$pwd\out\recu-note.txt`""; Start-Sleep 5; Where; Drag 150 380 $kx $ky '7-image'; Shot '8-image'
+Get-Process panier | Stop-Process; Start-Process build\panier.exe "`"$loads\note.png`" `"$pwd\out\recu-note.txt`""; Start-Sleep 5; Seek; Drag 150 380 $kx $ky '7-image'; Shot '8-image'
 $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 77, $b.B - 150); Shot '9-lit'; Start-Sleep 4; Shot '10-lu'
 $b = [M]::Of('GribouilleBubble', 'Gribouille'); [M]::Click($b.L + 149, $b.B - 84); Check 'le texte est copié' { (Get-Clipboard -Raw) -match 'vendredi 15 janvier' }
 $p = Get-Process Kiro; Say "mémoire : $([int]($p.PrivateMemorySize64 / 1MB)) Mo privés, $([int]($p.WorkingSet64 / 1MB)) Mo en tout"
@@ -82,7 +82,7 @@ Check 'aucune aide ne traîne' { @(Get-Process Kiro).Count -eq 1 }
 Get-Process panier -ErrorAction Ignore | Stop-Process; Start-Sleep 3
 function Volumes { & build\volumes.exe "$pwd\out\volumes.txt"; Start-Sleep -Milliseconds 300; Get-Content out\volumes.txt }
 function Page { [M]::Of('GribouilleBubble', 'Gribouille') }
-function Help { Where; [M]::Right($kx, $ky); $b = Page; [M]::Click($b.L + 208, $b.B - 262) }  # « Ton PC », sans poche
+function Help { Seek; [M]::Right($kx, $ky); $b = Page; [M]::Click($b.L + 208, $b.B - 262) }  # « Ton PC », sans poche
 Say "avant : $((Volumes) -join ' | ')"
 Help; Shot '20-ton-pc'; $b = Page; [M]::Click($b.L + 77, $b.B - 84); Start-Sleep 1; Shot '21-chut'
 Say "coupé : $((Volumes) -join ' | ')"; Check 'tous les micros sont muets' { $m = @(Volumes | Select-String '^micro'); $m.Count -gt 0 -and -not ($m -match 'muet=0') }
@@ -105,8 +105,8 @@ $b = Page; [M]::Click($b.L + 149, $b.B - 44); Start-Sleep 1; Shot '30-propre'; [
 Tools; $b = Page; [M]::Click($b.L + 242, $b.B - 122); $b = Page; [M]::Click($b.L + 149, $b.B - 84); [M]::Click(700, 300); Start-Sleep 13; Tools; $b = Page; [M]::Click($b.L + 242, $b.B - 122); Shot '31-journee'
 # Dans un vrai dossier de l'Explorateur.
 New-Item -ItemType Directory -Force C:\dest | Out-Null; explorer C:\dest; Start-Sleep 5
-Start-Process build\panier.exe "`"$loads\devoir.txt`" `"$pwd\out\x.txt`""; Start-Sleep 2; Where; Drag 150 380 $kx $ky '40-donne'; Get-Process panier | Stop-Process
-Start-Sleep 6; Shot '41-explorateur'; Where; [M]::Right($kx, $ky); $b = Page; [M]::Click($b.L + 149, $b.T + 94); $b = Page; Drag ($b.L + 149) ($b.B - 84) 900 420 '42-vers-explorateur'; Start-Sleep 2; Shot '43-depose'
+Start-Process build\panier.exe "`"$loads\devoir.txt`" `"$pwd\out\x.txt`""; Start-Sleep 2; Seek; Drag 150 380 $kx $ky '40-donne'; Get-Process panier | Stop-Process
+Start-Sleep 6; Shot '41-explorateur'; Seek; [M]::Right($kx, $ky); $b = Page; [M]::Click($b.L + 149, $b.T + 94); $b = Page; Drag ($b.L + 149) ($b.B - 84) 900 420 '42-vers-explorateur'; Start-Sleep 2; Shot '43-depose'
 Say "dest : $((Get-ChildItem C:\dest).Name -join ' ') ; encore là : $(Test-Path "$loads\devoir.txt")"
 Help; $b = Page; [M]::Click($b.L + 149, $b.B - 283); Start-Sleep 1; Shot '44-scan'
 $p = Get-Process Kiro; Say "mémoire à la fin : $([int]($p.PrivateMemorySize64 / 1MB)) Mo privés, $([int]($p.WorkingSet64 / 1MB)) Mo en tout"
