@@ -50,6 +50,13 @@ void pelt(Pen& pen, const Dress& d, Pt at, Pt size, float ink, float time) {
             pen.draw(ellipse(at.x - size.x * 0.4f, at.y - size.y * 0.5f, size.x * 0.4f, size.y * 0.22f, -0.4f), flat(rgb(0xffffff, 0.45f)));
             break;
         }
+        case kWrapped: {
+            // Du papier cadeau : des pois, et un ruban en croix.
+            for (int i = -3; i <= 3; ++i)
+                for (int j = -3; j <= 3; ++j) pen.draw(circle(at.x + (float(i) + (j & 1 ? 0.5f : 0)) * size.x * 0.52f, at.y + float(j) * size.y * 0.42f, 1.5f), flat(rgb(0xffffff, 0.85f)));
+            pen.draw(roundRect(at.x - size.x * 0.13f, at.y - size.y * 1.6f, size.x * 0.26f, size.y * 3.2f, 0.5f), flat(kGold));
+            break;
+        }
         default: break;
     }
     (void)ink;

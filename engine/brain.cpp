@@ -232,7 +232,7 @@ bool Brain::seated(Act act) const {
     switch (act) {
         case Act::Stand: case Act::Stretch: case Act::Dance: case Act::Ball: case Act::HighFive: case Act::Flip: case Act::Walk: case Act::Run:
         case Act::Show: case Act::Find: case Act::PopUp: case Act::Faint: case Act::Held: case Act::Air: case Act::Dizzy: case Act::Bye:
-        case Act::Cheer: case Act::Gasp: case Act::Climb: case Act::Leap: case Act::Glide: case Act::Moonwalk: case Act::Spin: case Act::Ring: case Act::HabitUp: case Act::DuoUp:
+        case Act::Cheer: case Act::Gasp: case Act::Climb: case Act::Leap: case Act::Glide: case Act::Moonwalk: case Act::Spin: case Act::Ring: case Act::HabitUp: case Act::DuoUp: case Act::Jig:
             return false;
         default: return true;
     }
@@ -431,7 +431,7 @@ float Brain::urge(Habit habit) const {
         case Habit::Sneeze: much *= cold() ? 2.5f : 1.f; break;
         case Habit::Cartwheel: case Habit::Yoyo: case Habit::Chat: much *= dark ? 0.3f : 1.f; break;
         case Habit::Wish: much = dark && open ? 1.f : 0.f; break;
-        case Habit::Surprise: much = 0; break;
+        case Habit::Surprise: much = world_.gifts >= kSurpriseGifts ? 1.5f : 0; break;
         default: break;
     }
     return much;
@@ -445,14 +445,15 @@ Brain::Step Brain::habitual(Habit habit) const {
 Brain::Step Brain::habitual() {
     // Une fois par semaine environ, quelque chose d'extraordinaire.
     const bool rare = chance(1 / 1800.f);
-    const int from = rare ? kCommonHabits : 0, to = rare ? int(Habit::Surprise) : kCommonHabits;
+    constexpr int kAll = int(Habit::Surprise) + 1;
+    const auto wish = [&](int i) { return (i >= kCommonHabits && Habit(i) != Habit::Surprise) == rare ? urge(Habit(i)) : 0.f; };
     float total = 0;
-    for (int i = from; i < to; ++i) total += urge(Habit(i));
+    for (int i = 0; i < kAll; ++i) total += wish(i);
     if (total <= 0) return {Act::Look, 3.2f};
     float pick = random() * total;
     Habit chosen = Habit::Scroll;
-    for (int i = from; i < to; ++i)
-        if (const float much = urge(Habit(i)); much > 0) {
+    for (int i = 0; i < kAll; ++i)
+        if (const float much = wish(i); much > 0) {
             chosen = Habit(i);
             if ((pick -= much) <= 0) break;
         }
@@ -1054,6 +1055,7 @@ void Brain::wearGift(int level) {
 
 void Brain::wearOutfit(int number) {
     const auto owned = [&] {
+        if (number > kAlbumOutfits) return number <= kOutfits && world_.gifts >= giftsFor(number);
         for (int i = 0; i < kRewards; ++i)
             if (reward(i).prize == Prize::Outfit && reward(i).what == number) return memory_.stars >= reward(i).stars;
         return false;
@@ -1085,6 +1087,7 @@ void Brain::showOff() {
 // ————— Missions —————
 
 bool Brain::unlocked(Ask trick) const {
+    if (trick == Ask::Jig) return world_.gifts >= kJigGifts;
     for (int i = 0; i < kRewards; ++i)
         if (reward(i).prize == Prize::Trick && reward(i).what == int(trick)) return memory_.stars >= reward(i).stars;
     return true;
@@ -1094,7 +1097,7 @@ bool Brain::unlocked(Ask trick) const {
 Brain::Step Brain::trick() {
     Step best{Act::Sit, 0};
     int seen = 0;
-    for (const Ask what : {Ask::Bubbles, Ask::Moonwalk, Ask::Magic, Ask::Spin, Ask::Float})
+    for (const Ask what : {Ask::Bubbles, Ask::Moonwalk, Ask::Magic, Ask::Spin, Ask::Float, Ask::Jig})
         if (unlocked(what) && chance(1 / float(++seen))) best = trick(what), best.say = Say::None;
     return best;
 }
@@ -1104,6 +1107,7 @@ Brain::Step Brain::trick(Ask what) {
         case Ask::Moonwalk: return {Act::Moonwalk, 5.6f, 0, Say::Moonwalk};
         case Ask::Magic: return {Act::Magic, 6, 0, Say::Magic};
         case Ask::Spin: return {Act::Spin, 4, 0, Say::Spin};
+        case Ask::Jig: return {Act::Jig, 8, 0, Say::Jig};
         default: return {Act::Float, 9, 0, Say::Float};
     }
 }
@@ -1360,7 +1364,10 @@ void Brain::ask(Ask what) {
             memory_.sulking = false;
             now({{Act::Cheer, 2.4f, 0, Say::StudyDone}, {Act::Stretch, 2.4f}}), feel(0.3f, -0.6f), befriend(2);
             break;
-        case Ask::Bubbles: case Ask::Moonwalk: case Ask::Magic: case Ask::Spin: case Ask::Float:
+        case Ask::Unwrap:
+            if (world_.gifts >= kSurpriseGifts) return indulge(Habit::Surprise);
+            return;
+        case Ask::Bubbles: case Ask::Moonwalk: case Ask::Magic: case Ask::Spin: case Ask::Float: case Ask::Jig:
             if (!unlocked(what)) return;
             now({trick(what), {Act::Happy, 1.8f}}), feel(0.2f), befriend(1), advance(Goal::Rare);
             break;
@@ -1968,6 +1975,17 @@ Pose Brain::play(float t) {
             p.hands[0] = {-24, 2 + 4 * over}, p.hands[1] = {24, 2 + 4 * over};
             p.feet[0] = {-8 - 13 * over * std::cos(t * 13), -4 * over}, p.feet[1] = {8 + 13 * over * std::cos(t * 13), -4 * over};
             p.fx[FxDust] = over * 0.8f;
+            break;
+        }
+        case Act::Jig: {
+            // Accroupi, une jambe puis l'autre, les bras croisés ; puis un grand saut.
+            const float leap = pulse(t, life - 1.7f, life - 1.3f, life - 1, life - 0.6f), low = pulse(t, 0.2f, 0.7f, life - 1.9f, life - 1.6f);
+            const float beat = t * 6.5f, left = std::max(0.f, std::sin(beat)) * low, right = std::max(0.f, -std::sin(beat)) * low;
+            p.hip = -36 + 17 * low, p.y = -std::fabs(std::sin(beat)) * 5 * low - 34 * leap, p.hold = Hold::Nothing;
+            p.feet[0] = {-9 - 23 * left - 15 * leap, -9 * left - 4 * leap}, p.feet[1] = {9 + 23 * right + 15 * leap, -9 * right - 4 * leap};
+            p.hands[0] = {-17 + 24 * low - 15 * leap, 22 - 10 * low - 50 * leap}, p.hands[1] = {17 - 24 * low + 15 * leap, 22 - 13 * low - 50 * leap};
+            p.turn = 0.25f * std::sin(beat) * low, p.headY = 2 * std::fabs(std::sin(beat)) * low, p.mouth = Mouth::Happy, p.joy = std::max(leap, std::fmod(t, 2.4f) > 1.2f ? 1.f : 0.f);
+            p.fx[FxNotes] = low, p.fx[FxSparkle] = leap;
             break;
         }
         case Act::Float: {

@@ -24,6 +24,7 @@ enum class Sky : std::uint8_t { Unknown, Clear, Cloudy, Rain, Snow };
 enum class Snack : std::uint8_t { Cookie, Coffee, Apple, Melon, IceCream, Candy, Count };
 enum class Ask : std::uint8_t { Hug, Compliment, Console, Scold, Ball, Dance, Juggle, Read, Draw, HighFive, Flip, Nap, Wake, Blanket, Hello, Music, Climb, Praise,
     Bubbles, Moonwalk, Magic, Spin, Float,      // les gestes de l'album
+    Jig, Unwrap,                                // et ceux des cadeaux
     Study,
     PetLove, PetFeed, PetPlay, PetTrick };  // son animal
 enum class Mood : std::uint8_t { Fine, Happy, Sad, Angry, Shy };
@@ -69,6 +70,7 @@ struct World {
     bool concerts = true;  // il sort son instrument de temps en temps
     std::vector<Ledge> ledges;  // vide s'il n'a pas le droit d'y grimper
     std::vector<Neighbour> neighbours;
+    int gifts = 0;              // combien de cadeaux d'amis sont arrivés sur cet ordinateur
     int me = 0;                 // son numéro, pour ses voisins ; 0 : il reste dans son coin
     float wall = 0;             // la hauteur du bord de l'écran, qu'il escalade s'il n'y a pas de fenêtre ; 0 : il n'y touche pas
     bool music = false;         // l'ordinateur joue de la musique
@@ -153,7 +155,7 @@ public:
     void adopt(Species species);  // ou le rappelle, s'il l'a déjà
     void dressPet(Slot slot, int what, int tint);
     void surprisePet();  // un look tiré au hasard, parmi ce qui est ouvert
-    bool mayWear(Slot slot, int what) const { return memory_.stars >= starsFor(slot, what); }
+    bool mayWear(Slot slot, int what) const { return slot == Slot::Coat && what == kWrapped ? world_.gifts >= kJigGifts : memory_.stars >= starsFor(slot, what); }
     const Critter& critter() const { return critter_; }
     int takeNews();  // la surprise de l'album qui vient de s'ouvrir, une seule fois ; -1 : aucune
     // Avec un autre compagnon.
@@ -200,6 +202,7 @@ public:
         Groove, Work, Climb, Leap, Glide, Cling,
         Bubbles, Moonwalk, Magic, Spin, Float, Ring, Cuddle,
         Habit, HabitUp,  // une de ses petites habitudes, assis ou debout ; `to` dit laquelle
+        Jig,  // la danse des cadeaux
         Beckon, Duo, DuoUp  // il attend son copain ; ils sont ensemble
     };
     Act act() const { return act_.act; }

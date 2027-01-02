@@ -1,13 +1,16 @@
 #include <windows.h>
 
 #include <shellapi.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <utility>
 
+#include "../core/gift.h"
 #include "../core/outfit.h"
 #include "atelier.h"
 #include "pet.h"
@@ -250,6 +253,12 @@ void Pet::openMore() {
                  tile(say(L"Gronder", L"Scold"), Icon::Bolt, asking(Ask::Scold)), tile(say(L"Amitié", L"Friends"), Icon::Gift, [this] { openFriendship(); }),
                  tile(say(L"Réglages", L"Settings"), Icon::Gear, [this] { openSettings(); }), file_.empty() ? tile(say(L"Un autre", L"Another"), Icon::Plus, [this] { openAtelier(); }) : drawn(say(L"Ses tenues", L"Outfits"), dressedIn(look_), [this] { openOutfits(0); })},
                 kPageWidth};
+    if (!file_.empty()) {
+        Entry offer = button(say(L"L’offrir", L"Give them"), Icon::Gift, [this] { openOffer(); }, 2);
+        offer.fill = kYellow;
+        const std::wstring count = std::to_wstring(gifts_);
+        sheet.items.insert(sheet.items.begin() + 2, {offer, button(say(L"Cadeaux : ", L"Gifts: ") + count, Icon::Heart, [this] { openGifts(); }, 2)});
+    }
     if (brain_.pose().blanket > 0.4f)
         sheet.items.push_back(button(say(L"Retirer sa couverture", L"Pull off the blanket"), Icon::Blanket, asking(Ask::Blanket)));
     sheet.items.push_back(backTo(&Pet::openMenu));
@@ -295,14 +304,7 @@ void Pet::openGames() {
 // Ce qu'ils peuvent faire à deux. Tout seul, il aimerait bien un copain.
 void Pet::openMate() {
     const grib::Neighbour* mate = brain_.company(false);
-    if (!mate) {
-        Entry make = button(say(L"Lui faire un copain", L"Make them a friend"), Icon::Plus, [this] { openAtelier(); });
-        make.fill = kYellow;
-        return open({{title(say(L"Un copain ?", L"A friend?")),
-                      words(say(L"Avec un deuxième compagnon à côté, on joue, on danse et on rigole à deux !", L"With a second companion next to me, we play, dance and laugh together!")), make,
-                      backTo(&Pet::openMenu)},
-                     kPageWidth});
-    }
+    if (!mate) return openFriends(0);
     static constexpr const wchar_t* kBonds[][2] = {{L"Encore un peu timides", L"Still a little shy"}, {L"Bons copains", L"Good friends"}, {L"Meilleurs amis", L"Best friends"}};
     const int who = mate->note.who, bond = brain_.memory().bondWith(who);
     const auto together = [this](grib::Family family) {
@@ -322,6 +324,140 @@ void Pet::openMate() {
                 kPageWidth};
     if (bond < grib::kBonds - 1) sheet.items.push_back(words(say(L"Plus ils jouent ensemble, plus ils ont d’idées.", L"The more they play, the more ideas they get."), true));
     sheet.items.push_back(backTo(&Pet::openMenu));
+    sheet.items.back().share = 2;
+    sheet.items.push_back(button(say(L"Inviter", L"Invite"), Icon::Plus, [this] { openFriends(0); }, 2));
+    open(std::move(sheet));
+}
+
+// Les compagnons de cet ordinateur : ceux qu'on a faits, et ceux qu'on a reçus. Cliquer en fait venir un.
+void Pet::openFriends(int page, bool removing) {
+    constexpr int kPerPage = 6;
+    std::vector<shelf::Friend> all = shelf::others(manifest_.id);
+    std::erase_if(all, [](const shelf::Friend& one) { return seated(one.id); });
+    const int pages = std::max(1, (int(all.size()) + kPerPage - 1) / kPerPage);
+    page = std::min(page, pages - 1);
+    Sheet sheet{{title(removing ? say(L"Supprimer qui ?", L"Delete who?") : say(L"Un copain ?", L"A friend?"))}, kPageWidth};
+    if (!removing) sheet.items.push_back(words(all.empty() ? say(L"Avec un deuxième compagnon à côté, on joue, on danse et on rigole à deux !", L"With a second companion next to me, we play, dance and laugh together!")
+                                                          : say(L"Qui vient jouer avec moi ?", L"Who’s coming to play with me?"), true));
+    const int last = std::min(int(all.size()), (page + 1) * kPerPage), alone = (last - page * kPerPage) % 3;
+    for (int i = page * kPerPage; i < last; ++i) {
+        const shelf::Friend& one = all[std::size_t(i)];
+        // Sa photo doit vivre aussi longtemps que son dessin.
+        const auto photo = std::make_shared<Photo>();
+        grib::Look look = grib::Look::parse(one.manifest.look);
+        if (look.photo) {
+            const auto bytes = shelf::read(one.file);
+            const auto payload = core::Payload::parse(bytes);
+            if (const auto png = payload ? payload->find("photo") : std::nullopt) *photo = Photo::decode(*png);
+            look.picture = photo->picture(), look.photo = bool(*photo);
+        }
+        const Art art = [photo, drawing = dressedIn(look)](grib::Pen& pen) { drawing(pen); };
+        sheet.items.push_back(drawn(text::widen(one.manifest.name), art, removing ? std::function<void()>([this, one] {
+            open({{title(text::widen(one.manifest.name)), words(say(L"Le supprimer pour toujours, avec ses souvenirs ?", L"Delete them forever, with all their memories?")),
+                   button(say(L"Non", L"No"), Icon::None, [this] { openFriends(0); }, 2), button(say(L"Supprimer", L"Delete"), Icon::None, [this, one] {
+                       if (!seated(one.id)) shelf::forget(one);
+                       openFriends(0);
+                   }, 2)},
+                  kPageWidth});
+        }) : [this, one] {
+            bubble_.hide();
+            shelf::bring(one.file);
+        }, i >= last - alone ? alone : 3));
+    }
+    if (pages > 1) sheet.items.push_back(button(page + 1 == pages ? say(L"Début", L"Start") : say(L"Suite", L"Next"), Icon::None, [this, page, pages, removing] { openFriends((page + 1) % pages, removing); }));
+    if (!removing) {
+        Entry make = button(all.empty() ? say(L"Lui faire un copain", L"Make them a friend") : say(L"En faire un", L"Make one"), Icon::Plus, [this] {
+            bubble_.hide(false);
+            if (!atelier::open()) atelier::openSite();
+        }, all.empty() ? 1 : 2);
+        make.fill = kYellow;
+        sheet.items.push_back(make);
+        if (!all.empty()) sheet.items.push_back(button(say(L"Supprimer", L"Delete"), Icon::None, [this] { openFriends(0, true); }, 2));
+        sheet.items.push_back(backTo(&Pet::openMenu));
+    } else sheet.items.push_back(button(say(L"Retour", L"Back"), Icon::Back, [this] { openFriends(0); }));
+    open(std::move(sheet));
+}
+
+// ————— Les cadeaux —————
+
+// L'offrir : lui, ou seulement sa tenue. On choisit un petit mot tout prêt, et on envoie le fichier soi-même.
+void Pet::openOffer() {
+    const auto file = [this](bool outfit) {
+        return [this, outfit] {
+            if (outfit || !photo_) return offer(outfit);
+            // Sa tête est une photo : on le dit avant de faire le fichier.
+            open({{title(say(L"Ta photo est dedans", L"Your photo is in it")), words(say(L"La personne qui reçoit ce cadeau aura la photo de son visage. Offre-le à quelqu’un que tu connais.", L"Whoever gets this gift will have the photo of this face. Give it to someone you know.")),
+                   button(say(L"Annuler", L"Cancel"), Icon::None, [this] { openOffer(); }, 2), button(say(L"D’accord", L"OK"), Icon::None, [this] { offer(false); }, 2)},
+                  kPageWidth});
+        };
+    };
+    Entry note = button((manifest_.french ? L"« " : L"“") + text::widen(core::wordsOf(offerWords_, manifest_.french)) + (manifest_.french ? L" »" : L"”"), Icon::Loop, [this] {
+        offerWords_ = (offerWords_ + 1) % core::kWords;
+        openOffer();
+    });
+    const std::string outfit = core::outfitOf(manifest_.look);
+    Sheet sheet{{title(say(L"Un cadeau pour un ami", L"A gift for a friend")), words(say(L"Choisis un petit mot, puis le cadeau.", L"Pick a note, then the gift."), true), note,
+                 drawn(text::widen(manifest_.name), dressedIn(look_), file(false), outfit.empty() ? 1 : 2)},
+                kPageWidth};
+    if (!outfit.empty()) sheet.items.push_back(drawn(say(L"Sa tenue", L"Their outfit"), dressedIn(grib::Look::parse(core::wearing("skin=e9e4da;eyes=dots,2c2a35", outfit))), file(true), 2));
+    sheet.items.push_back(backTo(&Pet::openMore));
+    open(std::move(sheet));
+}
+
+void Pet::offer(bool outfit) {
+    const auto bytes = shelf::read(file_);
+    const auto payload = core::Payload::parse(bytes);
+    const core::Gift gift{outfit, shared::here(), manifest_.name, offerWords_, outfit ? core::outfitOf(manifest_.look) : std::string()};
+    std::wstring path;
+    PWSTR downloads = nullptr;
+    if (payload && SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Downloads, KF_FLAG_CREATE, nullptr, &downloads))) {
+        std::wstring name = (outfit ? say(L"Tenue de ", L"Outfit from ") : say(L"Cadeau ", L"Gift ")) + text::widen(manifest_.name);
+        for (wchar_t& c : name)
+            if (c < 32 || std::wstring_view(L"\\/:*?\"<>|.").find(c) != std::wstring_view::npos) c = L' ';
+        path = std::wstring(downloads) + L"\\" + name;
+        for (int i = 2; GetFileAttributesW((path + L".gribouille").c_str()) != INVALID_FILE_ATTRIBUTES; ++i) path = std::wstring(downloads) + L"\\" + name + L" (" + std::to_wstring(i) + L")";
+        path += L".gribouille";
+        if (!shelf::write(path, outfit ? core::Payload{}.with("gift", gift.write()) : payload->with("gift", gift.write()))) path.clear();
+    }
+    CoTaskMemFree(downloads);
+    if (path.empty()) return open({{title(say(L"Oups !", L"Oops!")), words(say(L"Je n’ai pas réussi à faire le fichier. Il reste peut-être trop peu de place.", L"I couldn’t make the file. There may not be enough space left.")), backTo(&Pet::openMore)}, kPageWidth});
+    Entry where = button(say(L"Voir le fichier", L"Show the file"), Icon::Window, [this, path] {
+        bubble_.hide(false);
+        if (const PIDLIST_ABSOLUTE item = ILCreateFromPathW(path.c_str())) SHOpenFolderAndSelectItems(item, 0, nullptr, 0), ILFree(item);
+    });
+    where.fill = kYellow;
+    open({{title(say(L"Ton cadeau est prêt !", L"Your gift is ready!")),
+           words(say(L"Envoie le fichier à ton ami : Discord, Messenger, courriel… Il l’ouvre avec Gribouille.", L"Send the file to your friend: Discord, Messenger, email… They open it with Gribouille.")), where,
+           words(say(L"Il est dans tes Téléchargements.", L"It’s in your Downloads."), true), backTo(&Pet::openMore)},
+          kPageWidth});
+}
+
+// Les cadeaux reçus, et ce qu'ils ouvrent.
+void Pet::openGifts() {
+    Sheet sheet{{title(say(L"Cadeaux reçus : ", L"Gifts received: ") + std::to_wstring(gifts_))}, kPageWidth};
+    for (int i = 0; i < grib::kThanks; ++i) {
+        const grib::Thanks& one = grib::thanks(i);
+        const std::wstring name = text::widen(manifest_.french ? one.fr : one.en);
+        if (gifts_ < one.gifts) {
+            Entry item = check(name, false, nullptr);
+            item.text = std::to_wstring(one.gifts) + (one.gifts == 1 ? say(L" cadeau : ", L" gift: ") : say(L" cadeaux : ", L" gifts: ")) + name;
+            item.icon = Icon::Lock;
+            sheet.items.push_back(item);
+        } else if (one.gifts == grib::kSurpriseGifts || one.gifts == grib::kJigGifts) {
+            sheet.items.push_back(button(name, one.gifts == grib::kJigGifts ? Icon::Note : Icon::Gift, asking(one.gifts == grib::kJigGifts ? Ask::Jig : Ask::Unwrap)));
+        } else {
+            const int number = one.gifts == grib::kBowGifts ? 9 : one.gifts == grib::kBoxGifts ? 10 : 11;
+            const bool on = brain_.memory().outfit == number;
+            sheet.items.push_back(check(name, on, [this, number, on] {
+                brain_.wearOutfit(on ? 0 : number);
+                remember();
+                openGifts();
+            }));
+        }
+    }
+    if (gifts_ >= grib::kJigGifts) sheet.items.push_back(button(say(L"Papier cadeau pour son animal", L"Gift wrap for their pet"), Icon::Star, [this] { openChoice(grib::Slot::Coat); }));
+    sheet.items.push_back(words(say(L"Un ami t’offre un compagnon ou une tenue ? Ouvre son fichier, et il compte ici.", L"Did a friend give you a companion or an outfit? Open their file and it counts here."), true));
+    sheet.items.push_back(backTo(&Pet::openMore));
     open(std::move(sheet));
 }
 
@@ -676,6 +812,7 @@ void Pet::openChoice(grib::Slot slot, const std::wstring& note) {
         const Art art = slot == grib::Slot::Hat ? closeUp(pet.species(), tried, 9) : slot == grib::Slot::Glasses ? closeUp(pet.species(), tried, 1) : slot == grib::Slot::Neck ? closeUp(pet.species(), tried, -11) : portrait(pet.species(), tried, 2);
         sheet.items.push_back(cell(art, locked ? std::function<void()>([this, slot, i] {
             const std::wstring name = text::widen(grib::choiceName(slot, i, manifest_.french)), stars = std::to_wstring(grib::starsFor(slot, i));
+            if (slot == grib::Slot::Coat && i == grib::kWrapped) return openChoice(slot, name + say(L" : à gagner avec 20 cadeaux d’amis", L": yours with 20 gifts from friends"));
             openChoice(slot, name + (manifest_.french ? L" : à gagner avec " + stars + L" étoiles" : L": yours with " + stars + L" stars"));
         }) : put(i, tint), i == worn, locked));
     }
@@ -770,7 +907,7 @@ void Pet::openSettings() {
         if (report_.ageMinutes >= 0) weather += say(L" : ", L": ") + std::to_wstring(int(std::lround(report_.weather.celsius))) + L" °C";
     }
     open({{title(say(L"Réglages", L"Settings")), button(say(L"Ce qu’il remarque", L"What they notice"), Icon::Window, [this] { openSenses(); }),
-           check(say(L"Revenir avec Windows", L"Come back with Windows"), settings_.autostart(), [this] { toggleAutostart(); }),
+           visitor_ ? words(say(L"En visite jusqu’à son au revoir.", L"Visiting until they say goodbye."), true) : check(say(L"Revenir avec Windows", L"Come back with Windows"), settings_.autostart(), [this] { toggleAutostart(); }),
            seasons([this] { openSettings(); }),
            words(say(L"Sa taille", L"Size")), sized(say(L"Petit", L"Small"), 0), sized(say(L"Moyen", L"Medium"), 1), sized(say(L"Grand", L"Large"), 2),
            check(weather, !city.name.empty(), [this, on = !city.name.empty()] {

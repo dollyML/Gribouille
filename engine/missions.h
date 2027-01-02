@@ -26,10 +26,20 @@ struct Reward {
     int what;  // combien d'animaux ; le numéro de la tenue, du geste (enum Ask) ; ou, pour l'animal, son endroit (enum Slot) × 100 + le numéro
     const char *fr, *en;
 };
-inline constexpr int kRewards = 24, kOutfits = 8;
+inline constexpr int kRewards = 24, kAlbumOutfits = 8, kOutfits = 11;
 const Reward& reward(int index);
 int petsAllowed(int stars);
-// Les vêtements d'une tenue de l'album, de 1 à kOutfits.
+// Ce qu'on gagne en recevant des cadeaux d'amis.
+struct Thanks {
+    int gifts;
+    const char *fr, *en;
+};
+inline constexpr int kThanks = 5;
+const Thanks& thanks(int index);
+inline constexpr int kBowGifts = 1, kSurpriseGifts = 3, kBoxGifts = 5, kWrapGifts = 10, kJigGifts = 20;
+int giftsFor(int outfit);  // pour les tenues après celles de l'album
+
+// Les vêtements d'une tenue, de 1 à kOutfits : celles de l'album, puis celles des cadeaux.
 Wear outfit(int number);
 // Le cadeau d'un niveau d'amitié, de 2 à 5.
 Wear gift(int level);

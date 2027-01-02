@@ -26,7 +26,7 @@ public:
     static std::optional<Payload> parse(Bytes file);
 
     std::optional<Bytes> find(std::string_view name) const;
-    // Le même contenu dans un fichier .gribouille, avec cette entrée changée.
+    // Le même contenu dans un fichier .gribouille, avec cette entrée changée ou ajoutée.
     std::vector<std::uint8_t> with(std::string_view name, std::string_view data) const;
 
 private:

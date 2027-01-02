@@ -112,6 +112,7 @@ constexpr Line kLines[] = {
     {Say::Moonwalk, "Regarde mes pieds !", "Watch my feet!"},
     {Say::Magic, "Abracadabra !", "Abracadabra!"},
     {Say::Spin, "Je tourne !", "Here I spin!"},
+    {Say::Jig, "Hop ! Hop ! Hop !", "Hop! Hop! Hop!"},
     {Say::Float, "Ommm…", "Ommm…"},
     {Say::Ring, "Ça sonne !", "It’s ringing!"},
     {Say::Ring, "On t’appelle !", "Someone’s calling you!"},

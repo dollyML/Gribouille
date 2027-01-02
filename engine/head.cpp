@@ -650,6 +650,13 @@ void hatFront(const Face& f, float lift = 0) {
                 pen.draw(swung(curve({{0, -37}, {30, -32}, {34, -14}}), sway, -30), line(second, 2.4f));
                 pen.draw(swung(ellipse(34, -12, 3, 5), sway, -30), inked(second, 0, 1.4f));
                 break;
+            case key("giftbox"):
+                d(roundRect(-20, -52, 40, 32, 2), fill);
+                d(roundRect(-4.5f, -52, 9, 32, 0.5f), inked(second, 0, 1.6f));
+                d(roundRect(-24, -60, 48, 11, 2.5f), inked(shade(main, 0.16f), 0.1f));
+                d(roundRect(-4.5f, -60, 9, 11, 0.5f), inked(second, 0, 1.6f));
+                for (const float s : {-1.f, 1.f}) pen.draw(swung(blob({{0, -60}, {s * 6, -74}, {s * 17, -73}, {s * 15, -61}}), sway, -60), inked(second, 0.12f, 2));
+                break;
             case key("party"):
                 d(poly({{-19, -23}, {0, -66}, {19, -23}}), fill);
                 pen.inside(f.hat(poly({{-19, -23}, {0, -66}, {19, -23}})), [&] { for (float y : {-30.f, -43.f, -55.f}) seam({{-22, y + 4}, {22, y - 5}}, second, 4); });

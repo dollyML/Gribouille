@@ -133,6 +133,13 @@ void drawPattern(Pen& pen, const Look& look, const Pose& pose) {
             }
             break;
         }
+        case key("giftwrap"):
+            for (Pt p : Pts{{-14, -23}, {-7, -29}, {8, -28}, {14, -20}, {-10, -14}, {9, -12}, {-14, -4}, {13, -2}, {-8, 3}, {8, 4}}) pen.draw(w(circle(p.x, p.y, 1.7f)), flat(kPaper));
+            pen.draw(w(roundRect(-3, -34, 6, 44, 0.5f)), inked(second, 0, 1.4f));
+            pen.draw(band(-9, -3), inked(second, 0, 1.4f));
+            for (float s : {-1.f, 1.f}) pen.draw(w(blob({{0, -6}, {s * 7, -14}, {s * 12, -9}, {s * 9, -2}})), inked(second, 0.1f, 1.6f));
+            pen.draw(w(circle(0, -6, 2.6f)), inked(shade(second, -0.12f), 0, 1.4f));
+            break;
         case key("cape"):
             pen.draw(w(ellipse(0, -14, 8, 7)), inked(kGold, 0, 1.6f));
             pen.draw(w(star(0, -14, 4.6f)), flat(second));

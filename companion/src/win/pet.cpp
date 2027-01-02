@@ -9,7 +9,6 @@
 #include <string>
 #include <utility>
 
-#include "../core/outfit.h"
 #include "../core/placement.h"
 #include "shelf.h"
 #include "text.h"
@@ -35,7 +34,6 @@ constexpr float kBody = 46;  // la moitié de sa largeur, une fois assis
 constexpr float kMargin = grib::kDanceRoom - kBody;  // sa distance au bord droit, au-dessus de l'horloge : il y danse sans sortir de l'écran
 constexpr float kPetRoom = 44;  // la place de son animal, à sa gauche
 constexpr float kPetHalf = 34;  // la moitié de la largeur de l'animal
-constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
 
 std::int64_t now() { return std::int64_t(GetTickCount64()); }
 
@@ -98,7 +96,7 @@ grib::Nature natureOf(const core::Manifest& manifest) {
 
 }  // namespace
 
-Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest)
+Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest, bool visitor)
     : manifest_(manifest),
       settings_(manifest.id, command),
       letters_(instance),
@@ -107,7 +105,8 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
       brain_(nature_, GetTickCount() | 1, grib::Memory::read(settings_.memory())),
       file_(file),
       badge_(badgeOf(manifest.id)),
-      guest_(guest) {
+      guest_(guest),
+      visitor_(visitor) {
     settings_.refreshAutostart();
     questions_ = shared::danceQuestions();
     askedDance_ = questions_ >= kDanceQuestions;
@@ -132,7 +131,7 @@ Pet::Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload
     tick();
 
     if (guest_) welcome();
-    else if (!settings_.askedAutostart()) {
+    else if (!visitor_ && !settings_.askedAutostart()) {
         settings_.setAskedAutostart();
         askAutostart();
     }
@@ -146,6 +145,15 @@ Pet::~Pet() {
 void Pet::greet(const std::string& id) {
     for (const HWND other : pets())
         if (GetPropW(other, badgeOf(id).c_str())) PostMessageW(other, kGreet, 0, 0);
+}
+
+int Pet::freeSpot(const Desktop& desktop, float scale) {
+    const int room = int(112 * scale);
+    int spot = desktop.screen.right - room;
+    RECT r{};
+    for (const HWND other : pets())
+        if (GetWindowRect(other, &r)) spot = std::min<int>(spot, (r.left + r.right) / 2 - room);
+    return std::max<int>(spot, desktop.screen.left + room);
 }
 
 void Pet::sendGuestsAway() {
@@ -198,16 +206,7 @@ void Pet::reread() {
 
 // Une tenue de sa garde-robe. Celle qu'il quitte y est rangée : rien ne se perd.
 void Pet::wear(const std::string& outfit) {
-    const auto bytes = shelf::read(file_);
-    const auto payload = core::Payload::parse(bytes);
-    const auto text = payload ? payload->find("manifest") : std::nullopt;
-    if (!text) return;
-    auto outfits = shelf::outfits();
-    core::keepOutfit(outfits, core::outfitOf(manifest_.look));
-    core::keepOutfit(outfits, outfit);
-    shelf::setOutfits(outfits);
-    const std::string look = core::wearing(manifest_.look, outfit);
-    if (shelf::write(file_, payload->with("manifest", core::Manifest::dressed({reinterpret_cast<const char*>(text->data()), text->size()}, look)))) reread();
+    if (shelf::wear(file_, outfit)) reread();
 }
 
 // ————— Le monde autour de lui —————
@@ -220,7 +219,7 @@ void Pet::lookAtDesktop() {
     size_ = shared::size();
     seasonal_ = shared::seasonal(), concerts_ = shared::concerts(), mingles_ = shared::mingles(), sound_ = shared::sound();
     climbs_ = shared::climbs(), likeYou_ = shared::likeYou(), calls_ = shared::calls(), dance_ = shared::dance();
-    busy_ = load_.heavy();
+    busy_ = load_.heavy(), gifts_ = shared::gifts();
     const float scale = kSizes[size_] * float(desktop_.dpi) / 96;
     if (canvas_.width() == 0 || scale != scale_) {
         brain_.zoomed(scale_ / scale);
@@ -386,7 +385,7 @@ grib::World Pet::world() const {
         w.ledges.push_back({edge.id, across(edge.left), across(edge.right), float(desktop_.ground - edge.top) / scale_, across(edge.from), across(edge.to), edge.climbable, edge.climbRight, float(desktop_.ground - edge.bottom) / scale_, edge.roof});
     }
     w.neighbours = neighbours_;
-    w.me = guest_ ? 0 : numberOf(manifest_.id), w.mingles = mingles_;
+    w.me = guest_ ? 0 : numberOf(manifest_.id), w.mingles = mingles_, w.gifts = gifts_;
     // Une sonnerie a du rythme, elle aussi, et on ne danse pas pendant un appel.
     w.music = ears_.music() && !ears_.ringing() && !ears_.talking(), w.tempo = ears_.tempo(), w.beat = beat_;
     w.app = ears_.talking() ? grib::App::Call : app_;

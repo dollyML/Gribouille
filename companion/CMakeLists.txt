@@ -8,13 +8,13 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE MinSizeRel)
 endif()
 
-add_library(core STATIC src/core/manifest.cpp src/core/outfit.cpp src/core/payload.cpp src/core/senses.cpp src/core/weather.cpp)
+add_library(core STATIC src/core/gift.cpp src/core/manifest.cpp src/core/outfit.cpp src/core/payload.cpp src/core/senses.cpp src/core/weather.cpp)
 target_compile_options(core PRIVATE -Wall -Wextra)
 
 # Le dessin et le cerveau, partagés avec le site (voir engine/build_wasm.sh).
 set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/../engine)
 add_library(engine STATIC ${ENGINE}/raster.cpp ${ENGINE}/pen.cpp ${ENGINE}/look.cpp ${ENGINE}/pose.cpp ${ENGINE}/figure.cpp
-  ${ENGINE}/head.cpp ${ENGINE}/clothes.cpp ${ENGINE}/props.cpp ${ENGINE}/habits.cpp ${ENGINE}/duo.cpp ${ENGINE}/words.cpp ${ENGINE}/music.cpp ${ENGINE}/beat.cpp ${ENGINE}/critter.cpp ${ENGINE}/critter_draw.cpp ${ENGINE}/critter_wear.cpp ${ENGINE}/missions.cpp ${ENGINE}/together.cpp ${ENGINE}/brain.cpp)
+  ${ENGINE}/head.cpp ${ENGINE}/clothes.cpp ${ENGINE}/props.cpp ${ENGINE}/habits.cpp ${ENGINE}/duo.cpp ${ENGINE}/words.cpp ${ENGINE}/music.cpp ${ENGINE}/beat.cpp ${ENGINE}/critter.cpp ${ENGINE}/critter_draw.cpp ${ENGINE}/critter_wear.cpp ${ENGINE}/missions.cpp ${ENGINE}/together.cpp ${ENGINE}/parcel.cpp ${ENGINE}/brain.cpp)
 target_compile_options(engine PRIVATE -Wall -Wextra)
 # Il redessine le compagnon des dizaines de fois par seconde : la vitesse compte plus que la taille.
 set_source_files_properties(${ENGINE}/raster.cpp TARGET_DIRECTORY engine PROPERTIES COMPILE_OPTIONS -O3)
@@ -39,7 +39,7 @@ if(WIN32)
   file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/shim/EventToken.h "#include <eventtoken.h>\n")
 
   add_executable(gribouille WIN32
-    src/win/main.cpp src/win/atelier.cpp src/win/pet.cpp src/win/pages.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
+    src/win/main.cpp src/win/atelier.cpp src/win/pet.cpp src/win/pages.cpp src/win/parcel.cpp src/win/bubble.cpp src/win/menu.cpp src/win/paper.cpp src/win/photo.cpp src/win/desktop.cpp
     src/win/settings.cpp src/win/senses.cpp src/win/ears.cpp src/win/shelf.cpp src/win/speaker.cpp src/win/startup.cpp src/win/weather.cpp
     res/gribouille.rc ${ICON})
   target_include_directories(gribouille PRIVATE ${CMAKE_CURRENT_BINARY_DIR} res)

@@ -91,6 +91,19 @@ std::string missionText(Goal goal, int day, bool french) {
 
 const Reward& reward(int index) { return kAlbum[std::clamp(index, 0, kRewards - 1)]; }
 
+const Thanks& thanks(int index) {
+    static constexpr Thanks kAll[kThanks] = {
+        {kBowGifts, "Un ruban", "A bow"},
+        {kSurpriseGifts, "Il déballe une surprise", "Unwraps a surprise"},
+        {kBoxGifts, "Chapeau cadeau", "Gift box hat"},
+        {kWrapGifts, "Tenue « Emballé »", "“All wrapped up” outfit"},
+        {kJigGifts, "La danse des cadeaux", "The gift dance"},
+    };
+    return kAll[std::clamp(index, 0, kThanks - 1)];
+}
+
+int giftsFor(int outfit) { return outfit == 9 ? kBowGifts : outfit == 10 ? kBoxGifts : kWrapGifts; }
+
 int petsAllowed(int stars) {
     int allowed = 0;
     for (const Reward& r : kAlbum) if (r.prize == Prize::Pet && stars >= r.stars) allowed = r.what;
@@ -108,6 +121,9 @@ Wear outfit(int number) {
         case 6: w.hat = item("horns", 0xe5243b, 0xffc933), w.top = item("hoodie", 0x3f9c55, 0xfff2b8), w.back = item("batwings", 0x3f9c55, 0x2c2a35); break;
         case 7: w.hat = item("halo", 0xffc933, 0xffffff), w.top = item("sweater", 0xffffff, 0xffe9a3), w.back = item("wings", 0xffffff, 0xffe9a3); break;
         case 8: w.hat = item("tophat", 0xffc933, 0x2c2a35), w.glasses = item("starglasses", 0xffc933, 0xffc933), w.top = item("tuxedo", 0x2c2a35, 0xffc933), w.back = item("cape", 0xffc933, 0xffffff); break;
+        case 9: w.hat = item("bow", 0xe5243b, 0xffc933); break;
+        case 10: w.hat = item("giftbox", 0xff8fab, 0xffc933); break;
+        case 11: w.hat = item("giftbox", 0xe5243b, 0xffc933), w.top = item("giftwrap", 0xe5243b, 0xffc933); break;
         default: break;
     }
     return w;

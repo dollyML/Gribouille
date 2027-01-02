@@ -17,13 +17,16 @@
 
 inline constexpr wchar_t kPetClass[] = L"GribouillePet";
 
+// Ses trois tailles, en pixels par unité de dessin.
+inline constexpr float kSizes[] = {0.5f, grib::kUnit, 0.84f};
+
 // La fenêtre du compagnon : elle relie Windows (souris, écran, heure, batterie) à son cerveau.
 class Pet {
 public:
     // `file` : où il est rangé, pour se changer ; vide s'il ne le peut pas.
     // `command` : ce que Windows lancera pour le faire revenir. `guest` : la mascotte, qui laisse sa place
-    // au premier vrai compagnon.
-    Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest);
+    // au premier vrai compagnon. `visitor` : reçu en cadeau, il ne reste que jusqu'à son au revoir.
+    Pet(HINSTANCE instance, const core::Manifest& manifest, const core::Payload& payload, const std::wstring& file, const std::wstring& command, bool guest, bool visitor);
     ~Pet();
     Pet(const Pet&) = delete;
     Pet& operator=(const Pet&) = delete;
@@ -35,6 +38,8 @@ public:
     static void greet(const std::string& id);
     static void sendGuestsAway();
     static bool seated(const std::string& id);
+    // Le milieu d'une place libre, à côté de ceux qui sont là.
+    static int freeSpot(const Desktop& desktop, float scale);
 
 private:
     // Ce que les autres processus et les recherches en ligne lui envoient.
@@ -77,6 +82,10 @@ private:
     void openGames();
     void openMusic();
     void openMate();
+    void openFriends(int page, bool removing = false);
+    void openOffer();
+    void offer(bool outfit);
+    void openGifts();
     void openFriendship();
     void openMissions();
     void openAlbum(int page);
@@ -113,7 +122,9 @@ private:
 
     std::wstring file_;
     std::wstring badge_;  // écrit sur la fenêtre pour que les autres processus la reconnaissent
-    bool guest_ = false;
+    bool guest_ = false, visitor_ = false;
+    int gifts_ = 0;  // reçus sur cet ordinateur
+    int offerWords_ = 0;  // le petit mot du cadeau qu'on prépare
     float scale_ = 1;  // pixels par unité de dessin
     int home_ = 0;     // le milieu de sa place, en pixels
     int x_ = 0, y_ = 0;

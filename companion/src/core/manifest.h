@@ -23,8 +23,9 @@ struct Manifest {
     // Celle que contient ce fichier.
     static std::optional<Manifest> of(const std::optional<Payload>& payload);
 
-    // Le même texte avec une autre apparence.
-    static std::string dressed(std::string_view text, std::string_view look);
+    // Le même texte avec une autre apparence, ou une autre valeur pour cette clé.
+    static std::string dressed(std::string_view text, std::string_view look) { return with(text, "look", look); }
+    static std::string with(std::string_view text, std::string_view key, std::string_view value);
 
     // Un compagnon de la première génération, fait d'images : sa description n'avait pas de version.
     static bool firstGeneration(std::string_view text);
