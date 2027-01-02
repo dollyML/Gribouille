@@ -282,15 +282,6 @@ Check 'au départ, il laisse dormir l''ordinateur' { -not (Awake) } 1
 Menu 'Kiro'; Press @help; Press @awake; Press @hour; Check '« Rester éveillé » le garde éveillé' { Awake } 5
 Menu 'Kiro'; Press @help; Press @awake; Press @stop; Check '« Arrêter » le laisse dormir de nouveau' { -not (Awake) } 5
 [Win]::Escape((Bubble)); Start-Sleep 1
-# Il range les téléchargements, avec son aide, puis remet tout.
-$loads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
-Set-Content "$loads/devoir été.pdf" 'un devoir'; Set-Content "$loads/chanson.mp3" 'une chanson'
-Menu 'Kiro'; Press @help; Press @files; Shot '12-fichiers'; Press @sort; Shot '12-avant-de-ranger'; Press @go
-Check 'il range les téléchargements par genre' { (Test-Path "$loads/Documents/devoir été.pdf") -and (Test-Path "$loads/Musique/chanson.mp3") -and -not (Test-Path "$loads/chanson.mp3") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
-Start-Sleep 1; Shot '12-range'; Press @back
-Check '« Comme avant » remet tout, et enlève ses dossiers' { (Test-Path "$loads/devoir été.pdf") -and (Test-Path "$loads/chanson.mp3") -and -not (Test-Path "$loads/Musique") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
-Check 'son aide s''en va dès qu''elle a fini' { @(Get-Process Kiro).Count -eq 1 } 5
-Remove-Item "$loads/devoir été.pdf", "$loads/chanson.mp3" -ErrorAction Ignore; Start-Sleep 6
 # On écrivait : son menu refermé, le clavier revient à notre texte, sans recliquer dedans.
 [Win]::TouchUp($note, 300, 200); Start-Sleep 1; $open = Hug
 $who = { "(pendant : $open, après : $([Win]::Front()))" }
@@ -321,6 +312,16 @@ Menu 'Kiro'; Press @play; Press @climb
 Check "sans fenêtre où s'asseoir, il escalade le bord de l'écran" { $floor - [Win]::Bottom((Pet 'Kiro')) -gt 450 } 40
 Start-Sleep 2; Shot '13-bord'
 Check 'et il redescend en parapluie' { $floor - [Win]::Bottom((Pet 'Kiro')) -lt 5 } 25
+
+# Il range les téléchargements, avec son aide, puis remet tout.
+$loads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+Set-Content "$loads/devoir été.pdf" 'un devoir'; Set-Content "$loads/chanson.mp3" 'une chanson'
+Menu 'Kiro'; Press @help; Press @files; Shot '12-fichiers'; Press @sort; Shot '12-avant-de-ranger'; Press @go
+Check 'il range les téléchargements par genre' { (Test-Path "$loads/Documents/devoir été.pdf") -and (Test-Path "$loads/Musique/chanson.mp3") -and -not (Test-Path "$loads/chanson.mp3") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
+Start-Sleep 1; Shot '12-range'; Press @back
+Check '« Comme avant » remet tout, et enlève ses dossiers' { (Test-Path "$loads/devoir été.pdf") -and (Test-Path "$loads/chanson.mp3") -and -not (Test-Path "$loads/Musique") } 15 { (Get-ChildItem $loads -Recurse).Name -join ', ' }
+Check 'son aide s''en va dès qu''elle a fini' { @(Get-Process Kiro).Count -eq 1 } 5
+Remove-Item "$loads/devoir été.pdf", "$loads/chanson.mp3" -ErrorAction Ignore; Start-Sleep 6
 
 # De la musique, si la machine a de quoi l'entendre.
 if (Get-CimInstance Win32_SoundDevice) {
