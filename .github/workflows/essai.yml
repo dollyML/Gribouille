@@ -156,8 +156,8 @@ jobs:
     timeout-minutes: 10
     env:
       GH_TOKEN: "${{ github.token }}"
-      LU: "53265105662"
-      TRAVAIL: "164953980848"
+      LU: "53264602074"
+      TRAVAIL: "164952544124"
     steps:
       - uses: actions/checkout@v7
       - run: |
